@@ -30,13 +30,25 @@ For a broad coordination view, create a separate PC01 user from PC07:
 
 The initial admin is only for the isolated presentation profile. Do not put passwords in this guide or in the batch file. If you only want to demonstrate PC07, skip the PC01 account and second window.
 
-## Five-minute talk track
+## Ready-to-say presentation (about 2 minutes)
 
-1. **Introduce the scenario** — “This is a training dataset; every person, capacity, message, and incident shown is fictional.”
-2. **Dashboard → Signalements → Événements** — show the sample Tichy flood report and the linked active incident; explain how an initial report becomes a coordinated event.
-3. **Atlas Tichy / map → Missions → Équipes / Ressources** — show locations, assigned response missions, participating teams, and available means.
-4. **Victimes / Santé / Hébergement** — show the anonymized exercise cases and the distinction between a listed center or facility and capacity verified for use.
-5. **Communications** — show the mock coordination messages from the PC01 window. Switch back to the PC07 admin window for **Journal / Audit** and account/security administration; these pages are restricted by role.
-6. **Close** — summarize that PC07 hosts the service while PC01 coordinates the operational view, and that the demonstration data must not be treated as real dispatch information.
+> Good morning. I prepared this ORSEC demonstration so I can present a realistic workflow without manually entering lots of records before class.
+>
+> I use `START-TEACHER-DEMO.bat` to open PC07 with a separate presentation profile. On a clean profile, the application loads fictional Tichy flood-exercise data: reports and an incident, teams and personnel, resources, missions, map items, health and shelter records, messages, and 120 synthetic case records. These are examples only; they are not real people or real dispatch instructions.
+>
+> The launcher lets me keep my previous presentation changes or reset only the presentation profile and load the original mock dataset again. My normal ORSEC profile is not erased. There is no shared demo password: on the first run, I create a presentation admin account myself.
+>
+> In the live demo, PC07 hosts the service and manages accounts. I can also open PC01 with a separate coordination account to show the operational view. I will follow one incident from its initial report, through the event and map, to missions, teams and resources, then show the population and shelter information and the coordination messages.
+>
+> The purpose is to show how the different work areas connect and how access depends on a user's post and assigned modules. All the data is fictional and is for classroom demonstration only. Thank you.
 
-The seeded records are already present after PC07 starts; you do not need to enter them manually or start a new scenario. Use **K** on later runs to keep your changes. To restore the clean demo, close every ORSEC window, run `START-TEACHER-DEMO.bat`, and choose **R** followed by **Y**; create the presentation admin (and optional PC01 account) again.
+## Live demonstration steps (about 3 minutes)
+
+1. If your presentation account is already set up, run `START-TEACHER-DEMO.bat` and choose **K** to keep the data. Choose **R** then **Y** only if you want a clean reset; that removes the presentation admin and certificate pin too. Keep PC07 running during the demo.
+2. In the PC01 window, open **Tableau de bord**, then **Signalements** and **Événements**. Point out the fictional Tichy flood report and linked active incident.
+3. Open **Atlas Tichy**, then **Missions**, **Équipes**, and **Ressources**. Explain how the map, assigned response work, teams, and means relate to the incident.
+4. Open **Victimes**, **Santé**, and **Hébergement** to show synthetic cases and sample facilities/centers. Explain that listed capacity is not automatically the same as verified usable capacity.
+5. Open **Communications** in PC01. Switch to the PC07 admin window for **Journal / Audit** and account administration; those pages are role-restricted.
+6. Close by reminding the audience that the data is fictitious. Do not describe it as a live operational situation.
+
+The records are seeded automatically when PC07 starts in presentation mode; you do not need to enter them manually or start a new scenario. For the optional two-window setup, follow the PC01 account steps earlier in this guide. If you reset, create the presentation admin and optional PC01 account again.
