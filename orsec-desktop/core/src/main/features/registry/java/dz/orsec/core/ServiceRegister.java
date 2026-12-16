@@ -2,7 +2,6 @@ package dz.orsec.core;
 
 import dz.orsec.core.Domain.Record;
 import dz.orsec.core.Domain.Role;
-import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.stage.Window;
 import java.util.*;

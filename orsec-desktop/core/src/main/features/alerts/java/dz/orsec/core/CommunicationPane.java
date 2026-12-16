@@ -1,5 +1,5 @@
 package dz.orsec.core;
-import dz.orsec.core.Domain.*;import dz.orsec.core.Domain.Record;import javafx.collections.*;import javafx.scene.*;import javafx.scene.control.*;import javafx.scene.layout.*;import javafx.geometry.*;import javafx.stage.*;import java.util.*;import java.time.*;import java.util.function.*;
+import dz.orsec.core.Domain.*;import dz.orsec.core.Domain.Record;import javafx.collections.*;import javafx.scene.control.*;import javafx.scene.layout.*;import javafx.geometry.*;import javafx.stage.*;import java.util.*;import java.time.*;
 /** Recipient receipts are independent immutable records; sent bodies are never rewritten. */
 public final class CommunicationPane extends VBox {
  private final ClientService client;private final Role role;private final Window window;private final Runnable sync;private final ListView<Record> list=new ListView<>();private final TextField search=new TextField();private final ComboBox<String> folder=new ComboBox<>(),category=new ComboBox<>();private final VBox detail=new VBox(9);private final Label count=new Label();private String signature="",shown="";private TextArea currentBody;private ScrollPane detailScroll;

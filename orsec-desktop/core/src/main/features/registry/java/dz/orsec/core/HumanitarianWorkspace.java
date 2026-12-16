@@ -311,5 +311,4 @@ final class HumanitarianWorkspace extends VBox {
         }
     }
 
-    private void onRefresh(Runnable action) { action.run(); }
 }

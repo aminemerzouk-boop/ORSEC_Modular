@@ -6,7 +6,6 @@ import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
-import javafx.stage.Window;
 
 import java.io.IOException;
 import java.util.*;
@@ -14,7 +13,6 @@ import java.util.concurrent.CompletableFuture;
 
 /** PC07 administrator account provisioning; profile, post and module assignment stay independent. */
 final class AccountAdminPane extends BorderPane {
-    private final Window owner;
     private final ClientService client;
     private final TableView<AccountService.AccountSummary> table = new TableView<>();
     private final TextField username = new TextField();
@@ -35,8 +33,7 @@ final class AccountAdminPane extends BorderPane {
     private String pendingPersonnelId = "";
     private long personnelLoadGeneration;
 
-    AccountAdminPane(Window owner, ClientService client) {
-        this.owner = owner;
+    AccountAdminPane(ClientService client) {
         this.client = client;
         setPadding(new Insets(14));
         Label title = new Label("Comptes individuels · PC07");
@@ -81,7 +78,7 @@ final class AccountAdminPane extends BorderPane {
         TableColumn<AccountService.AccountSummary, String> security = new TableColumn<>("Profil / état");
         security.setCellValueFactory(row -> new javafx.beans.property.SimpleStringProperty(
             row.getValue().profile().label() + " · " + (row.getValue().active() ? "Actif" : "Désactivé")));
-        table.getColumns().setAll(user, identity, security);
+        table.getColumns().setAll(List.of(user, identity, security));
         table.setPrefHeight(420);
     }
 

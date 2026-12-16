@@ -1,5 +1,5 @@
 package dz.orsec.core;
-import java.util.*;import java.sql.*;import java.nio.file.*;import java.io.*;
+import java.util.*;import java.sql.*;import java.nio.file.*;
 import javafx.scene.control.*;import javafx.geometry.Side;import java.util.function.*;
 /** Structured, locally indexed commune/category/location/OSM feature catalogue. */
 public final class SpatialCatalog {

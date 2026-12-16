@@ -1,7 +1,6 @@
 package dz.orsec.core;
 
 import dz.orsec.core.Domain.Record;
-import dz.orsec.core.Domain.Role;
 import dz.orsec.core.Domain.State;
 
 import java.time.Instant;

@@ -109,7 +109,7 @@ public final class DesktopApp extends Application {
     }
     if(user.isBlank()){authBusy=false;Arrays.fill(secret,'\0');status.setText("Saisissez votre nom d’utilisateur individuel.");return;}
     status.setText("Authentification individuelle en ligne sur PC07…");
-    CompletableFuture.supplyAsync(()->{try{return ClientService.login(host,SERVER_PORT,fingerprint,user,secret);}catch(Exception error){throw new CompletionException(error);}})
+    CompletableFuture.supplyAsync(()->{try{return ClientService.login(host,SERVER_PORT,fingerprint,user,secret);}catch(Exception loginFailure){throw new CompletionException(loginFailure);}})
      .whenComplete((authenticated,loginError)->Platform.runLater(()->{
       authBusy=false;Arrays.fill(secret,'\0');
       if(loginError!=null){status.setText("Connexion refusée · "+messageText(loginError));return;}
@@ -211,7 +211,7 @@ public final class DesktopApp extends Application {
  private void showSection(String name){if(shell==null)return;if(name.equals("Carte SIG")){showSection(AppPaths.fire()?"Carte historique de Béjaïa":"Atlas territorial");return;}if(!pageAllowed(name)){message("Accès au module refusé","Votre compte n’est pas affecté à ce module ou votre profil ne permet pas d’ouvrir cette page.");return;}section=name;pageRefresh=()->{};nav.forEach((p,b)->{b.getStyleClass().remove("selected");if(p.equals(name))b.getStyleClass().add("selected");});Node n=switch(name){
   case "Mon service" -> moduleHome();
   case "Espace humanitaire" -> {HumanitarianWorkspace pane=new HumanitarianWorkspace(stage,client,role,client.session(),this::tichyChanged);onRefresh(pane::refresh);yield pane;}
-  case "Gestion des comptes" -> new AccountAdminPane(stage,client);
+  case "Gestion des comptes" -> new AccountAdminPane(client);
   case "Audit de sécurité" -> new SecurityAuditPane(client);
   case "Rédaction du plan" -> {
      WorkshopPane pane=new WorkshopPane(stage,client,role,this::tichyChanged,id->{

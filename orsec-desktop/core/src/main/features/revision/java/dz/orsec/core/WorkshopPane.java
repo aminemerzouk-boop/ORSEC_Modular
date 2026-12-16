@@ -216,7 +216,7 @@ final class WorkshopPane extends VBox {
                     left.getChildren().add(card("À faire ensuite",text(gaps.isEmpty()?"La concertation est complète.":String.join("\n\n",gaps.stream().limit(4).toList()),"hint"),action("Reprendre la prochaine action",()->show(next))));
                     VBox progress=card("Progression de la révision");for(int i:new int[]{0,4,5,6,8,9,11}){int k=i;progress.getChildren().add(button(String.format("%02d  %s",k+1,headings[k]),()->show(k)));}progress.getChildren().add(button("Ouvrir le parcours",()->show(16)));right.getChildren().add(progress);}
                 case 0->{revisionForm();right.getChildren().add(card("Données récupérées",text("Provenance · "+p.f("source"),"hint"),text("Version de départ · "+value(p.f("base")),"hint"),text("Chaque donnée reprise doit être reconfirmée par son service.","insight"),button("Historique de la fiche",()->show(14))));}
-                case 3->{var table=new TableView<Record>();table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);table.setPrefHeight(345);
+                case 3->{var table=new TableView<Record>();table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);table.setPrefHeight(345);
                     column(table,"Moyen",r->r.title);column(table,"Quantité",r->String.valueOf(r.capacity));column(table,"Disponibilité",r->r.status);column(table,"Confirmation",r->TichyInventory.verified(r)?"Vérifié":"Déclaré");
                     var stockRows=state.records.values().stream().filter(r->r.kind.equals("RESOURCE")&&r.location.equals(p.location)&&TichyPlan.scope(r).equals(p.f("inventoryScope"))).toList();
                     var pick=combo(List.of("Tous les moyens","À vérifier","Confirmés"),"Tous les moyens");var query=field("");query.setPromptText("Nom du moyen");Label info=text("Sélectionnez un moyen pour consulter son origine et son contrôle.","hint");
@@ -226,7 +226,7 @@ final class WorkshopPane extends VBox {
                     left.getChildren().add(card("Inventaire et confiance",table));right.getChildren().addAll(card("Filtres utiles",group("Disponibilités et contrôles",pick),query),card("Origine et vérification",info),button("Voir les moyens des contributions",()->show(4)));}
                 case 1,2,13->{boolean teams=view==2,stock=false;
                     ComboBox<String> phase=combo(TichyPlan.PHASES,TichyPlan.PHASES.get(0));
-                    TableView<Record> table=new TableView<>();table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);table.setPrefHeight(360);
+                    TableView<Record> table=new TableView<>();table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);table.setPrefHeight(360);
                     column(table,"Service",r->Portal.service(r.f("code")).shortName());column(table,stock?"Moyens déclarés":"Responsable",r->{Record x=sheet(r);return x==null?"À confirmer":value(x.f(stock?"means":"lead"+(teams?phase.getSelectionModel().getSelectedIndex():0)));});
                     column(table,teams?"Suppléant":stock?"Source":"Réception",r->{Record x=sheet(r),q=last(h,RevisionFlow.ASK,r.f("code"));return teams?(x==null?"À confirmer":value(x.f("deputy"+phase.getSelectionModel().getSelectedIndex()))):stock?(x==null?"Attendue":x.id):q==null?(x==null?"À solliciter":"Fiche reçue"):receipt(state,q,r);});
                     if(!stock&&!teams)column(table,"Avancement",r->sheet(r)==null?"En attente":"Répondu");table.getItems().setAll(mods);table.getSelectionModel().select(m);

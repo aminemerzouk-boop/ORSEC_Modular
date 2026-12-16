@@ -1,8 +1,8 @@
 package dz.orsec.core;
 import dz.orsec.core.Domain.*;
 import dz.orsec.core.Domain.Record;
-import javafx.collections.*;import javafx.geometry.*;import javafx.scene.*;import javafx.scene.control.*;import javafx.scene.image.*;import javafx.scene.layout.*;import javafx.stage.*;import javafx.util.StringConverter;
-import java.time.*;import java.time.format.*;import java.util.*;import java.util.function.*;import java.nio.file.*;import java.io.*;
+import javafx.collections.*;import javafx.geometry.*;import javafx.scene.*;import javafx.scene.control.*;import javafx.scene.layout.*;import javafx.stage.*;import javafx.util.StringConverter;
+import java.time.*;import java.time.format.*;import java.util.*;import java.util.function.*;
 /** Domain-specific, themed and keyboard accessible forms. */
 public final class RecordEditor {
  private final Record r;private final Role role;private final State state;private final boolean create;
@@ -124,7 +124,7 @@ public final class RecordEditor {
  private final class Form {
   final String title;final Map<String,Node> controls=new HashMap<>();final List<Node> blocks=new ArrayList<>();
   Form(String title){this.title=title;}
-  void field(String key,String label,Node n,Supplier<String> getter){Node shown=key.equals("status")&&n instanceof ComboBox<?>?UiKit.states((ComboBox<String>)n):n;if(n instanceof Region region)region.setMinWidth(0);VBox block=UiKit.block(label,shown);block.getProperties().put("fieldKey",key);if(n instanceof TextArea||n instanceof HBox)block.getProperties().put("wide",true);blocks.add(block);values.put(key,getter);controls.put(key,n);}
+  @SuppressWarnings("unchecked") void field(String key,String label,Node n,Supplier<String> getter){Node shown=key.equals("status")&&n instanceof ComboBox<?>?UiKit.states((ComboBox<String>)n):n;if(n instanceof Region region)region.setMinWidth(0);VBox block=UiKit.block(label,shown);block.getProperties().put("fieldKey",key);if(n instanceof TextArea||n instanceof HBox)block.getProperties().put("wide",true);blocks.add(block);values.put(key,getter);controls.put(key,n);}
   TextField text(String key,String label,String initial){TextField t=new TextField(initial);field(key,label,t,t::getText);return t;}
   TextArea area(String key,String label,String initial,int rows){TextArea t=new TextArea(initial);t.setWrapText(true);t.setPrefRowCount(rows);t.setMinHeight(48);field(key,label,t,t::getText);return t;}
   ComboBox<String> choice(String key,String label,String initial,List<String> choices){ComboBox<String> c=new ComboBox<>(FXCollections.observableArrayList(choices));c.setValue(initial.isBlank()?choices.get(0):initial);field(key,label,c,()->c.getValue()==null?"":c.getValue());return c;}

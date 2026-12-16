@@ -143,11 +143,6 @@ public final class MediaArchive {
         return incident;
     }
 
-    private static boolean imageWriteProfile(AccountSession actor) {
-        return actor != null && (actor.profile() == SecurityProfile.RESPONSABLE_CRISE
-            || actor.profile() == SecurityProfile.OPERATEUR || actor.profile() == SecurityProfile.COORDINATEUR);
-    }
-
     private static String sanitizeFilename(String name) {
         String value = Objects.toString(name, "image.jpg").trim().replaceAll("[\\p{Cntrl}]", "_")
             .replaceAll("[/\\\\]+", "_").replaceAll("[^\\p{L}\\p{N}._ -]", "_");

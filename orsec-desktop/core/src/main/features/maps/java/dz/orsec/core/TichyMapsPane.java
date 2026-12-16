@@ -8,7 +8,6 @@ import dz.orsec.core.TichyGeo.Layer;
 import dz.orsec.core.TichyGeo.Point;
 import dz.orsec.core.TichyGeo.Shape;
 import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
