@@ -4,6 +4,7 @@ import dz.orsec.core.Domain.Record;
 import java.util.*;
 import java.io.*;
 import java.nio.file.*;
+import java.nio.file.attribute.PosixFilePermission;
 /** Authoritative state machine. Every operation and its derived reservations commit atomically. */
 public final class ServerEngine {
  private State state; private final Path file; private final PostgresStore postgres;
@@ -20,19 +21,40 @@ public final class ServerEngine {
  }
  private ServerEngine(State state){this.state=state;this.file=null;this.postgres=null;}
  public String storage(){return postgres==null?"Fichier local · PostgreSQL non configuré":"PostgreSQL · dossiers et modèle relationnel";}
- public static String validateDraft(State state,Role role,Record record,boolean create){try{if(!allowed(role,record.kind))return "Action non autorisée";new ServerEngine(state).validate(role,record,create?null:state.get(record.id));return "";}catch(Exception e){return e.getMessage();}}
+ public static String validateDraft(State state,Role role,Record record,boolean create){try{if(!allowed(role,record.kind))return "Action non autorisée";new ServerEngine(state).validate(role,record,create?null:state.get(record.id),null);return "";}catch(Exception e){return e.getMessage();}}
  public synchronized State snapshot(){return state.copy();}
  public synchronized State snapshotFor(Role role){State copy=state.copy();Record exercise=Exercise.current(copy);if(exercise!=null)exercise.put("serverStepDone",Exercise.done(state)?"Oui":"Non").put("serverStepNumber",exercise.number);if(role!=Role.PC02&&role!=Role.PC04){for(Record r:copy.byKind("PATIENT")){r.title="Prise en charge anonymisée";r.detail="";String event=r.f("eventId"),mission=r.f("missionId"),needs=r.f("needs"),destination=r.f("destinationId");r.fields.clear();r.put("eventId",event).put("missionId",mission).put("needs",needs).put("destinationId",destination).put("exerciseId",TichyPlan.scope(state.get(r.id)));}}if(role!=Role.PC01)for(Record m:copy.byKind(TichyPlan.MEASURE))m.fields.keySet().removeIf(k->k.startsWith("contact")||k.startsWith("lead")||k.startsWith("deputy"));
  copy.records.values().removeIf(r->r.kind.equals("MESSAGE")&&!Communications.addressed(r,role)
      ||TichyAlerts.tracked(r)&&role!=Role.PC01&&(r.status.equals(TichyAlerts.DRAFT)||!Communications.recipients(r).contains(role.name()))
      ||r.kind.equals(CaseAssignments.KIND)&&role!=Role.PC01&&!r.owner.equals(role.name())
      ||r.kind.equals(TichyAlerts.CONTACT)&&role!=Role.PC01&&!role.name().equals(r.f("recipient")));return copy;}
- public synchronized Result apply(Operation o){
+ public synchronized Result apply(Operation o){return applyInternal(o,null);}
+ public synchronized Result applyAuthenticated(Operation o,AccountSession principal){return applyInternal(o,principal);}
+ private Result applyInternal(Operation o,AccountSession principal){
   Role role;try{role=Role.valueOf(o.actor);}catch(Exception e){return fail("FORBIDDEN","Poste inconnu",0);}
+  if(principal!=null&&o.record!=null&&o.mode.equals("EDIT")&&o.record.kind.equals("EVENT")&&!ModuleCatalog.hasModule(principal,"M03")){
+   Record existing=state.get(o.subject);if(existing!=null&&existing.kind.equals("EVENT")){
+    o.record.number=existing.number;
+    for(String key:List.of("severityReason","severityValidatedBy","severityValidatedAt","severityPrevious","severityCurrent")){
+     if(existing.fields.containsKey(key))o.record.fields.put(key,existing.fields.get(key));else o.record.fields.remove(key);
+    }
+   }
+  }
+  if(principal!=null&&(!principal.post().equals(role)||!PermissionPolicy.canWrite(principal,o,state)))return fail("FORBIDDEN","Action non autorisée pour ce compte, ce poste ou ce module",0);
   if(o.record==null||o.opId==null||o.opId.isBlank()||o.opId.length()>80||!o.subject.equals(o.record.id)||!o.record.id.matches("[A-Za-z0-9_-]{1,80}")||o.record.title.isBlank()||o.record.title.length()>240)return fail("INVALID","Référence ou titre invalide",0);
   if(state.appliedOps.contains(o.opId))return new Result("DUPLICATE","Déjà reçu",state.revision,0);
   Record r=o.record.copy(),old=state.get(r.id);
   if(!Domain.KINDS.contains(r.kind)||!allowed(role,r.kind))return fail("FORBIDDEN","Action non autorisée pour ce poste",0);
+  boolean severityValidation=false;
+  if(principal!=null&&r.kind.equals("EVENT")){
+   for(String key:List.of("severityValidatedBy","severityValidatedAt","severityPrevious","severityCurrent")){
+    if(old==null)r.fields.remove(key);
+    else if(!old.f(key).equals(r.f(key)))return fail("FORBIDDEN","Les métadonnées de validation de gravité sont gérées par PC07",old.version);
+   }
+   if(old!=null){boolean levelChanged=old.number!=r.number;boolean reasonChanged=!old.f("severityReason").equals(r.f("severityReason"));
+    if(levelChanged||reasonChanged){if(!Set.of(SecurityProfile.DIRECTEUR,SecurityProfile.RESPONSABLE_CRISE).contains(principal.profile())||r.f("severityReason").isBlank()||levelChanged&&!reasonChanged)return fail("FORBIDDEN","Toute validation de gravité exige une justification nouvelle",old.version);severityValidation=true;}
+   }
+  }
   if(o.mode.equals("CREATE")&&r.kind.equals("RECEIPT")&&old!=null&&old.kind.equals("RECEIPT")
       &&old.owner.equals(role.name())&&r.owner.equals(role.name())&&old.status.equals(r.status)
       &&old.f("messageId").equals(r.f("messageId"))&&r.id.equals(Communications.receiptId(r.f("messageId"),role,r.status)))
@@ -40,7 +62,9 @@ public final class ServerEngine {
   if(o.mode.equals("CREATE")){if(old!=null)return fail("CONFLICT","Référence existante",old.version);if(o.baseVersion!=0)return fail("INVALID","Version de création invalide",0);if(r.kind.equals("MISSION")&&role!=Role.PC01)return fail("FORBIDDEN","Création réservée au commandement",0);}
   else if(o.mode.equals("EDIT")){if(old==null)return fail("NOT_FOUND","Dossier absent",0);if(o.baseVersion!=old.version)return fail("CONFLICT","Version serveur "+old.version+"; consulter avant de réessayer",old.version);if(!old.kind.equals(r.kind))return fail("FORBIDDEN","Type immuable",old.version);}
   else return fail("INVALID","Opération inconnue",0);
-  try{validate(role,r,old);TichyPlan.validate(state,o,r,old);}catch(RuntimeException e){return fail("INVALID",e.getMessage(),old==null?0:old.version);}
+  try{validate(role,r,old,principal);TichyPlan.validate(state,o,r,old);}catch(RuntimeException e){return fail("INVALID",e.getMessage(),old==null?0:old.version);}
+  if(severityValidation){r.put("severityPrevious",old.number).put("severityCurrent",r.number)
+      .put("severityValidatedBy",principal.username()).put("severityValidatedAt",java.time.Instant.now());}
   State before=state;State candidate=state.copy();state=candidate;
   try{
    if(r.kind.equals("MESSAGE")&&r.f("workType").equals(PlanWorkshop.MINUTES))for(String side:List.of("A","B")){
@@ -57,11 +81,13 @@ public final class ServerEngine {
    if(r.kind.equals("PATIENT")&&old==null&&!r.f("missionId").isBlank()){Record mission=state.get(r.f("missionId"));long n=state.byKind("PATIENT").stream().filter(v->v.f("missionId").equals(mission.id)).count();mission.number=(int)n;linkedUpdate(mission);state.log(role.name(),"VICTIME LIÉE",mission.id+" / "+r.id+" / "+r.f("eventId")+" / "+r.location+" / "+r.f("area"));}
 
    state.revision++;state.appliedOps.add(o.opId);
-   state.log(role.name(),o.mode+" "+r.kind,r.id+" / "+r.title+" → "+r.status+" / événement="+r.f("eventId")+" / mission="+r.f("missionId")+" / zone="+r.location+" · "+r.f("area")+" / compte rendu="+(r.kind.equals("MISSION")?r.f("report"):"")+" · heure locale "+java.time.Instant.ofEpochMilli(o.time));
+   String auditActor=principal==null?role.name():principal.username()+" ("+principal.post().name()+" / "+principal.profile().label()+")";
+   state.log(auditActor,o.mode+" "+r.kind,r.id+" / "+r.title+" → "+r.status+" / événement="+r.f("eventId")+" / mission="+r.f("missionId")+" / zone="+r.location+" · "+r.f("area")+" / compte rendu="+(r.kind.equals("MISSION")?r.f("report"):"")+" · heure locale "+java.time.Instant.ofEpochMilli(o.time));
    persist();return new Result("OK","Enregistré · version "+r.version,state.revision,r.version);
   }catch(Exception ex){state=before;return fail("ERROR","Enregistrement annulé : "+ex.getMessage(),old==null?0:old.version);}
  }
- private void validate(Role role,Record r,Record old){
+ private void validate(Role role,Record r,Record old,AccountSession principal){
+  if(r.kind.equals("REPORT")){r.fields.remove("photo");r.fields.remove("photoName");}
   if(r.kind.equals("MISSION"))for(String key:List.of("reportAt","reportVictims","reportedRoadsOpen"))r.put(key,old==null?"":old.f(key));
   if(old!=null&&!old.f("orsecState").isBlank()&&r.kind.equals("EVENT")&&old.f("orsecState").equals("LEVÉE")&&!r.f("orsecState").equals("LEVÉE"))throw new IllegalArgumentException("La décision de levée reste dans l’historique");
   CaseAssignments.validate(state,role,r,old);
@@ -74,6 +100,8 @@ public final class ServerEngine {
   TichyAlerts.validate(state,r,old);
   TichyExercise.validate(state,r,old);
   TichyGeo.validate(state,r,old);
+  HumanitarianWorkspace.validate(state,role,r,old,principal);
+  if(r.kind.equals("AUDIT_CORRECTION"))validateAuditCorrection(r,old);
   validateTichyScope(r,old);
   if(r.kind.equals("EXERCISE_ACK")){require(old==null&&r.owner.equals(role.name())&&r.id.equals(Exercise.readyId(state,role)),"Présence d’exercice invalide");}
 
@@ -110,7 +138,7 @@ public final class ServerEngine {
    if(old!=null&&old.f("orsec").equals("Oui"))require(r.f("orsec").equals("Oui"),"L’activation consignée ne peut pas être effacée; utilisez la levée ORSEC");
    if(r.f("orsec").equals("Oui")&&r.f("orsecState").isBlank())r.put("orsecState","ACTIVE");
    OrsecReview.validate(state,r,old);
-   require(r.number<=5,"La gravité va de 0 à 5");
+   require(r.number>=0&&r.number<=5,"La gravité va de 0 à 5");
    for(String id:Catalog.ids(r.f("reports"))){Record report=ref(id,"REPORT");require(!report.status.equals("REJETÉ"),"Un signalement rejeté ne peut pas être rattaché");require(report.f("eventId").isBlank()||report.f("eventId").equals(r.id),"Signalement déjà lié à "+report.f("eventId"));}
    if(r.f("orsec").equals("Oui")){for(String k:List.of("authority","decisionRef","decisionAt"))require(!r.f(k).isBlank(),"Décision ORSEC : autorité, référence et date/heure obligatoires");}
    require(Catalog.PHASES.contains(r.f("phase")),"Phase de crise requise");
@@ -163,6 +191,13 @@ public final class ServerEngine {
    if(old!=null&&!old.f("shelterId").equals(r.f("shelterId")))oldCount=0;
    require(newCount<=oldCount||newCount-oldCount<=TichyInventory.freePlaces(state,centre),"Capacité restante du centre insuffisante ou non vérifiée");
   }
+ }
+ private void validateAuditCorrection(Record r,Record old){
+  require(old==null,"Une rectification d’audit est une nouvelle entrée immuable");
+  Record original=state.get(r.f("originalId"));
+  require(original!=null&&!Set.of("PATIENT","ADMISSION",CaseAssignments.KIND).contains(original.kind),"Objet à rectifier absent ou réservé");
+  require(!r.f("correctionReason").isBlank()&&!r.f("correctionText").isBlank(),"Indiquez le motif et le texte de rectification");
+  require(r.f("correctionText").length()<=4000,"Rectification trop longue");
  }
  private void validateTichyScope(Record r,Record old){
   if(old!=null&&Set.of("REPORT","EVENT","MISSION","PATIENT","EVACUATION","ROAD").contains(r.kind)){
@@ -238,11 +273,13 @@ public final class ServerEngine {
  case "FACILITY"->r==Role.PC01||r==Role.PC04;
  case "SHELTER","EVACUATION"->r==Role.PC01||r==Role.PC06;
  case CaseAssignments.KIND->r==Role.PC01||r==Role.PC02||r==Role.PC04||r==Role.PC06;
- case "MESSAGE","PIN","RECEIPT","EXERCISE_ACK"->true;default->false;};}
- private void persist()throws IOException{if(postgres!=null){postgres.save(state);return;}Files.createDirectories(file.toAbsolutePath().getParent());Path tmp=file.resolveSibling(file.getFileName()+".tmp");Files.write(tmp,Codec.state(state));try{Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING);}}
+ case "MESSAGE","PIN","RECEIPT","EXERCISE_ACK","AUDIT_CORRECTION"->true;
+ case HumanitarianWorkspace.TASK_KIND,HumanitarianWorkspace.UPDATE_KIND->r==Role.PC01||r==Role.PC06;
+ default->false;};}
+ private void persist()throws IOException{if(postgres!=null){postgres.save(state);return;}Files.createDirectories(file.toAbsolutePath().getParent());Path tmp=file.resolveSibling(file.getFileName()+".tmp");Files.write(tmp,Codec.state(state));restrictPrivateFile(tmp);try{Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING);}restrictPrivateFile(file);}
  public synchronized Result exercise(String action,String scenario,String expectedRun){
   State before=state;try{Record x=Exercise.current(state);require(expectedRun.equals(Exercise.run(state)),"Exercice modifié : synchronisez");state=state.copy();x=Exercise.current(state);
-   switch(action){case "start"->{require(AppPaths.fire(),"Démarrez PC07 en profil DEMO séparé avant un exercice");if(x!=null&&file!=null){Path history=file.toAbsolutePath().getParent().resolve("exercise-history");Files.createDirectories(history);Files.write(history.resolve(x.f("run")+".bin"),Codec.state(state));}state=Exercise.seed(scenario);x=Exercise.newSession(scenario);state.records.put(x.id,x);}case "pause"->{require(x!=null&&x.status.equals("ACTIVE"),"Exercice non actif");x.status="PAUSE";}case "resume"->{require(x!=null&&x.status.equals("PAUSE"),"Exercice non suspendu");x.status="ACTIVE";}case "stop"->{require(x!=null,"Aucun exercice");x.status="ARRÊTÉ";}case "next"->{require(x!=null&&x.status.equals("ACTIVE"),"Exercice non actif");require(Exercise.done(state),"Actions attendues non confirmées par le serveur");if(x.number==Exercise.STEPS.size()-1)x.status="TERMINÉ";else x.number++;}case "jump"->{require(AppPaths.fire()&&x!=null,"Session DEMO requise");require(Set.of("ACTIVE","PAUSE","TERMINÉ").contains(x.status),"Exercice arrêté");int target=Integer.parseInt(scenario);require(target>=1&&target<=Exercise.STEPS.size(),"Étape inconnue");x.put("jumpFrom",x.number+1).put("jumpAt",java.time.Instant.now()).put("validatedBefore",target-1);x.number=target-1;x.status="ACTIVE";}default->throw new IllegalArgumentException("Commande inconnue");}
+   switch(action){case "start"->{require(AppPaths.fire(),"Démarrez PC07 en profil DEMO séparé avant un exercice");if(x!=null&&file!=null){Path history=file.toAbsolutePath().getParent().resolve("exercise-history");Files.createDirectories(history);restrictPrivateDirectory(history);Path archived=history.resolve(x.f("run")+".bin");Files.write(archived,Codec.state(state));restrictPrivateFile(archived);}state=Exercise.seed(scenario);x=Exercise.newSession(scenario);state.records.put(x.id,x);}case "pause"->{require(x!=null&&x.status.equals("ACTIVE"),"Exercice non actif");x.status="PAUSE";}case "resume"->{require(x!=null&&x.status.equals("PAUSE"),"Exercice non suspendu");x.status="ACTIVE";}case "stop"->{require(x!=null,"Aucun exercice");x.status="ARRÊTÉ";}case "next"->{require(x!=null&&x.status.equals("ACTIVE"),"Exercice non actif");require(Exercise.done(state),"Actions attendues non confirmées par le serveur");if(x.number==Exercise.STEPS.size()-1)x.status="TERMINÉ";else x.number++;}case "jump"->{require(AppPaths.fire()&&x!=null,"Session DEMO requise");require(Set.of("ACTIVE","PAUSE","TERMINÉ").contains(x.status),"Exercice arrêté");int target=Integer.parseInt(scenario);require(target>=1&&target<=Exercise.STEPS.size(),"Étape inconnue");x.put("jumpFrom",x.number+1).put("jumpAt",java.time.Instant.now()).put("validatedBefore",target-1);x.number=target-1;x.status="ACTIVE";}default->throw new IllegalArgumentException("Commande inconnue");}
    x.version++;x.updated=System.currentTimeMillis();state.revision++;state.log("PC07","EXERCICE "+action,x.f("run")+" / "+x.title+" / étape "+(x.number+1));persist();return new Result("OK","Exercice partagé mis à jour",state.revision,x.version);
   }catch(Exception e){state=before;return new Result("INVALID",e.getMessage(),state.revision,0);}}
  public synchronized void reset(){State before=state;state=seed();try{if(!AppPaths.fire())TrainingPlans.install(state);persist();}catch(Exception e){state=before;throw new IllegalStateException(e);}}
@@ -265,4 +302,6 @@ public final class ServerEngine {
   add(s,Record.of("MSG-001","MESSAGE","Préparation de l'exercice","PC01","ENVOYÉ","Tous postes : enregistrer les signalements puis créer un dossier événement unique.","Béjaïa",0,0).put("recipient","Tous les postes").put("category","Consigne"));
   s.log("SYSTEM","INITIALISATION","Préparation : équipes et stocks disponibles; aucun événement ni ORSEC activé.");return s;
  }
+ private static void restrictPrivateDirectory(Path directory){try{Files.setPosixFilePermissions(directory,EnumSet.of(PosixFilePermission.OWNER_READ,PosixFilePermission.OWNER_WRITE,PosixFilePermission.OWNER_EXECUTE));}catch(UnsupportedOperationException|IOException ignored){}}
+ private static void restrictPrivateFile(Path file){try{Files.setPosixFilePermissions(file,EnumSet.of(PosixFilePermission.OWNER_READ,PosixFilePermission.OWNER_WRITE));}catch(UnsupportedOperationException|IOException ignored){}}
 }

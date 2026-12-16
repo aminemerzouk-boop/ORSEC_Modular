@@ -1,0 +1,353 @@
+package dz.orsec.core;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.reflect.TypeToken;
+import dz.orsec.core.Domain.State;
+
+import javax.imageio.*;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.ImageOutputStream;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import java.lang.reflect.Type;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.util.*;
+
+/** Per-account multi-image gallery cache and durable offline upload queue. */
+public final class MediaArchiveClient {
+    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
+    private static final Type METADATA_LIST = new TypeToken<List<MediaArchive.Metadata>>() { }.getType();
+    private static final int MAX_SOURCE_BYTES = 15 * 1024 * 1024;
+
+    private final Path root;
+    private final Path pendingDirectory;
+    private final Path metadataDirectory;
+    private final Path fileCache;
+    private final String host;
+    private final int port;
+    private volatile String token;
+    private final HttpClient http;
+    private final Runnable authenticationFailure;
+    private volatile boolean sessionActive = true;
+
+    public MediaArchiveClient(Path accountDirectory, String host, int port, String fingerprint, String token) throws IOException {
+        this(accountDirectory, host, port, fingerprint, token, () -> { });
+    }
+
+    public MediaArchiveClient(Path accountDirectory, String host, int port, String fingerprint, String token,
+                              Runnable authenticationFailure) throws IOException {
+        root = accountDirectory.resolve("media");
+        pendingDirectory = root.resolve("pending");
+        metadataDirectory = root.resolve("metadata");
+        fileCache = root.resolve("files");
+        Files.createDirectories(pendingDirectory);
+        Files.createDirectories(metadataDirectory);
+        Files.createDirectories(fileCache);
+        restrict(root); restrict(pendingDirectory); restrict(metadataDirectory); restrict(fileCache);
+        this.host = TlsPinStore.normalizeHost(host);
+        this.port = port;
+        this.token = Objects.requireNonNull(token, "authenticated token");
+        this.authenticationFailure = Objects.requireNonNull(authenticationFailure, "authenticationFailure");
+        this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
+            .sslContext(TlsSupport.pinnedClientContext(fingerprint))
+            .sslParameters(TlsSupport.pinnedClientParameters())
+            .followRedirects(HttpClient.Redirect.NEVER).version(HttpClient.Version.HTTP_1_1).build();
+    }
+
+    public synchronized MediaArchive.Metadata queueImage(String incidentId, Path source) throws IOException {
+        if (!sessionActive) throw new IOException("Session PC07 fermée ou expirée; aucune nouvelle photo ne peut être mise en file.");
+        if (incidentId == null || !incidentId.matches("[A-Za-z0-9_-]{1,80}")) throw new IOException("Référence d’incident invalide.");
+        if (source == null || !Files.isRegularFile(source) || Files.size(source) < 1 || Files.size(source) > MAX_SOURCE_BYTES) {
+            throw new IOException("Choisissez une image existante de 1 octet à 15 Mo.");
+        }
+        BufferedImage decoded = decode(source);
+        String name = sanitizeFilename(source.getFileName().toString());
+        BufferedImage resized = resize(decoded, 2048);
+        byte[] bytes = encodeJpeg(resized);
+        if (bytes.length > MediaArchive.MAX_UPLOAD_BYTES) {
+            bytes = encodeSmaller(resized);
+        }
+        if (bytes.length > MediaArchive.MAX_UPLOAD_BYTES) throw new IOException("L’image compressée reste supérieure à 5 Mo.");
+        String id = UUID.randomUUID().toString();
+        String digest = sha256(bytes);
+        long now = System.currentTimeMillis();
+        MediaArchive.Metadata metadata = new MediaArchive.Metadata("LOCAL-" + id, incidentId, name,
+            "image/jpeg", digest, bytes.length, now, "", "", id);
+        Path imageTemp = pendingDirectory.resolve(id + ".jpg.tmp");
+        Path metadataTemp = pendingDirectory.resolve(id + ".json.tmp");
+        Files.write(imageTemp, bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        Files.writeString(metadataTemp, GSON.toJson(metadata), StandardCharsets.UTF_8,
+            StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        restrict(imageTemp); restrict(metadataTemp);
+        atomicMove(imageTemp, pendingDirectory.resolve(id + ".jpg"));
+        try { atomicMove(metadataTemp, pendingDirectory.resolve(id + ".json")); }
+        catch (IOException error) { Files.deleteIfExists(pendingDirectory.resolve(id + ".jpg")); throw error; }
+        return metadata;
+    }
+
+    public List<MediaArchive.Metadata> pending(String incidentId) {
+        return loadPending().stream().filter(item -> item.incidentId().equals(incidentId))
+            .sorted(Comparator.comparingLong(MediaArchive.Metadata::uploadedAt)).toList();
+    }
+
+    public int pendingCount() { return loadPending().size(); }
+
+    /** Stops all authenticated network activity and local queue writes for this session. */
+    public void logout() {
+        sessionActive = false;
+        token = "";
+    }
+
+    private void rejectAuthentication() {
+        if (!sessionActive) return;
+        logout();
+        try { authenticationFailure.run(); } catch (RuntimeException ignored) { }
+    }
+
+    /** Uploads only after the associated operational record has reached PC07. */
+    public int flush(State serverState) {
+        if (!sessionActive) return 0;
+        int transferred = 0;
+        for (MediaArchive.Metadata local : loadPending()) {
+            if (!sessionActive) break;
+            if (serverState == null || serverState.get(local.incidentId()) == null) continue;
+            String opId = local.clientUploadId();
+            Path image = pendingDirectory.resolve(opId + ".jpg");
+            Path metadata = pendingDirectory.resolve(opId + ".json");
+            if (!Files.isRegularFile(image) || !Files.isRegularFile(metadata)) continue;
+            try {
+                HttpRequest request = HttpRequest.newBuilder(uri("/api/media/upload"))
+                    .timeout(Duration.ofSeconds(20)).header("Authorization", "Bearer " + token)
+                    .header("X-ORSEC-INCIDENT", local.incidentId())
+                    .header("X-ORSEC-FILENAME", URLEncoder.encode(local.filename(), StandardCharsets.UTF_8))
+                    .header("X-ORSEC-SHA256", local.sha256())
+                    .header("X-ORSEC-MEDIA-OPID", opId)
+                    .header("Content-Type", local.mediaType())
+                    .POST(HttpRequest.BodyPublishers.ofFile(image)).build();
+                HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+                if (response.statusCode() == 401) { rejectAuthentication(); break; }
+                if (response.statusCode() != 201) continue;
+                MediaArchive.Metadata saved = GSON.fromJson(new String(response.body(), StandardCharsets.UTF_8), MediaArchive.Metadata.class);
+                if (saved == null || !Objects.equals(saved.clientUploadId(), opId)
+                    || !Objects.equals(saved.sha256(), local.sha256())) continue;
+                appendCache(saved);
+                Files.deleteIfExists(image);
+                Files.deleteIfExists(metadata);
+                transferred++;
+            } catch (Exception ignored) {
+                // Keep the original file and stable operation id for the next sync attempt.
+            }
+        }
+        return transferred;
+    }
+
+    /** Returns the shared gallery plus not-yet-transferred local photos. */
+    public List<MediaArchive.Metadata> list(String incidentId) throws IOException {
+        String encoded = URLEncoder.encode(incidentId, StandardCharsets.UTF_8);
+        List<MediaArchive.Metadata> rows;
+        if (!sessionActive) rows = loadCache(incidentId);
+        else try {
+            HttpRequest request = HttpRequest.newBuilder(uri("/api/media?incident=" + encoded))
+                .timeout(Duration.ofSeconds(8)).header("Authorization", "Bearer " + token).GET().build();
+            HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() == 401) rejectAuthentication();
+            if (response.statusCode() != 200) throw new IOException(responseError(response));
+            rows = GSON.fromJson(new String(response.body(), StandardCharsets.UTF_8), METADATA_LIST);
+            if (rows == null) rows = List.of();
+            saveCache(incidentId, rows);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            rows = loadCache(incidentId);
+        } catch (IOException e) {
+            rows = loadCache(incidentId);
+        }
+        LinkedHashMap<String, MediaArchive.Metadata> combined = new LinkedHashMap<>();
+        rows.forEach(item -> combined.put(item.id(), item));
+        pending(incidentId).forEach(item -> combined.put(item.id(), item));
+        return combined.values().stream().sorted(Comparator.comparingLong(MediaArchive.Metadata::uploadedAt)).toList();
+    }
+
+    /** Download is integrity-checked; previously cached images remain viewable offline. */
+    public Path download(MediaArchive.Metadata metadata) throws IOException {
+        Path cached = fileCache.resolve(metadata.id() + ("image/png".equals(metadata.mediaType()) ? ".png" : ".jpg"));
+        if (Files.isRegularFile(cached) && sha256(Files.readAllBytes(cached)).equals(metadata.sha256())) return cached;
+        if (metadata.id().startsWith("LOCAL-")) {
+            Path pending = pendingDirectory.resolve(metadata.clientUploadId() + ".jpg");
+            if (Files.isRegularFile(pending)) return pending;
+            throw new IOException("Photo locale en attente introuvable.");
+        }
+        if (!sessionActive) throw new IOException("Session PC07 fermée ou expirée; seules les photos déjà en cache restent consultables.");
+        HttpRequest request = HttpRequest.newBuilder(uri("/api/media/" + metadata.id()))
+            .timeout(Duration.ofSeconds(15)).header("Authorization", "Bearer " + token).GET().build();
+        try {
+            HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            if (response.statusCode() == 401) rejectAuthentication();
+            if (response.statusCode() != 200) throw new IOException(responseError(response));
+            byte[] bytes = response.body();
+            if (bytes.length != metadata.size() || !sha256(bytes).equals(metadata.sha256())) throw new IOException("L’empreinte de la photo téléchargée ne correspond pas.");
+            atomicWrite(cached, bytes);
+            return cached;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Téléchargement interrompu.", e);
+        }
+    }
+
+    private List<MediaArchive.Metadata> loadPending() {
+        try (var paths = Files.list(pendingDirectory)) {
+            return paths.filter(path -> path.getFileName().toString().endsWith(".json"))
+                .map(path -> {
+                    try { return GSON.fromJson(Files.readString(path, StandardCharsets.UTF_8), MediaArchive.Metadata.class); }
+                    catch (Exception ignored) { return null; }
+                }).filter(Objects::nonNull).toList();
+        } catch (IOException e) { return List.of(); }
+    }
+
+    private void appendCache(MediaArchive.Metadata metadata) throws IOException {
+        List<MediaArchive.Metadata> rows = loadCache(metadata.incidentId());
+        LinkedHashMap<String, MediaArchive.Metadata> merged = new LinkedHashMap<>();
+        rows.forEach(item -> merged.put(item.id(), item));
+        merged.put(metadata.id(), metadata);
+        saveCache(metadata.incidentId(), merged.values());
+    }
+
+    private List<MediaArchive.Metadata> loadCache(String incidentId) {
+        Path cache = metadataDirectory.resolve(Domain.digest(incidentId) + ".json");
+        if (!Files.isRegularFile(cache)) return List.of();
+        try {
+            List<MediaArchive.Metadata> rows = GSON.fromJson(Files.readString(cache, StandardCharsets.UTF_8), METADATA_LIST);
+            return rows == null ? List.of() : rows;
+        } catch (Exception ignored) { return List.of(); }
+    }
+
+    private void saveCache(String incidentId, Collection<MediaArchive.Metadata> rows) throws IOException {
+        Path cache = metadataDirectory.resolve(Domain.digest(incidentId) + ".json");
+        atomicWrite(cache, GSON.toJson(rows).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private URI uri(String path) throws IOException {
+        String uriHost = host.contains(":") ? "[" + host + "]" : host;
+        return URI.create("https://" + uriHost + ":" + port + path);
+    }
+
+    private static String responseError(HttpResponse<byte[]> response) {
+        try {
+            var value = GSON.fromJson(new String(response.body(), StandardCharsets.UTF_8), Map.class);
+            return "PC07 HTTP " + response.statusCode() + (value == null ? "" : " · " + value.get("detail"));
+        } catch (RuntimeException e) { return "PC07 HTTP " + response.statusCode(); }
+    }
+
+    private static BufferedImage decode(Path source) throws IOException {
+        try (ImageInputStream input = ImageIO.createImageInputStream(source.toFile())) {
+            if (input == null) throw new IOException("Format d’image illisible.");
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) throw new IOException("Format d’image non pris en charge.");
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(input, true, true);
+                int width = reader.getWidth(0), height = reader.getHeight(0);
+                String format = reader.getFormatName().toLowerCase(Locale.ROOT);
+                if (!Set.of("jpg", "jpeg", "png").contains(format) || width < 1 || height < 1
+                    || width > 12_000 || height > 12_000 || (long) width * height > 40_000_000L) {
+                    throw new IOException("Choisissez un JPEG/PNG inférieur à 40 mégapixels.");
+                }
+                BufferedImage image = reader.read(0);
+                if (image == null) throw new IOException("Image vide.");
+                return image;
+            } finally { reader.dispose(); }
+        }
+    }
+
+    private static BufferedImage resize(BufferedImage source, int maxDimension) {
+        double scale = Math.min(1.0, (double) maxDimension / Math.max(source.getWidth(), source.getHeight()));
+        int width = Math.max(1, (int) Math.round(source.getWidth() * scale));
+        int height = Math.max(1, (int) Math.round(source.getHeight() * scale));
+        BufferedImage result = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = result.createGraphics();
+        graphics.setColor(Color.WHITE);
+        graphics.fillRect(0, 0, width, height);
+        graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+        graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        graphics.drawImage(source, 0, 0, width, height, null);
+        graphics.dispose();
+        return result;
+    }
+
+    private static byte[] encodeJpeg(BufferedImage image) throws IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("jpeg");
+        if (!writers.hasNext()) throw new IOException("Encodeur JPEG indisponible.");
+        ImageWriter writer = writers.next();
+        try (ImageOutputStream stream = ImageIO.createImageOutputStream(output)) {
+            writer.setOutput(stream);
+            ImageWriteParam params = writer.getDefaultWriteParam();
+            if (params.canWriteCompressed()) { params.setCompressionMode(ImageWriteParam.MODE_EXPLICIT); params.setCompressionQuality(0.82f); }
+            writer.write(null, new IIOImage(image, null, null), params);
+        } finally { writer.dispose(); }
+        return output.toByteArray();
+    }
+
+    private static byte[] encodeSmaller(BufferedImage image) throws IOException {
+        BufferedImage current = image;
+        for (int attempt = 0; attempt < 4; attempt++) {
+            double scale = 0.82;
+            int width = Math.max(1, (int) (current.getWidth() * scale));
+            int height = Math.max(1, (int) (current.getHeight() * scale));
+            BufferedImage smaller = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+            Graphics2D graphics = smaller.createGraphics();
+            graphics.setColor(Color.WHITE); graphics.fillRect(0, 0, width, height);
+            graphics.drawImage(current, 0, 0, width, height, null); graphics.dispose();
+            current = smaller;
+            byte[] encoded = encodeJpeg(current);
+            if (encoded.length <= MediaArchive.MAX_UPLOAD_BYTES) return encoded;
+        }
+        return encodeJpeg(current);
+    }
+
+    private static String sanitizeFilename(String filename) {
+        String value = Objects.toString(filename, "photo.jpg").replaceAll("[\\p{Cntrl}]", "_")
+            .replaceAll("[/\\\\]+", "_").replaceAll("[^\\p{L}\\p{N}._ -]", "_").trim();
+        if (value.isBlank()) return "photo.jpg";
+        return value.length() > 120 ? value.substring(value.length() - 120) : value;
+    }
+
+    private static String sha256(byte[] data) {
+        try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data)); }
+        catch (Exception e) { throw new IllegalStateException("SHA-256 indisponible", e); }
+    }
+
+    private static void atomicWrite(Path target, byte[] bytes) throws IOException {
+        Files.createDirectories(target.toAbsolutePath().getParent());
+        Path temp = target.resolveSibling(target.getFileName() + ".tmp");
+        Files.write(temp, bytes, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+        restrict(temp);
+        atomicMove(temp, target);
+        restrict(target);
+    }
+
+    private static void atomicMove(Path from, Path to) throws IOException {
+        try { Files.move(from, to, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
+        catch (AtomicMoveNotSupportedException ignored) { Files.move(from, to, StandardCopyOption.REPLACE_EXISTING); }
+    }
+
+    private static void restrict(Path path) {
+        try {
+            Set<PosixFilePermission> permissions = Files.isDirectory(path)
+                ? EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE)
+                : EnumSet.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
+            Files.setPosixFilePermissions(path, permissions);
+        } catch (UnsupportedOperationException | IOException ignored) {
+            // On Windows these files inherit the current user's protected profile ACL.
+        }
+    }
+}
