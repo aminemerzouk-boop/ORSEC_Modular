@@ -1,0 +1,427 @@
+package dz.orsec.core;
+
+import dz.orsec.core.Domain.Record;
+import dz.orsec.core.Domain.Role;
+import dz.orsec.core.Domain.State;
+import javafx.scene.Node;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.stage.Window;
+import java.time.*;
+import java.nio.file.*;
+import java.io.*;
+import java.util.*;
+import java.util.function.Consumer;
+import static dz.orsec.core.TichyUi.*;
+import static dz.orsec.core.PlanWorkshop.*;
+
+final class WorkshopPane extends VBox {
+    private final Window window;
+    private final ClientService client;
+    private final Role role;
+    private final Runnable changed;
+    private final Consumer<String> validatePlan;
+    private final ComboBox<Record> versions=recordBox();
+    private final VBox content=new VBox(12);
+    private String stamp="";
+    private int step=0;
+    private String focusCode="";
+    private boolean firstFocus=true;
+    private final java.util.prefs.Preferences prefs=java.util.prefs.Preferences.userNodeForPackage(WorkshopPane.class);
+    private String memoKey(Record p){return "stage-"+Integer.toHexString(Objects.hash(p.id,role,focusCode));}
+    void openStage(int target){if(bureau!=null)bureau.show(target);else go(target);}
+    private void go(int target){step=target;Record p=versions.getValue();if(p!=null)prefs.putInt(memoKey(p),step);stamp="";refreshBody();}
+
+    void focusModule(String code){if(!focusCode.equals(code))firstFocus=true;focusCode=code;stamp="";refreshBody();}
+    WorkshopPane(Window w,ClientService client,Role role,Runnable changed,Consumer<String> validatePlan){
+        this.window=w;this.client=client;this.role=role;this.changed=changed;this.validatePlan=validatePlan;
+        FlowPane actions=row(group("Dossier de rédaction",versions));
+        if(role==Role.PC01)actions.getChildren().add(button("Ouvrir une campagne",this::start));
+        if(role==Role.PC01){bureau=new Bureau();getChildren().add(bureau);VBox.setVgrow(bureau,Priority.ALWAYS);}else getChildren().add(page("Rédaction du plan ORSEC",role==Role.PC01?"Secrétariat général · révisions et versions":"Espace de contribution",actions,content));
+        versions.setConverter(new javafx.util.StringConverter<>(){
+            public String toString(Record p){return p==null?"":p.f("edition")+" · "+p.status;}
+            public Record fromString(String s){return null;}
+        });
+        versions.setMaxWidth(480);versions.setPromptText("Choisir un dossier");
+        versions.valueProperty().addListener((o,a,b)->{firstFocus=true;stamp="";refreshBody();});refresh();
+    }
+    void refresh(){
+        State s=client.getState();
+        options(versions,TichyPlan.versions(s).stream().filter(p->"Oui".equals(p.f("guided"))).toList(),true);
+        refreshBody();
+    }
+    private void refreshBody(){
+        if(bureau!=null){bureau.render();return;}
+        Record p=versions.getValue();
+        if(p==null){content.getChildren().setAll(panel("Aucune campagne en cours",text(role==Role.PC01?"Ouvrez une campagne pour demander les fiches aux modules.":"Le secrétariat général ouvre la campagne depuis PC01.","hint")));return;}
+        State s=client.getState();var h=history(s,p);
+        if(firstFocus){step=Math.max(0,Math.min(11,prefs.getInt(memoKey(p),focusCode.isEmpty()?0:4)));firstFocus=false;}
+        String key=p.id+"/"+p.version+"/"+step+"/"+focusCode+"/"+s.revision+"/"+h.stream().map(m->m.id).toList();
+        if(stamp.equals(key))return;stamp=key;boolean sg=role==Role.PC01,editable=p.status.equals(TichyPlan.DRAFT);
+        List<Record> list=modules(s,p).stream().filter(m->focusCode.isBlank()?(sg||role==Role.PC07||role.name().equals(m.f("post"))):focusCode.equals(m.f("code"))).toList();
+        List<String> stages=new ArrayList<>();for(int i=0;i<12;i++)stages.add(String.format("%02d   %s",i+1,RevisionFlow.STEPS[i]));
+        ComboBox<String> trail=combo(stages,stages.get(step));trail.setAccessibleText("Étape du parcours");trail.setOnAction(e->go(trail.getSelectionModel().getSelectedIndex()));
+        Button back=button("Précédente",()->go(step-1)),next=button("Suivante",()->go(step+1));back.setDisable(step==0);next.setDisable(step==11);
+        String version=p.f("template").equals("Oui")?"Exemple entièrement fictif · "+p.f("hazard"):p.status+" · "+p.f("hazard");
+        FlowPane phases=row();String[] groups={"Préparer","Concerter","Publier et exercer"};int[] begin={0,5,9};
+        for(int i=0;i<3;i++){int t=begin[i];Button b=button(groups[i],()->go(t));b.getStyleClass().add(step>=t&&(i==2||step<begin[i+1])?"current-phase":"other-phase");phases.getChildren().add(b);}
+        content.getChildren().setAll(phases,row(back,trail,next),text(version+"   /   "+p.id,"insight"));
+        var missing=pending(s,p);Record meet=last(h,MEETING,""),pv=last(h,MINUTES,"");
+        switch(step){
+            case 0->{
+                long count=modules(s,p).stream().filter(m->last(h,SHEET,m.f("code"))!=null).count();
+                content.getChildren().add(panel("Révision en cours",text(p.f("edition"),"section-title"),text("Territoire · "+p.location+"    |    Source · "+p.f("source"),"hint"),
+                    text("Motif · "+value(p.f("reason"))+"    |    Périmètre · "+value(p.f("scope"))+"    |    Échéance · "+value(p.f("due")),"hint"),
+                    text(count+" / 13 contributions reçues"+(sg?" · "+missing.size()+" point(s) de concertation à traiter":""),"hint")));
+                if(sg){int target=!editable?9:count<13?1:pv==null?6:!missing.isEmpty()?8:9;
+                    Button action=button("Continuer · "+RevisionFlow.STEPS[target],()->go(target));action.getStyleClass().add("primary");content.getChildren().add(action);}
+                if(!p.f("base").isBlank())for(Record item:s.byKind("MESSAGE"))if(item.f("workType").equals(RevisionFlow.GAP)&&item.f("workPlan").equals(p.f("base")))
+                    content.getChildren().add(panel("Action héritée de la version précédente",text(RevisionFlow.evidenceText(item),"hint")));
+            }
+            case 1,2,3,4->{
+                if(step==1&&sg&&editable)content.getChildren().add(button("Envoyer la demande aux 13 services",()->collectAll(p)));
+                if((step==2||step==3)&&!sg){
+                    List<Record> stock=s.records.values().stream().filter(r->r.owner.equals(role.name())&&r.location.equals(p.location)&&TichyPlan.scope(r).equals(p.f("inventoryScope"))&&(step==2?r.kind.equals("TEAM"):Set.of("RESOURCE","FACILITY","SHELTER").contains(r.kind))).toList();
+                    for(Record r:stock){Button verify=button("Vérifier",()->TichyUi.verify(window,client,role,r,()->{stamp="";changed.run();refresh();}));
+                        content.getChildren().add(panel(r.title,text(r.status+" · "+(TichyInventory.verified(r)?"Confirmé par "+r.f("verifiedBy"):"Déclaré, à vérifier"),"hint"),verify));}
+                }
+                for(Record m:list){
+                    String c=m.f("code");Record f=last(h,SHEET,c),req=last(h,RevisionFlow.ASK,c);
+                    String line=switch(step){case 1->f!=null?"Répondu":req==null?"Demande à envoyer":receipt(s,req,m);
+                        case 2->f==null?"Affectations à renseigner":phaseSummary(f);case 3->f==null?"Inventaire attendu":f.f("means");default->f==null?"Fiche à rédiger":f.detail;};
+                    VBox card=panel(m.title,text(line,"hint"));if(req!=null&&step==1)card.getChildren().add(text("Titulaire · "+req.f("lead")+"   /   Suppléant · "+req.f("deputy")+"   /   Échéance · "+req.f("due"),"muted"));
+                    FlowPane controls=row();if(sg&&editable&&step==1)controls.getChildren().add(button(req==null?"Attribuer la demande":"Relancer le module",()->ask(p,m,req)));
+                    if(req!=null&&editable&&!sg&&step==1&&m.f("post").equals(role.name()))controls.getChildren().add(button("Ouvrir la demande",()->{
+                        mark(p,req,RevisionFlow.READ);TichyUi.message(window,req.title,req.detail+"\nÉchéance · "+req.f("due"));}));
+                    if(f!=null)controls.getChildren().add(button("Lire la fiche",()->read(f)));
+                    if(role.name().equals(m.f("post"))&&editable)controls.getChildren().add(button(f==null?"Préparer ma fiche":"Transmettre une correction",()->{if(req!=null)mark(p,req,RevisionFlow.STARTED);contribute(p,m,f);}));
+                    if(!controls.getChildren().isEmpty())card.getChildren().add(controls);content.getChildren().add(card);
+                }
+            }
+            case 5->{
+                if(editable&&(!list.isEmpty()&&role!=Role.PC07))content.getChildren().add(button("Demander un appui à un service",()->support(p,list)));
+                boolean any=false;for(Record req:h)if(req.f("workType").equals(RevisionFlow.SUPPORT)&&(sg||focusCode.isBlank()||List.of(req.f("provider"),req.f("module")).contains(focusCode))){
+                    any=true;Record ack=RevisionFlow.linked(h,RevisionFlow.ACCEPT,req.id,"");
+                    VBox card=panel(Portal.service(req.f("module")).shortName()+" → "+Portal.service(req.f("provider")).shortName(),text(RevisionFlow.evidenceText(req),"hint"),
+                        text(ack==null?"Accord attendu":ack.f("result")+" · "+ack.detail,"insight"));
+                    if(editable&&role==RevisionFlow.post(req.f("provider"))&&(focusCode.isBlank()||focusCode.equals(req.f("provider"))))card.getChildren().add(button("Répondre à la demande",()->answer(p,req)));
+                    content.getChildren().add(card);}
+                if(!any)content.getChildren().add(text("Aucun appui interservices demandé pour cette version.","hint"));
+            }
+            case 6,7->{
+                if(step==6){content.getChildren().add(panel("Ordre du jour proposé",output(agenda(s,p),5)));if(sg&&editable)content.getChildren().add(button("Modifier l’ordre du jour et convoquer",()->broadcast(p,true)));}
+                if(meet!=null)content.getChildren().add(panel("Convocation · "+meet.f("date"),text(meet.detail,"hint")));
+                if(step==7&&sg&&editable)content.getChildren().add(button("Consigner la décision et diffuser le PV",()->minutes(p)));
+                if(pv!=null)content.getChildren().add(panel("Procès-verbal",text(RevisionFlow.evidenceText(pv),"hint"),button("Lire les arbitrages",()->read(pv))));
+                if(meet==null&&step==7)content.getChildren().add(button("Préparer la réunion",()->go(6)));
+            }
+            case 8->{
+                content.getChildren().add(panel("Contrôle de la concertation",text(missing.isEmpty()?"Concertation complète":String.join("\n",missing),"hint")));
+                if(pv!=null&&!pv.f("routeB").isBlank()){
+                    content.getChildren().add(button("Voir le tronçon B sur la carte",()->TerritoryAtlas.inspectRoad(window,role,s,pv.f("routeB"))));
+                    for(String c:List.of("8","3")){Record f=RevisionFlow.linked(h,RevisionFlow.PROOF,pv.id,c);
+                        VBox card=panel(Portal.service(c).shortName(),text(f==null?"Preuve attendue pour "+pv.f("routeB"):RevisionFlow.evidenceText(f),"hint"));
+                        if(editable&&role==RevisionFlow.post(c)&&(focusCode.isEmpty()||focusCode.equals(c)))card.getChildren().add(button("Déposer le constat",()->proof(p,pv,c)));
+                        content.getChildren().add(card);}
+                    if(editable&&sg)content.getChildren().add(button("Arrêter le trajet et le repli",()->finalRoute(p,pv,h)));
+                }
+                for(Record m:h)if(m.f("workType").equals(RevisionFlow.FINAL))content.getChildren().add(panel("Décision consignée dans le journal",text(RevisionFlow.evidenceText(m),"hint")));
+            }
+            case 9,10->{
+                if(step==9){content.getChildren().add(panel("Aperçu du document",output(preview(s,p),10)));
+                    if(sg&&editable)content.getChildren().add(button("Intégrer les contributions au brouillon",()->persist(p.copy().put("compiled",signature(s,p)),p)));}
+                else content.getChildren().add(panel("Circuit de visa · "+p.status,text("APC · "+value(p.f("apcref"))+"    /    Daïra · "+value(p.f("dairaref")),"hint")));
+                if(sg)content.getChildren().add(button(step==9?"Contrôler et exporter en Word":"Enregistrer les visas",()->validatePlan.accept(p.id)));
+                if(step==10&&sg&&p.status.equals(TichyPlan.APPROVED))content.getChildren().add(button("Diffuser cette version aux services",()->post(p,RevisionFlow.DISTRIBUTE,"","Version "+p.id+" à consulter dans le dossier de rédaction.")));
+                if(step==10)for(Record item:h)if(item.f("workType").equals(RevisionFlow.DISTRIBUTE))content.getChildren().add(text("Diffusée · "+item.id+" · "+Communications.missing(s,item).size()+" accusé(s) de poste attendu(s)","hint"));
+            }
+            case 11->{
+                if(!p.status.equals(TichyPlan.APPROVED))content.getChildren().add(text("L’exercice de version s’ouvre après enregistrement des deux visas.","hint"));
+                else if(sg)content.getChildren().add(button("Lancer un exercice sur cette version",()->exercise(p,list,null)));
+                if(pv!=null){Record decision=RevisionFlow.linked(h,RevisionFlow.FINAL,pv.id,"");if(decision!=null)content.getChildren().add(panel("Décision de trajet utilisée",text(RevisionFlow.evidenceText(decision),"hint")));}
+                for(Record item:h)if(item.f("workType").equals(RevisionFlow.RUN)){VBox card=panel(item.detail,text("Version "+p.id+" · "+Portal.service(item.f("module")).shortName(),"hint"));
+                    if(!list.isEmpty())card.getChildren().add(button("Consigner un écart pour la prochaine révision",()->exercise(p,list,item)));content.getChildren().add(card);}
+                else if(item.f("workType").equals(RevisionFlow.GAP))content.getChildren().add(panel("Action de révision",text(RevisionFlow.evidenceText(item),"hint")));
+            }
+        }
+    }
+    private static String value(String s){return s.isBlank()?"À renseigner":s;}
+    private String phaseSummary(Record f){StringJoiner lines=new StringJoiner("\n");for(int i=0;i<3;i++)lines.add(TichyPlan.PHASES.get(i)+" · "+value(f.f("lead"+i))+" / "+value(f.f("deputy"+i)));return lines.toString();}
+    private String receipt(State s,Record req,Record m){Role service=Role.valueOf(m.f("post"));if(!req.f("due").isBlank()&&req.f("due").compareTo(LocalDate.now().toString())<0)return "En retard · relance à prévoir";
+        var h=history(s,s.get(req.f("workPlan")));if(RevisionFlow.linked(h,RevisionFlow.STARTED,req.id,m.f("code"))!=null)return "En cours";
+        if(RevisionFlow.linked(h,RevisionFlow.READ,req.id,m.f("code"))!=null)return "Ouvert par le module";
+        return Communications.has(s,req,service,"REÇU")?"Reçu sur le poste":"Envoyé";}
+    private void mark(Record p,Record req,String type){String code=req.f("module");if(RevisionFlow.linked(history(client.getState(),p),type,req.id,code)!=null)return;
+        persist(PlanWorkshop.message(p,role,type,code,"PC01",type+" · "+Portal.service(code).shortName()).put("parent",req.id),null);}
+    private String agenda(State s,Record p){List<String> out=new ArrayList<>();var h=history(s,p);
+        for(Record m:modules(s,p)){Record f=last(h,SHEET,m.f("code"));if(f==null)out.add(m.title+" · fiche attendue");else if(!f.f("objection").isBlank())out.add(m.title+" · "+f.f("objection")+" · option "+f.f("alternative")+" ["+f.id+"]");}
+        out.addAll(RevisionFlow.gaps(s,p));return out.isEmpty()?"Revue des contributions et préparation de la diffusion.":String.join("\n",out);}
+    private void ask(Record p,Record m,Record old){
+        TextField lead=field(old==null?"":old.f("lead")),deputy=field(old==null?"":old.f("deputy"));
+        DatePicker due=new DatePicker(LocalDate.now().plusDays(2));TextArea msg=area("Confirmer les titulaires, moyens, consignes et contraintes du module.",3);
+        new Form(window,"Demande · "+m.title,group("Responsable",lead),group("Suppléant",deputy),group("Date attendue",due),group("Travail demandé",msg)).show("Transmettre",()->{
+            Record r=PlanWorkshop.message(p,role,RevisionFlow.ASK,m.f("code"),m.f("post"),msg.getText()).put("due",due.getValue()).put("lead",lead.getText().trim()).put("deputy",deputy.getText().trim());
+            if(old!=null)r.put("reminderOf",old.id);persist(r,null);});
+    }
+    private ComboBox<Record> modulesBox(List<Record> list){var cb=recordBox();options(cb,list,true);cb.setConverter(new javafx.util.StringConverter<>(){
+        public String toString(Record r){return r==null?"":r.title;}public Record fromString(String s){return null;}});return cb;}
+    private void support(Record p,List<Record> own){var from=modulesBox(own);var provider=modulesBox(modules(client.getState(),p));var reason=area("",2);var qty=field("");var place=field("");var due=new DatePicker(LocalDate.now().plusDays(1));
+        new Form(window,"Demander un appui",group("Demandeur",from),group("Service fournisseur",provider),group("Besoin",reason),row(group("Quantité",qty),group("Lieu",place)),group("Échéance",due)).show("Envoyer la demande",()->{
+            Record to=provider.getValue();persist(PlanWorkshop.message(p,role,RevisionFlow.SUPPORT,from.getValue().f("code"),"PC01,"+to.f("post")+","+from.getValue().f("post"),reason.getText()).put("provider",to.f("code")).put("quantity",qty.getText()).put("place",place.getText()).put("due",due.getValue()),null);});}
+    private void answer(Record p,Record req){var result=combo(List.of("Accepté","Refusé"),"Accepté");var notes=area("",3);new Form(window,"Réponse du fournisseur",group("Décision",result),group("Justification ou preuve",notes)).show("Transmettre",()->persist(PlanWorkshop.message(p,role,RevisionFlow.ACCEPT,req.f("provider"),"PC01,"+RevisionFlow.post(req.f("module")),notes.getText()).put("result",result.getValue()).put("parent",req.id),null));}
+    private void proof(Record p,Record pv,String c){var author=field("");var reference=field("");var day=new DatePicker(LocalDate.now());var result=combo(List.of("À vérifier","Confirmé","Rejeté"),"À vérifier");var note=area("",3);
+        new Form(window,"Vérifier le tronçon alternatif",text(pv.f("routeB"),"hint"),group("Vérificateur",author),group("Référence de preuve",reference),row(group("Date",day),group("Résultat",result)),group("Constat",note)).show("Déposer le constat",()->persist(PlanWorkshop.message(p,role,RevisionFlow.PROOF,c,"PC01,PC04,PC05",note.getText()).put("routeB",pv.f("routeB")).put("parent",pv.id).put("author",author.getText()).put("source",reference.getText()).put("result",result.getValue()).put("day",day.getValue()),null));}
+    private void finalRoute(Record p,Record pv,List<Record> history){var reason=area("",2);var fallback=field("");new Form(window,"Arbitrage du secrétariat général",group("Motif du choix du tracé B",reason),group("Repli si B est indisponible",fallback)).show("Consigner la décision",()->{
+        Record r=PlanWorkshop.message(p,role,RevisionFlow.FINAL,"",ALL,reason.getText()).put("parent",pv.id).put("routeB",pv.f("routeB")).put("fallback",fallback.getText());for(String c:List.of("3","8")){Record f=RevisionFlow.linked(history,RevisionFlow.PROOF,pv.id,c);if(f!=null)r.put("proof"+c,f.id);}persist(r,null);});}
+    private void post(Record p,String type,String c,String body){persist(PlanWorkshop.message(p,role,type,c,ALL,body),null);}
+    private void exercise(Record p,List<Record> list,Record source){var mod=modulesBox(list);var note=area("",3);var target=field(source==null?p.id:source.f("target"));
+        new Form(window,source==null?"Exercice sur table":"Action d’amélioration",group("Module concerné",mod),group("Paragraphe, objet SIG ou ressource",target),group(source==null?"Scénario et événement injecté":"Écart constaté et correction proposée",note)).show("Enregistrer",()->{
+            Record r=PlanWorkshop.message(p,role,source==null?RevisionFlow.RUN:RevisionFlow.GAP,mod.getValue().f("code"),role==Role.PC01?ALL:"PC01",note.getText()).put("target",target.getText());if(source!=null)r.put("parent",source.id);persist(r,null);});}
+    private Bureau bureau;
+    Runnable exitOffice=()->{};
+    private final class Bureau extends BorderPane {
+        final String[] menu={"Tableau de bord","Révision & versions","Contributions","Équipes & moyens","Rédaction des modules","Dépendances","Carte & observations","Réunions & PV","Vérification","Documents & diffusion","Simulations"};
+        final int[] screens={-1,0,1,2,4,5,12,6,8,9,11};
+        final String[] headings={"Révision & versions","Contributions","Équipes & suppléants","Moyens & disponibilités","Rédaction des modules","Dépendances interservices","Préparer la réunion","Décisions et procès-verbal","Vérification et preuves","Documents & diffusion","Approbations & diffusion","Simulation et révision","Carte & observations","Mes demandes","Historique et provenance","Centre d’actions"};
+        final VBox rail=new VBox(2),main=new VBox(12),left=new VBox(9),right=new VBox(9);
+        final Label context=text("","bureau-context"),stageLabel=text("","bureau-badge");
+        final List<Button> links=new ArrayList<>();final ScrollPane scroll=new ScrollPane(main);
+        int view=-1;String drawn="",module="3";Record p;State state;List<Record> h,mods;List<String> gaps;
+        Bureau(){
+            getStyleClass().add("bureau");Region space=new Region();HBox.setHgrow(space,Priority.ALWAYS);
+            HBox top=new HBox(12,text("ORSEC  /  Bureau de coordination","bureau-brand"),space,versions,button("Quitter la rédaction",()->exitOffice.run()));top.getStyleClass().add("bureau-top");top.setAlignment(javafx.geometry.Pos.CENTER_LEFT);setTop(top);
+            rail.getStyleClass().add("bureau-rail");rail.getChildren().add(text("ESPACE DE TRAVAIL","rail-heading"));
+            for(int i=0;i<menu.length;i++){int v=screens[i];Button b=button(menu[i],()->show(v));b.setMaxWidth(Double.MAX_VALUE);b.setWrapText(true);b.getStyleClass().add("rail-link");links.add(b);rail.getChildren().add(b);}
+            rail.getChildren().add(text("Secrétaire général","rail-heading"));ScrollPane side=new ScrollPane(rail);side.setFitToWidth(true);side.setFitToHeight(true);side.setPrefWidth(209);side.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);side.getStyleClass().add("bureau-side");setLeft(side);
+            scroll.setFitToWidth(true);scroll.setId("page-scroll");setCenter(scroll);main.getStyleClass().add("bureau-body");
+        }
+        void show(int v){view=v;drawn="";scroll.setVvalue(0);render();}
+        void render(){p=versions.getValue();state=client.getState();String key=(p==null?"":p.id+"/"+p.version)+"/"+state.revision+"/"+client.queued()+"/"+view+"/"+module;if(key.equals(drawn))return;
+            // Keep an operator's in-progress form across unrelated network updates.
+            if(p!=null&&drawn.startsWith(p.id+"/"+p.version+"/")&&getScene()!=null&&getScene().getFocusOwner() instanceof TextInputControl)return;
+            drawn=key;main.getChildren().clear();left.getChildren().clear();right.getChildren().clear();
+            int group=switch(view){case 3->2;case 7->6;case 10->9;case 13->1;case 14->0;case 15->-1;default->view;};
+            for(int i=0;i<links.size();i++)links.get(i).pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("active"),screens[i]==group);
+            context.setText(p==null?"PLAN ORSEC":"PLAN ORSEC  /  "+p.location.toUpperCase(Locale.ROOT)+"  /  "+p.f("edition"));stageLabel.setText(view>=0&&view<12?String.format("ÉTAPE %02d / 12",view+1):"BUREAU DE COORDINATION");
+            Region stretch=new Region();HBox.setHgrow(stretch,Priority.ALWAYS);HBox crumb=new HBox(8,context,stretch,stageLabel);crumb.getStyleClass().add("bureau-crumb");
+            main.getChildren().addAll(crumb,text(view<0?"Tableau de bord":view==16?"Parcours de rédaction":headings[view],"bureau-title"));
+            if(p==null){main.getChildren().add(button("Ouvrir une révision",WorkshopPane.this::start));return;}
+            h=history(state,p);mods=modules(state,p);gaps=pending(state,p);boolean draft=p.status.equals(TichyPlan.DRAFT);
+            long count=mods.stream().filter(m->sheet(m)!=null).count();
+            if(view==-1){HBox stats=new HBox(8);for(String[] a:new String[][]{{count+"/"+mods.size(),"Contributions reçues"},{""+RevisionFlow.gaps(state,p).stream().filter(x->x.startsWith("Confirmer")).count(),"Preuves attendues"},{""+gaps.size(),"Points à traiter"},{p.status,"Version"}}){VBox b=card(a[1],text(a[0],"bureau-number"));HBox.setHgrow(b,Priority.ALWAYS);stats.getChildren().add(b);}main.getChildren().add(stats);}
+            GridPane grid=new GridPane();grid.setHgap(13);for(int n:new int[]{65,35}){ColumnConstraints c=new ColumnConstraints();c.setPercentWidth(n);grid.getColumnConstraints().add(c);}grid.add(left,0,0);grid.add(right,1,0);main.getChildren().add(grid);
+            Record pv=last(h,MINUTES,""),meet=last(h,MEETING,"");Record m=mods.stream().filter(r->r.f("code").equals(module)).findFirst().orElse(mods.get(0));Record f=sheet(m);
+            switch(view){
+                case -1->{int next=!draft?9:count<mods.size()?1:pv==null?6:gaps.isEmpty()?9:8;
+                    left.getChildren().add(card("À faire ensuite",text(gaps.isEmpty()?"La concertation est complète.":String.join("\n\n",gaps.stream().limit(4).toList()),"hint"),action("Reprendre la prochaine action",()->show(next))));
+                    VBox progress=card("Progression de la révision");for(int i:new int[]{0,4,5,6,8,9,11}){int k=i;progress.getChildren().add(button(String.format("%02d  %s",k+1,headings[k]),()->show(k)));}progress.getChildren().add(button("Ouvrir le parcours",()->show(16)));right.getChildren().add(progress);}
+                case 0->{revisionForm();right.getChildren().add(card("Données récupérées",text("Provenance · "+p.f("source"),"hint"),text("Version de départ · "+value(p.f("base")),"hint"),text("Chaque donnée reprise doit être reconfirmée par son service.","insight"),button("Historique de la fiche",()->show(14))));}
+                case 3->{var table=new TableView<Record>();table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);table.setPrefHeight(345);
+                    column(table,"Moyen",r->r.title);column(table,"Quantité",r->String.valueOf(r.capacity));column(table,"Disponibilité",r->r.status);column(table,"Confirmation",r->TichyInventory.verified(r)?"Vérifié":"Déclaré");
+                    var stockRows=state.records.values().stream().filter(r->r.kind.equals("RESOURCE")&&r.location.equals(p.location)&&TichyPlan.scope(r).equals(p.f("inventoryScope"))).toList();
+                    var pick=combo(List.of("Tous les moyens","À vérifier","Confirmés"),"Tous les moyens");var query=field("");query.setPromptText("Nom du moyen");Label info=text("Sélectionnez un moyen pour consulter son origine et son contrôle.","hint");
+                    Runnable apply=()->table.getItems().setAll(stockRows.stream().filter(r->r.title.toLowerCase(Locale.ROOT).contains(query.getText().toLowerCase(Locale.ROOT))&&(pick.getValue().equals("Tous les moyens")||TichyInventory.verified(r)==pick.getValue().equals("Confirmés"))).toList());
+                    query.textProperty().addListener(o->apply.run());pick.setOnAction(e->apply.run());apply.run();table.setPlaceholder(text("Aucun stock opérationnel pour ce périmètre. Les moyens déclarés figurent dans les contributions.","muted"));
+                    table.getSelectionModel().selectedItemProperty().addListener((o,a,r)->{if(r!=null)info.setText(r.title+"\n"+r.id+" · "+r.owner+"\nVérification · "+value(r.f("verifiedBy"))+"\nDate · "+value(r.f("verifiedAt")));});
+                    left.getChildren().add(card("Inventaire et confiance",table));right.getChildren().addAll(card("Filtres utiles",group("Disponibilités et contrôles",pick),query),card("Origine et vérification",info),button("Voir les moyens des contributions",()->show(4)));}
+                case 1,2,13->{boolean teams=view==2,stock=false;
+                    ComboBox<String> phase=combo(TichyPlan.PHASES,TichyPlan.PHASES.get(0));
+                    TableView<Record> table=new TableView<>();table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);table.setPrefHeight(360);
+                    column(table,"Service",r->Portal.service(r.f("code")).shortName());column(table,stock?"Moyens déclarés":"Responsable",r->{Record x=sheet(r);return x==null?"À confirmer":value(x.f(stock?"means":"lead"+(teams?phase.getSelectionModel().getSelectedIndex():0)));});
+                    column(table,teams?"Suppléant":stock?"Source":"Réception",r->{Record x=sheet(r),q=last(h,RevisionFlow.ASK,r.f("code"));return teams?(x==null?"À confirmer":value(x.f("deputy"+phase.getSelectionModel().getSelectedIndex()))):stock?(x==null?"Attendue":x.id):q==null?(x==null?"À solliciter":"Fiche reçue"):receipt(state,q,r);});
+                    if(!stock&&!teams)column(table,"Avancement",r->sheet(r)==null?"En attente":"Répondu");table.getItems().setAll(mods);table.getSelectionModel().select(m);
+                    left.getChildren().add(card(teams?"Équipes • phases • disponibilités":stock?"Inventaire et confiance":"Suivi des demandes envoyées",table));
+                    if(teams){left.getChildren().add(0,group("Phase d’intervention",phase));phase.setOnAction(e->table.refresh());}
+                    Runnable details=()->{Record sel=table.getSelectionModel().getSelectedItem();if(sel==null)return;Record x=sheet(sel);right.getChildren().clear();
+                        if(!teams&&!stock&&draft){requestForm(sel);return;}
+                        VBox c=card(teams?"Actions requises":stock?"Disponibilité du moyen":"Ma contribution",text(sel.title,"section-title"),text(x==null?"Fiche attendue":teams?phaseSummary(x):stock?value(x.f("inventory")):x.detail,"hint"));if(x!=null)c.getChildren().add(button("Voir la contribution",()->read(x)));right.getChildren().add(c);};details.run();table.getSelectionModel().selectedItemProperty().addListener((o,a,b)->details.run());}
+                case 4->{var select=modulesBox(mods);select.setValue(m);select.setOnAction(e->{if(select.getValue()!=null){module=select.getValue().f("code");show(4);}});
+                    String[] q={"Déclenchement","Qui contacter","Équipe / suppléant","Rassemblement","Moyens / parcours","Dépendances","Compte rendu","Vérification"};
+                    String[] keys={"trigger","call","team","assembly","means","alternative","destination","evidence"};
+                    ListView<String> questions=new ListView<>();questions.getItems().setAll(q);questions.setPrefWidth(145);questions.setPrefHeight(260);
+                    Label answer=text("","hint"),title=text("","section-title");Runnable selectQ=()->{int i=questions.getSelectionModel().getSelectedIndex();if(i>=0){title.setText(q[i]);answer.setText(f==null?"Contribution attendue":value(f.f(keys[i])));}};questions.getSelectionModel().selectedIndexProperty().addListener(o->selectQ.run());questions.getSelectionModel().selectFirst();
+                    VBox field=card("Module • "+m.title,title,answer);HBox.setHgrow(field,Priority.ALWAYS);left.getChildren().add(card("Questionnaire",select,new HBox(9,questions,field)));
+                    TextArea wording=area(p.f("editorial"+module),3);if(draft){left.getChildren().add(card("Rédaction de la section",wording,action("Enregistrer la section",()->persist(p.copy().put("editorial"+module,wording.getText()),p))));}
+                    VBox help=card("Aide contextuelle",text(f==null||f.f("assembly").isBlank()?"Où l’équipe doit-elle se rassembler ?":"Point de rassemblement déclaré · "+f.f("assembly"),"hint"),button("Voir le brouillon",()->show(9)));if(f!=null){help.getChildren().add(button("Consulter la fiche source",()->read(f)));if(draft)help.getChildren().add(button("Proposer une formulation",()->wording.setText(f.detail+"\nMoyens déclarés · "+value(f.f("means"))+"\nRassemblement · "+value(f.f("assembly"))+"\nSource · "+f.id)));}right.getChildren().add(help);}
+                case 5->{VBox c=card("Chaîne de dépendances");for(Record r:h)if(r.f("workType").equals(RevisionFlow.SUPPORT)){Record a=RevisionFlow.linked(h,RevisionFlow.ACCEPT,r.id,"");c.getChildren().add(text(Portal.service(r.f("module")).shortName()+" → "+Portal.service(r.f("provider")).shortName()+"\n"+r.detail+" · "+(a==null?"Accord attendu":a.f("result")),"hint"));}if(c.getChildren().size()==1)c.getChildren().add(text("Aucune demande d’appui dans cette révision.","muted"));left.getChildren().add(c);right.getChildren().add(card("Contradictions à résoudre",text(String.join("\n",RevisionFlow.gaps(state,p)),"hint")));if(draft)right.getChildren().add(action("Demander un appui",()->support(p,mods)));}
+                case 6,7->{left.getChildren().add(card(view==6?"Points proposés automatiquement":"Point à traiter",output(agenda(state,p),8)));right.getChildren().add(card(view==6?"Ordre du jour validé":"Décision et action de suivi",text(view==6?(meet==null?"Convocation à préparer":meet.detail):(pv==null?"Procès-verbal à établir":pv.detail),"hint")));if(draft){if(view==6){TextArea items=area(agenda(state,p),5);DatePicker day=new DatePicker(LocalDate.now().plusDays(1));TextField hour=field("09:00");right.getChildren().add(card("Préparer la convocation",group("Points et participants",items),group("Date",day),group("Heure",hour),action("Valider et convoquer",()->{TichyPlan.check(day.getValue()!=null,"Indiquez la date.");LocalDateTime at=day.getValue().atTime(LocalTime.parse(hour.getText()));persist(PlanWorkshop.message(p,role,MEETING,"",ALL,items.getText()).put("date",at),null);})));}else right.getChildren().add(action("Consigner les décisions",()->minutes(p)));}if(pv!=null)right.getChildren().add(button("Lire le PV",()->read(pv)));}
+                case 8->{VBox c=card("Preuves demandées");for(String code:List.of("3","8")){Record v=pv==null?null:RevisionFlow.linked(h,RevisionFlow.PROOF,pv.id,code);c.getChildren().add(text(Portal.service(code).shortName()+"\n"+(v==null?"Aucun constat déposé":RevisionFlow.evidenceText(v)),"hint"));}left.getChildren().add(c);right.getChildren().add(card("Prêt à publier ?",text(gaps.isEmpty()?"Concertation complète":String.join("\n",gaps),"hint")));if(pv!=null&&!pv.f("routeB").isBlank()){right.getChildren().add(button("Voir le tronçon B",()->TerritoryAtlas.inspectRoad(window,role,state,pv.f("routeB"))));if(draft)right.getChildren().add(action("Arrêter le trajet et le repli",()->finalRoute(p,pv,h)));}}
+                case 9->{ListView<String> toc=new ListView<>();toc.getItems().add("Généralités");mods.forEach(r->toc.getItems().add(r.title));toc.getItems().add("Cartes et décisions");toc.setPrefWidth(160);toc.setPrefHeight(345);TextArea extract=output("",12);HBox.setHgrow(extract,Priority.ALWAYS);toc.getSelectionModel().selectedIndexProperty().addListener((o,a,b)->{int n=b.intValue();if(n==0)extract.setText(p.detail+"\n"+p.f("source")+"\n"+p.f("pcf")+"\n"+p.f("pco"));else if(n>0&&n<=mods.size()){Record x=sheet(mods.get(n-1));extract.setText(x==null?"À confirmer":x.detail+"\n"+phaseSummary(x)+"\n"+x.f("means")+"\n"+p.f("editorial"+mods.get(n-1).f("code")));}else if(n>0)extract.setText(pv==null?"PV attendu":RevisionFlow.evidenceText(pv));});toc.getSelectionModel().selectFirst();left.getChildren().add(card("Sommaire et aperçu",new HBox(8,toc,extract)));var review=TichyPlanReview.inspect(state,p);right.getChildren().add(card("Export et contrôles",text(review.missing().isEmpty()?"Contrôles complets":String.join("\n",review.missing().stream().limit(5).toList()),"hint")));if(draft){right.getChildren().add(action("Exporter Word (brouillon)",this::exportWord));right.getChildren().add(button("Intégrer les contributions",()->persist(p.copy().put("compiled",signature(state,p)),p)));Button ready=action("Préparer pour visa APC",()->{Record r=p.copy();r.status=TichyPlan.READY;persist(r.put("reviewDigest",review.digest()),p);});ready.setDisable(!review.missing().isEmpty());right.getChildren().add(ready);}else right.getChildren().add(action("Exporter le Word contrôlé",this::exportWord));}
+                case 10->{left.getChildren().add(card("Circuit d’approbation",text("1   APC   ·   "+value(p.f("apcref")),"section-title"),text("2   Daïra   ·   "+value(p.f("dairaref")),"section-title")));if(Set.of(TichyPlan.READY,TichyPlan.APC).contains(p.status))left.getChildren().add(action("Consigner le visa",this::visa));right.getChildren().add(card("Diffusion contrôlée",text(p.status,"insight")));if(p.status.equals(TichyPlan.APPROVED))right.getChildren().add(action("Diffuser la version",()->post(p,RevisionFlow.DISTRIBUTE,"","Version "+p.id+" à consulter.")));for(Record r:h)if(r.f("workType").equals(RevisionFlow.DISTRIBUTE))right.getChildren().add(text(r.id+" · "+Communications.missing(state,r).size()+" accusés attendus","hint"));}
+                case 11->{left.getChildren().add(card("Exercice / scénario",text(p.f("edition")+" · "+p.status,"hint")));if(p.status.equals(TichyPlan.APPROVED))left.getChildren().add(action("Lancer l’exercice",()->exercise(p,mods,null)));right.getChildren().add(card("Retour d’expérience",text("Actions liées à cette version","hint")));for(Record r:h)if(r.f("workType").equals(RevisionFlow.RUN)){left.getChildren().add(text(r.detail,"hint"));right.getChildren().add(button("Consigner un écart · "+r.id,()->exercise(p,mods,r)));}else if(r.f("workType").equals(RevisionFlow.GAP))right.getChildren().add(text(r.detail,"hint"));}
+                case 12->{TerritoryAtlas atlas=new TerritoryAtlas(window,role,state,client,changed,null);atlas.setPrefHeight(425);main.getChildren().remove(grid);main.getChildren().add(atlas);VBox obs=card("Observations liées à la version");for(Record x:h)if(!x.f("routeA").isBlank()||!x.f("routeB").isBlank())obs.getChildren().add(text(x.id+" · "+value(x.f("routeA"))+" → "+value(x.f("routeB")),"hint"));main.getChildren().add(obs);}
+                case 14->{left.getChildren().add(card("Fiche de la donnée",text(p.f("source"),"hint"),text("Version d’origine · "+p.f("base"),"hint")));VBox log=card("Historique de la fiche");for(Record x:h)log.getChildren().add(text(x.f("workType")+" · "+x.owner+" · "+x.id,"hint"));right.getChildren().add(log);}
+                case 16->{VBox prep=card("Préparation et rédaction"),suivi=card("Concertation et publication");for(int i=0;i<12;i++){int target=i;Button jump=button(String.format("%02d   %s",i+1,RevisionFlow.STEPS[i]),()->show(target));jump.setWrapText(true);(i<6?prep:suivi).getChildren().add(jump);}left.getChildren().add(prep);right.getChildren().add(suivi);}
+                case 15->{left.getChildren().add(card("Centre d’actions",text(gaps.isEmpty()?"Aucun point de concertation ouvert":String.join("\n",gaps),"hint")));right.getChildren().add(card("Responsabilité",button("Voir les contributions",()->show(1)),button("Ouvrir la vérification",()->show(8))));}
+            }
+            FlowPane foot=row();if(view>=0&&view<12){foot.getChildren().add(button("Précédente",()->show(view-1)));if(view<11)foot.getChildren().add(button("Étape suivante",()->show(view+1)));}
+            foot.getChildren().addAll(button("Mes demandes",()->show(13)),button("Historique",()->show(14)),button("Centre d’actions",()->show(15)));main.getChildren().add(foot);
+        }
+        Record sheet(Record m){return last(h,SHEET,m.f("code"));}
+        VBox card(String title,Node... children){VBox b=new VBox(10,text(title.toUpperCase(Locale.FRANCE),"bureau-caption"));b.getStyleClass().add("bureau-card");b.getChildren().addAll(children);b.setMinWidth(0);return b;}
+        Button action(String title,Runnable r){Button b=button(title,()->{try{r.run();}catch(RuntimeException ex){TichyUi.message(window,title,value(ex.getMessage()));}});b.getStyleClass().add("bureau-action");b.setWrapText(true);return b;}
+        void column(TableView<Record> t,String name,java.util.function.Function<Record,String> val){var c=new TableColumn<Record,String>(name);c.setCellValueFactory(x->new javafx.beans.property.ReadOnlyStringWrapper(val.apply(x.getValue())));t.getColumns().add(c);}
+        void requestForm(Record m){Record prev=last(h,RevisionFlow.ASK,m.f("code")),f=sheet(m);var lead=field(prev!=null?prev.f("lead"):f!=null?f.f("lead0"):"");var dep=field(prev!=null?prev.f("deputy"):f!=null?f.f("deputy0"):"");var msg=area("Confirmer les moyens et les itinéraires.",2);var due=new DatePicker(LocalDate.now().plusDays(2));
+            right.getChildren().add(card("Nouvelle demande",text(m.title,"section-title"),group("Responsable",lead),group("Suppléant",dep),group("Livrables demandés",msg),group("Échéance",due),action(prev==null?"Envoyer la demande":"Relancer le service",()->{Record r=PlanWorkshop.message(p,role,RevisionFlow.ASK,m.f("code"),m.f("post"),msg.getText()).put("lead",lead.getText()).put("deputy",dep.getText()).put("due",due.getValue());if(prev!=null)r.put("reminderOf",prev.id);persist(r,null);drawn="";render();})));}
+        void revisionForm(){var bases=modulesBox(TichyPlan.versions(state).stream().filter(x->x.status.equals(TichyPlan.APPROVED)||x.id.equals(TichyPlan.REFERENCE)).toList());bases.getItems().stream().filter(x->x.id.equals(TichyPlan.REFERENCE)).findFirst().ifPresent(bases::setValue);var name=field("Révision "+LocalDate.now());var why=field("");var due=new DatePicker(LocalDate.now().plusDays(7));var scope=field(p.location);var hazard=combo(TichyPlan.HAZARDS,p.f("hazard"));
+            left.getChildren().add(card("Créer une version de travail",group("Plan de départ",bases),group("Version proposée",name),group("Motif de la révision",why),row(group("Date limite des contributions",due),group("Périmètre",scope)),group("Aléa",hazard),action("Créer le brouillon",()->{
+                TichyPlan.check(!why.getText().isBlank()&&!scope.getText().isBlank()&&due.getValue()!=null,"Indiquez motif, périmètre et échéance.");Record source=bases.getValue();Record r=draft(name.getText(),hazard.getValue()).put("base",source.id).put("workflow","2").put("scope",scope.getText()).put("due",due.getValue()).put("reason",why.getText());for(String k:List.of("source","procedure0","procedure1","procedure2","pcf","pco","logistics"))r.put(k,source.f(k));if(source.f("template").equals("Oui")||source.f("trainingOrigin").equals("Oui"))r.put("trainingOrigin","Oui");persist(r,null);versions.getItems().stream().filter(x->x.id.equals(r.id)).findFirst().ifPresent(versions::setValue);show(1);}))); }
+        void exportWord(){var chooser=new javafx.stage.FileChooser();chooser.setInitialFileName(p.id+".docx");var file=chooser.showSaveDialog(window);if(file!=null)try{if(TichyPlan.DRAFT.equals(p.status))TichyPlanReview.exportDraft(state,p,file.toPath());else TichyPlanReview.export(state,p,file.toPath());}catch(IOException ex){throw new IllegalStateException(ex);}}
+        void visa(){Record source=p;boolean apc=source.status.equals(TichyPlan.READY);String k=apc?"apc":"daira";var by=field("");var ref=field("");var date=new DatePicker(LocalDate.now());new Form(window,"Consigner le visa",group("Autorité signataire",by),group("Référence de la décision",ref),group("Date",date)).show("Enregistrer",()->{Record r=source.copy();r.status=apc?TichyPlan.APC:TichyPlan.APPROVED;persist(r.put(k+"authority",by.getText()).put(k+"ref",ref.getText()).put(k+"date",date.getValue()),source);});}
+    }
+
+    private void persist(Record r,Record old){
+        State s=client.getState();String problem=ServerEngine.validateDraft(s,role,r,old==null);
+        TichyPlan.check(problem.isBlank(),problem);
+        var op=old==null?Domain.Operation.create(role,r):Domain.Operation.edit(role,r,old.version);
+        TichyPlan.validate(s,op,r,old);client.perform(op);stamp="";changed.run();refresh();
+    }
+    private void start(){
+        TextField name=field("Révision "+LocalDate.now());ComboBox<String> hazard=combo(TichyPlan.HAZARDS,"Inondations");
+        var base=modulesBox(TichyPlan.versions(client.getState()).stream().filter(v->v.status.equals(TichyPlan.APPROVED)||v.id.equals(TichyPlan.REFERENCE)).sorted(Comparator.comparing(v->!v.id.equals(TichyPlan.REFERENCE))).toList());
+        TextField why=field(""),scope=field("Commune de Tichy");DatePicker due=new DatePicker(LocalDate.now().plusDays(7));
+        new Form(window,"Ouvrir une révision",group("Nom de la version",name),group("Source à reprendre",base),group("Aléa étudié",hazard),group("Motif de la révision",why),group("Périmètre",scope),group("Échéance",due))
+            .show("Créer le brouillon",()->{TichyPlan.check(!why.getText().isBlank()&&!scope.getText().isBlank()&&due.getValue()!=null,"Complétez le motif, le périmètre et l’échéance.");Record p=draft(name.getText().trim(),hazard.getValue()).put("workflow","2").put("base",base.getValue().id).put("scope",scope.getText().trim()).put("reason",why.getText().trim()).put("due",due.getValue());
+                p.put("source",base.getValue().f("source"));if(base.getValue().f("template").equals("Oui"))p.put("trainingOrigin","Oui");for(String k:List.of("procedure0","procedure1","procedure2","pcf","pco","logistics"))p.put(k,base.getValue().f(k));
+                persist(p,null);
+                versions.getItems().stream().filter(v->v.id.equals(p.id)).findFirst().ifPresent(versions::setValue);});
+    }
+    private void collectAll(Record p){
+        var h=history(client.getState(),p);var date=new DatePicker(LocalDate.now().plusDays(2));TextArea message=area("Vérifier l’équipe, les suppléants, les moyens et les consignes des trois phases.",2);List<Node> body=new ArrayList<>(List.of(group("Travail attendu",message),group("Échéance commune",date)));
+        Map<String,TextField[]> people=new LinkedHashMap<>();for(Record m:modules(client.getState(),p)){
+            String c=m.f("code");if(last(h,RevisionFlow.ASK,c)!=null)continue;Record f=last(h,SHEET,c);
+            TextField lead=field(f==null?m.f("lead0"):f.f("lead0")),deputy=field(f==null?m.f("deputy0"):f.f("deputy0"));
+            people.put(c,new TextField[]{lead,deputy});body.add(panel(m.title,row(group("Responsable",lead),group("Suppléant",deputy))));}
+        if(people.isEmpty()){TichyUi.message(window,"Collecte","Les 13 demandes existent. Pour un rappel, utilisez la relance du module concerné.");return;}
+        new Form(window,"Solliciter les responsables",body.toArray(Node[]::new)).show("Transmettre les demandes",()->{
+            TichyPlan.check(date.getValue()!=null&&!message.getText().isBlank(),"Indiquez la date et le travail attendu.");
+            for(var entry:people.entrySet())for(var input:entry.getValue())TichyPlan.check(!input.getText().isBlank(),"Désignez le titulaire et le suppléant · "+Portal.service(entry.getKey()).shortName());
+            for(var entry:people.entrySet()){String c=entry.getKey();if(last(history(client.getState(),p),RevisionFlow.ASK,c)!=null)continue;
+                Record r=PlanWorkshop.message(p,role,RevisionFlow.ASK,c,RevisionFlow.post(c).name(),message.getText()).put("due",date.getValue()).put("lead",entry.getValue()[0].getText()).put("deputy",entry.getValue()[1].getText());persist(r,null);}});
+    }
+    private void broadcast(Record p,boolean meeting){
+        TextArea body=area(meeting?agenda(client.getState(),p):"Merci de vérifier vos équipes, vos moyens et les contraintes d’accès, puis de transmettre une fiche par module.",4);
+        DatePicker date=new DatePicker(LocalDate.now().plusDays(1));TextField hour=field("09:00");
+        List<Node> fields=new ArrayList<>();if(meeting)fields.add(row(group("Date",date),group("Heure",hour)));
+        fields.add(group(meeting?"Lieu et ordre du jour":"Demande aux responsables",body));
+        fields.add(text("Destinataires · les responsables des 13 modules","hint"));
+        new Form(window,meeting?"Convoquer une réunion":"Lancer la collecte",fields.toArray(Node[]::new)).show("Transmettre aux postes",()->{
+            Record r=PlanWorkshop.message(p,role,meeting?MEETING:REQUEST,"",ALL,body.getText().trim());
+            if(meeting){LocalTime t;try{t=LocalTime.parse(hour.getText());}catch(Exception e){throw new IllegalArgumentException("Saisissez l’heure au format 09:00.");}
+                TichyPlan.check(date.getValue()!=null,"Choisissez une date.");r.put("date",date.getValue().atTime(t));r.detail=date.getValue()+" à "+t+" · "+r.detail;}
+            persist(r,null);});
+    }
+    private void contribute(Record p,Record m,Record previous){
+        Record f=previous==null?PlanWorkshop.message(p,role,SHEET,m.f("code"),"PC01",m.detail):previous.copy();
+        f.id=newId("SG");
+        Path local=AppPaths.data().resolve("fiches").resolve(role.name()).resolve(p.id+"-"+m.f("code")+".properties");
+        boolean restored=Files.isRegularFile(local);
+        if(restored){
+            Properties props=new Properties();
+            try(var in=Files.newInputStream(local)){props.load(in);}
+            catch(IOException ex){TichyUi.message(window,"Lecture du brouillon",ex.getMessage());return;}
+            f.detail=props.getProperty("objective",f.detail);
+            for(String k:props.stringPropertyNames())if(!k.equals("objective"))f.put(k,props.getProperty(k));
+        }
+        String baseStock=inventory(client.getState(),role,p.f("inventoryScope"));
+        String moduleStock=client.getState().byKind(ServiceRegister.KIND).stream().filter(r->r.f("module").equals(m.f("code"))&&r.location.equals(p.location)).map(r->r.title+" ["+r.id+"] · "+r.f("first")+" / "+r.f("second")+" · "+r.status).collect(java.util.stream.Collectors.joining("\n"));
+        if(previous==null&&!restored&&!m.f("workSheet").isBlank()){
+            f.detail=m.detail;for(String k:RevisionFlow.FIELDS.keySet())if(!k.equals("checkDate"))f.put(k,m.f(k));
+            for(String k:List.of("means","specific1","specific2","fallback"))f.put(k,m.f(k));
+        }
+        String stock=moduleStock.isEmpty()?baseStock:moduleStock+"\n"+baseStock;
+        TextArea objective=area(f.detail,2),means=area(f.f("means"),2),objection=area(f.f("objection"),2),alt=area(f.f("alternative"),2);
+        ComboBox<String> inventoryItems=combo(Arrays.asList(stock.split("\n")),null);inventoryItems.setPromptText("Choisir une ligne de l’inventaire");
+        inventoryItems.setPrefWidth(380);
+        Button add=button("Ajouter aux moyens retenus",()->{String item=inventoryItems.getValue();if(item!=null&&!means.getText().contains(item))means.appendText((means.getText().isBlank()?"":"\n")+item);});
+        add.disableProperty().bind(inventoryItems.valueProperty().isNull());
+        TabPane tabs=new TabPane(tab("Moyens",new VBox(8,group("Mission du module",objective),group("Inventaire actuel du poste",output(stock,4)),
+            row(inventoryItems,add),group("Moyens retenus pour ce module et disponibilité confirmée",means))));
+        Map<String,TextInputControl> inputs=new LinkedHashMap<>();
+        var profile=Portal.service(m.f("code"));VBox guide=new VBox(8);Map<String,String> fields=new LinkedHashMap<>(RevisionFlow.FIELDS);
+        fields.put("specific1",profile.first());fields.put("specific2",profile.second());
+        for(var entry:fields.entrySet()){var input=field(f.f(entry.getKey()));inputs.put(entry.getKey(),input);guide.getChildren().add(group(entry.getValue(),input));}
+        Label assemblyTip=text("Vous avez affecté une équipe. Où est son point de rassemblement ?","warning");
+        var noPoint=inputs.get("team").textProperty().isNotEmpty().and(inputs.get("assembly").textProperty().isEmpty());
+        assemblyTip.visibleProperty().bind(noPoint);assemblyTip.managedProperty().bind(noPoint);guide.getChildren().add(0,assemblyTip);
+        tabs.getTabs().add(tab("Consignes du module",guide));
+        TextArea proposal=area("",5);Label sourceNote=text("Les propositions reprennent les champs de la fiche. Le responsable garde la décision.","hint");
+        Button suggest=button("Proposer un paragraphe",()->{String team=inputs.get("team").getText().trim(),point=inputs.get("assembly").getText().trim();
+            proposal.setText(m.title+" intervient pour "+p.f("hazard")+". "+(team.isEmpty()?"Équipe à confirmer.":"Équipe déclarée · "+team+". ")+(point.isEmpty()?"Point de rassemblement à confirmer.":"Rassemblement déclaré · "+point+". ")+(means.getText().isBlank()?"Moyens · nombre à confirmer.":"Moyens déclarés · "+means.getText().trim()+"."));
+            sourceNote.setText("Sources · "+p.id+" / "+m.id+" · équipe, rassemblement et moyens de la fiche en cours.");});
+        Button accept=button("Reprendre dans la mission",()->{if(!proposal.getText().isBlank())objective.setText(proposal.getText());});
+        accept.disableProperty().bind(proposal.textProperty().isEmpty());
+        tabs.getTabs().add(tab("Aide à la rédaction",new VBox(8,text("Proposition assistée · à relire","section-title"),sourceNote,suggest,proposal,row(accept,button("Écarter",proposal::clear)))));
+
+        for(int i=0;i<3;i++){
+            VBox phase=new VBox(8);for(String k:List.of("lead","deputy","contact","procedure")){
+                String label=switch(k){case "lead"->"Responsable";case "deputy"->"Suppléant";case "contact"->"Contact ou indicatif";default->"Consigne de la phase";};
+                TextField field=field(!f.f(k+i).isBlank()?f.f(k+i):k.equals("procedure")?p.f("procedure"+i):m.f(k+i));inputs.put(k+i,field);phase.getChildren().add(group(label,field));
+            }
+            if(i>0){
+                int phaseIndex=i;
+                phase.getChildren().add(button("Reprendre les responsables de la phase d’urgence",()->{
+                    for(String k:List.of("lead","deputy","contact"))inputs.get(k+phaseIndex).setText(inputs.get(k+"0").getText());
+                }));
+            }
+            tabs.getTabs().add(tab(TichyPlan.PHASES.get(i),phase));
+        }
+        tabs.getTabs().add(tab("Contraintes",new VBox(8,group("Objection ou difficulté observée",objection),group("Alternative à examiner en réunion",alt),
+            button("Signaler le tronçon A sur la carte",()->TerritoryAtlas.chooseRoad(window,role,client.getState(),
+                point->{f.put("routeA",point.ref());objection.appendText(" · "+point.name()+" ["+point.ref()+"]");})))));
+        Label saved=text(restored?"Brouillon local repris. Vérifiez les données avant de les transmettre.":"Les modifications sont enregistrées sur ce poste pendant la saisie.","hint");
+        Form editor=new Form(window,"Fiche du module · "+m.title,saved,tabs);
+        Runnable collect=()->{
+            f.detail=objective.getText().trim();f.put("means",means.getText().trim()).put("inventory",stock)
+                .put("objection",objection.getText().trim()).put("alternative",alt.getText().trim());
+            inputs.forEach((k,v)->f.put(k,v.getText().trim()));
+        };
+        Runnable saveDraft=()->{
+            collect.run();Properties props=new Properties();props.setProperty("objective",f.detail);
+            for(String k:inputs.keySet())props.setProperty(k,f.f(k));
+            for(String k:List.of("means","objection","alternative","routeA"))props.setProperty(k,f.f(k));
+            try{Files.createDirectories(local.getParent());Path tmp=Files.createTempFile(local.getParent(),"fiche-",".tmp");
+                try{try(var out=Files.newOutputStream(tmp)){props.store(out,null);}
+                    Files.move(tmp,local,StandardCopyOption.REPLACE_EXISTING);}
+                finally{Files.deleteIfExists(tmp);}
+            }catch(IOException ex){throw new IllegalStateException("Le brouillon local n’a pas pu être enregistré.",ex);}
+        };
+        boolean[] dirty={false},sent={false};
+        javafx.animation.PauseTransition pause=new javafx.animation.PauseTransition(javafx.util.Duration.millis(750));
+        Runnable checkpoint=()->{saveDraft.run();dirty[0]=false;saved.setText("Brouillon enregistré sur ce poste à "+LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));};
+        pause.setOnFinished(e->{if(dirty[0])try{checkpoint.run();}catch(RuntimeException ex){saved.setText(ex.getMessage());}});
+        List<TextInputControl> watched=new ArrayList<>(inputs.values());watched.addAll(List.of(objective,means,objection,alt));
+        for(var input:watched)input.textProperty().addListener((o,a,b)->{dirty[0]=true;pause.playFromStart();});
+        editor.secondary("Garder en brouillon",checkpoint);
+        editor.show("Transmettre au secrétariat",()->{collect.run();persist(f,null);sent[0]=true;
+            try{Files.deleteIfExists(local);}catch(IOException ex){local.toFile().deleteOnExit();}
+        });pause.stop();if(dirty[0]&&!sent[0])try{checkpoint.run();}catch(RuntimeException ex){TichyUi.message(window,"Brouillon local",ex.getMessage());}
+    }
+    private void minutes(Record p){
+        State s=client.getState();var h=history(s,p);Record meet=last(h,MEETING,"");
+        if(meet==null){TichyUi.message(window,"Réunion","Envoyez d’abord une convocation.");return;}
+        TextField attendees=field("");TextArea notes=area("",3);
+        List<Node> fields=new ArrayList<>(List.of(group("Participants présents",attendees),group("Décisions communes et actions à suivre",notes)));
+        Record pv=PlanWorkshop.message(p,role,MINUTES,"",ALL,"").put("meeting",meet.id);
+        Map<String,TextField> decisions=new LinkedHashMap<>();
+        for(Record m:modules(s,p)){Record f=last(h,SHEET,m.f("code"));if(f==null||f.f("objection").isBlank())continue;
+            TextField result=field("");fields.add(panel(m.title,text(f.f("objection"),"warning"),text("Proposition · "+f.f("alternative"),"hint"),group("Décision, responsable du suivi et échéance",result)));
+            pv.put("sheet"+m.f("code"),f.id);decisions.put("decision"+m.f("code"),result);}
+        var routeB=field("");routeB.setEditable(false);var rationale=field("");var expected=field("");var due=new DatePicker(LocalDate.now().plusDays(1));var owner=field("");
+        for(Record m:modules(s,p)){Record f=last(h,SHEET,m.f("code"));if(f!=null&&!f.f("routeA").isBlank())pv.put("routeA",f.f("routeA"));}
+        fields.addAll(List.of(group("Motif de l’arbitrage",rationale),group("Responsable du suivi",owner),group("Échéance",due),group("Preuve attendue",expected),group("Tronçon alternatif à vérifier (si concerné)",routeB),button("Choisir le tronçon B sur la carte",()->TerritoryAtlas.chooseRoad(window,role,s,point->routeB.setText(point.ref())))));
+        new Form(window,"Consigner les arbitrages",fields.toArray(Node[]::new)).show("Diffuser le compte rendu",()->{
+            TichyPlan.check(pv.f("routeA").isBlank()||!routeB.getText().isBlank(),"Choisissez le tronçon alternatif.");pv.put("routeB",routeB.getText()).put("reason",rationale.getText()).put("due",due.getValue()).put("expected",expected.getText()).put("followOwner",owner.getText());pv.detail=notes.getText().trim();pv.put("attendees",attendees.getText().trim());decisions.forEach((k,v)->pv.put(k,v.getText().trim()));persist(pv,null);});
+    }
+    private void read(Record f){
+        StringBuilder b=new StringBuilder(f.detail);
+        if(SHEET.equals(f.f("workType"))){b.append("\n\nInventaire du poste\n").append(f.f("inventory")).append("\n\nMoyens retenus · ").append(f.f("means"));
+            for(int i=0;i<3;i++)b.append("\n\n").append(TichyPlan.PHASES.get(i)).append("\n").append(f.f("lead"+i)).append(" / ").append(f.f("deputy"+i)).append(" · ").append(f.f("contact"+i)).append("\n").append(f.f("procedure"+i));
+            for(var e:RevisionFlow.FIELDS.entrySet())b.append("\n").append(e.getValue()).append(" · ").append(value(f.f(e.getKey())));
+            b.append("\n\nObjection · ").append(f.f("objection")).append("\nAlternative · ").append(f.f("alternative"));}
+        else {b.append("\n").append(RevisionFlow.evidenceText(f));b.append("\nParticipants · ").append(f.f("attendees"));f.fields.forEach((k,v)->{if(k.startsWith("decision"))b.append("\nModule ").append(k.substring(8)).append(" · ").append(v);});}
+        Dialog<Void> d=new Dialog<>();d.initOwner(window);d.setTitle(f.title);d.setHeaderText(f.title);
+        d.getDialogPane().setContent(output(b.toString(),15));d.getDialogPane().setPrefWidth(620);d.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+        d.getDialogPane().getStylesheets().add(getClass().getResource("retro.css").toExternalForm());d.showAndWait();
+    }
+}

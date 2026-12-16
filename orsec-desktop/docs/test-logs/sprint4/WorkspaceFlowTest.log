@@ -1,0 +1,57 @@
+FLOW 1: event · OK · Enregistré · version 1
+FLOW 2: rescue mission · OK · Enregistré · version 1
+FLOW 3: agency accepts · OK · Enregistré · version 2
+FLOW 4: agency report · OK · Enregistré · version 3
+FLOW 5: PC01 cannot rewrite agency report
+FLOW 6: PC01 cannot edit operational status
+FLOW 7: coordination can edit command fields without altering report · OK · Enregistré · version 4
+FLOW 8: rescued victim linked · OK · Enregistré · version 1
+FLOW 9: rescued count derives from victim register
+FLOW 10: coordinator sees orientation without clinical details
+FLOW 11: registered victim count cannot be replaced with a number
+FLOW 12: health mission for 24 · OK · Enregistré · version 1
+FLOW 13: group admission 24 · OK · Enregistré · version 1
+FLOW 14: hospital occupancy updated atomically
+FLOW 15: admission cannot exceed mission demand
+FLOW 16: small hospital · OK · Enregistré · version 1
+FLOW 17: coordination updates demand · OK · Enregistré · version 2
+FLOW 18: overbooking blocked
+FLOW 19: rejection leaves capacity unchanged
+FLOW 20: named anonymous victim admitted · OK · Enregistré · version 1
+FLOW 21: victim linked to hospital
+FLOW 22: health admission leaves accommodation need visible
+FLOW 23: same victim not admitted twice in health circuit
+FLOW 24: shelter mission · OK · Enregistré · version 1
+FLOW 25: same person can later enter shelter circuit · OK · Enregistré · version 1
+FLOW 26: shelter occupancy updated
+FLOW 27: confirmed shelter placement clears pending orientation
+FLOW 28: police mission · OK · Enregistré · version 1
+FLOW 29: road assigned to unit · OK · Enregistré · version 1
+FLOW 30: unit cannot handle two active segments
+FLOW 31: reopening releases assignment · OK · Enregistré · version 2
+FLOW 32: unit assigned to next segment · OK · Enregistré · version 1
+FLOW 33: agency cancels mission · OK · Enregistré · version 2
+FLOW 34: closed mission releases road units
+FLOW 35: Ihaddaden-related OSM suggestions
+FLOW 36: street segments grouped into a location
+FLOW 37: audit chain valid with reports and admissions
+FLOW 38: offline victim updates local mission count and expected version
+FLOW 39: victim plus subsequent mission progress replay in order
+FLOW 40: coordinator receives linked victim and report
+FLOW 41: each offline save remains a separate mission operation
+FLOW 42: successive same-status reports are both retained in journal
+FLOW 43: draft assignment · OK · Enregistré · version 1
+FLOW 44: PC01 can dispatch a prepared assignment without editing field report · OK · Enregistré · version 2
+Nov 03, 2026 8:19:13 PM com.sun.javafx.application.PlatformImpl startup
+WARNING: Unsupported JavaFX configuration: classes were loaded from 'unnamed module @2b13fac2'
+FLOW 45: save progress keeps mission dialog open
+FLOW 46: persistent save reaches server journal
+FLOW 47: PC01 report control is read-only
+FLOW 48: UI health mission · OK · Enregistré · version 1
+FLOW 49: offline admission prevalidated
+FLOW 50: own offline admission reduces locally available places
+FLOW 51: health workspace offers hospital with enough room for 24
+FLOW 52: capacity mini map fits selected hospital and mission
+FLOW 53: zone field opens actual location suggestion popup
+FLOW 54: choosing suggestion sets GPS and catalogue reference
+ALL 54 WORKSPACE FLOW CHECKS PASSED

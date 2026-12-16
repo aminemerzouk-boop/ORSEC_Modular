@@ -1,0 +1,121 @@
+[
+  {
+    "test": "CompactLayoutTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 11.49
+  },
+  {
+    "test": "CoreSmokeTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 3.84
+  },
+  {
+    "test": "dz.orsec.core.DatabaseIntegrationTest",
+    "status": "NOT_RUN",
+    "reason": "Requires a disposable PostgreSQL instance; contains database writes."
+  },
+  {
+    "test": "DemoChoiceTest",
+    "status": "FAIL",
+    "exit_code": 1,
+    "seconds": 7.02
+  },
+  {
+    "test": "FireFormLayoutTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 17.92
+  },
+  {
+    "test": "FirePresentationTest",
+    "status": "FAIL",
+    "exit_code": 1,
+    "seconds": 33.75
+  },
+  {
+    "test": "MapIntegrationTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 16.6
+  },
+  {
+    "test": "dz.orsec.core.RevisionWorkflowTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 4.8
+  },
+  {
+    "test": "SimulationFixTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 1.74
+  },
+  {
+    "test": "SimulationFixUiTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 16.99
+  },
+  {
+    "test": "Sprint4IntegrationTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 121.43
+  },
+  {
+    "test": "Sprint4RulesTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 0.74
+  },
+  {
+    "test": "Sprint4UiTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 20.31
+  },
+  {
+    "test": "dz.orsec.core.Sprint7WorkshopTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 3.27
+  },
+  {
+    "test": "dz.orsec.core.TichySprint6Test",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 6.66
+  },
+  {
+    "test": "dz.orsec.core.TichySprint6UiTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 13.74
+  },
+  {
+    "test": "dz.orsec.core.TichyUpgradeTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 11.85
+  },
+  {
+    "test": "UiRegression",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 34.72
+  },
+  {
+    "test": "UxRegression",
+    "status": "FAIL",
+    "exit_code": 1,
+    "seconds": 18.27
+  },
+  {
+    "test": "WorkspaceFlowTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 12.19
+  }
+]

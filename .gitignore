@@ -1,0 +1,11 @@
+# Reproducible local build/runtime outputs; retain uploaded source/data assets.
+**/target/
+orsec-desktop/build/
+orsec-desktop/work/
+orsec-desktop/lib/
+**/__pycache__/
+**/*.pyc
+**/.venv/
+orsec-desktop/database.properties
+orsec-desktop/ai.properties
+orsec-ai/backup/

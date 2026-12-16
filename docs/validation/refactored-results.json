@@ -1,0 +1,133 @@
+[
+  {
+    "test": "CompactLayoutTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 22.18
+  },
+  {
+    "test": "CoreSmokeTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 8.06
+  },
+  {
+    "test": "dz.orsec.core.DatabaseIntegrationTest",
+    "status": "NOT_RUN",
+    "reason": "Requires a disposable PostgreSQL instance; contains database writes."
+  },
+  {
+    "test": "DemoChoiceTest",
+    "status": "FAIL",
+    "exit_code": 1,
+    "seconds": 13.04
+  },
+  {
+    "test": "FireFormLayoutTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 17.83
+  },
+  {
+    "test": "FirePresentationTest",
+    "status": "FAIL",
+    "exit_code": 1,
+    "seconds": 26.62
+  },
+  {
+    "test": "InfrastructureCompatibilityTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 0.63
+  },
+  {
+    "test": "MapIntegrationTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 10.78
+  },
+  {
+    "test": "dz.orsec.core.RevisionWorkflowTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 2.39
+  },
+  {
+    "test": "SimulationFixTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 0.96
+  },
+  {
+    "test": "SimulationFixUiTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 13.79
+  },
+  {
+    "test": "Sprint4IntegrationTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 116.99
+  },
+  {
+    "test": "Sprint4RulesTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 2.33
+  },
+  {
+    "test": "Sprint4UiTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 19.28
+  },
+  {
+    "test": "dz.orsec.core.Sprint7WorkshopTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 3.73
+  },
+  {
+    "test": "dz.orsec.core.TichySprint6Test",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 5.37
+  },
+  {
+    "test": "dz.orsec.core.TichySprint6UiTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 16.92
+  },
+  {
+    "test": "dz.orsec.core.TichyUpgradeTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 9.56
+  },
+  {
+    "test": "UiRegression",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 23.81
+  },
+  {
+    "test": "UxRegression",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 28.91
+  },
+  {
+    "test": "WorkspaceFlowTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 11.47
+  },
+  {
+    "test": "LegacyChatCompatibilityTest",
+    "status": "PASS",
+    "exit_code": 0,
+    "seconds": 1.09
+  }
+]

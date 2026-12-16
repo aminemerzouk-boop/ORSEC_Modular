@@ -1,0 +1,101 @@
+"""Offline contract checks. All HTTP clients are replaced; no vector writes or models."""
+import unittest
+from unittest.mock import patch
+
+import httpx
+from fastapi.testclient import TestClient
+from app import answering, hybrid, main
+
+
+def table(block=12, text='Première ligne: Unité | Responsable | Téléphone'):
+    return {'id': str(block), 'score': 0.9, 'retrieval': 'exact_fiche', 'payload': {
+        'region': 'tichy', 'kind': 'table', 'section': 'Fiche 09-07-س',
+        'block': block, 'segment': 0, 'text': text, 'review_status': 'provisional'}}
+
+
+class ContractTests(unittest.TestCase):
+    def setUp(self):
+        self.client = TestClient(main.app)
+
+    def test_unsupported_region_never_retrieves(self):
+        with patch.object(main, 'retrieve') as retrieve:
+            self.assertEqual(self.client.post('/api/ask', json={'question': 'Bonjour', 'region': 'setif'}).status_code, 400)
+            retrieve.assert_not_called()
+
+    def test_empty_question_is_rejected(self):
+        self.assertEqual(self.client.post('/api/ask', json={'question': ''}).status_code, 422)
+
+    def test_question_length_limit(self):
+        self.assertEqual(self.client.post('/api/ask', json={'question': 'x'*2001}).status_code, 422)
+
+    def test_missing_exact_fiche_does_not_generate(self):
+        with patch.object(main, 'retrieve', return_value=([], 'exact_fiche_not_found', '09-07-س')), patch.object(main.httpx, 'Client') as http:
+            result = self.client.post('/api/ask', json={'question': 'Fiche 09-07-س'}).json()
+        http.assert_not_called()
+        self.assertEqual(result['answer'], answering.NO_INFO)
+        self.assertEqual(result['citation_refs'], [])
+        self.assertEqual(result['review_status'], 'provisional')
+        self.assertEqual(result['requested_fiche'], '09-07-س')
+
+    def test_table_headers_are_extracted_with_exact_reference(self):
+        with patch.object(main, 'retrieve', return_value=([table()], 'exact_fiche', '09-07-س')), patch.object(main.httpx, 'Client') as http:
+            result = self.client.post('/api/ask', json={'question': 'Quelles colonnes de la fiche 09-07-س ?'}).json()
+        http.assert_not_called()
+        self.assertIn('Responsable', result['answer'])
+        self.assertEqual(result['citation_refs'], ['TICHY-B12-S0'])
+        self.assertEqual(result['citation_status'], 'indexed_table_header')
+        self.assertEqual(result['sources'][0]['review_status'], 'provisional')
+
+    def test_retrieval_failure_is_503(self):
+        with patch.object(main, 'retrieve', side_effect=httpx.ConnectError('offline')):
+            self.assertEqual(self.client.post('/api/ask', json={'question': 'Bonjour'}).status_code, 503)
+
+    def test_generation_failure_is_503(self):
+        with patch.object(main, 'retrieve', return_value=([table()], 'hybrid_semantic_keyword', None)), patch.object(main.httpx, 'Client') as client:
+            client.return_value.__enter__.return_value.post.side_effect = httpx.ConnectError('offline')
+            self.assertEqual(self.client.post('/api/ask', json={'question': 'Bonjour'}).status_code, 503)
+
+    def test_generated_citations_are_removed_and_sources_are_provisional(self):
+        with patch.object(main, 'retrieve', return_value=([table()], 'hybrid_semantic_keyword', None)), patch.object(main.httpx, 'Client') as client:
+            response = client.return_value.__enter__.return_value.post.return_value
+            response.json.return_value = {'response': 'Réponse.\nSOURCE: inventée\nTICHY-B99-S0'}
+            result = self.client.post('/api/ask', json={'question': 'Bonjour'}).json()
+        self.assertEqual(result['answer'], 'Réponse.')
+        self.assertEqual(result['citation_status'], 'retrieved_sources_not_claim_verified')
+        self.assertEqual(result['citation_refs'], [])
+        self.assertEqual(result['sources'][0]['ref'], 'TICHY-B12-S0')
+
+    def test_health_fails_closed_when_services_are_down(self):
+        with patch.object(main.httpx, 'Client', side_effect=httpx.ConnectError('offline')), patch.object(main, 'qdrant', side_effect=httpx.ConnectError('offline')):
+            result = self.client.get('/health').json()
+        self.assertFalse(result['ready'])
+
+    def test_fiche_normalization(self):
+        self.assertEqual(hybrid.fiche_id('Fiche 9 – 7 – أ'), '09-07-ا')
+
+    def test_exact_fiche_miss_never_falls_back(self):
+        with patch.object(hybrid, 'exact_fiche_matches', return_value=[]), patch.object(hybrid, 'hybrid_semantic_keyword') as fallback:
+            self.assertEqual(hybrid.retrieve('test', 'tichy', 'Fiche 09-07-س'), ([], 'exact_fiche_not_found', '09-07-س'))
+        fallback.assert_not_called()
+
+    def test_context_deduplicates_text(self):
+        self.assertEqual(len(hybrid.choose_context([table(), table(13)])), 1)
+
+    def test_source_excerpts_are_bounded(self):
+        source = hybrid.format_sources([table(text='a'*900)])[0]
+        self.assertEqual(len(source['excerpt']), 500)
+        self.assertEqual(source['review_status'], 'provisional')
+
+    def test_synthetic_points_are_excluded(self):
+        points = [table(), {**table(13), 'payload': {**table(13)['payload'], 'synthetic': True}}]
+        with patch.object(hybrid, 'qdrant', return_value={'result': {'points': points, 'next_page_offset': None}}):
+            self.assertEqual([p['id'] for p in hybrid.scroll_payloads('test', 'tichy')], ['12'])
+
+    def test_semantic_points_exclude_synthetic_metadata(self):
+        points = [table(), {**table(13), 'payload': {**table(13)['payload'], 'review_status': 'synthetic_only'}}]
+        with patch.object(hybrid, 'embed', return_value=[0.1]), patch.object(hybrid, 'qdrant', return_value={'result': {'points': points}}):
+            self.assertEqual([p['id'] for p in hybrid.semantic_matches('test', 'tichy', 'question')], ['12'])
+
+
+if __name__ == '__main__':
+    unittest.main()

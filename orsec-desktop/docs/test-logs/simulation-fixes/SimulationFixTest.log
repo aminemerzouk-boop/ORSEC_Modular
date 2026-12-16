@@ -1,0 +1,28 @@
+CHECK 1: PC7 jumps forward without clearing state
+CHECK 2: target step selected
+CHECK 3: initial order saved
+CHECK 4: private order remains private
+CHECK 5: old local check reproduces bug
+CHECK 6: server validation unblocks PC7 step4
+CHECK 7: server advances step4
+CHECK 8: step5 still waits for acknowledgements
+CHECK 9: jump to10
+CHECK 10: jump does not fabricate business conditions
+CHECK 11: jump backwards
+CHECK 12: jump preserves saved records
+CHECK 13: out of range jump rejected
+CHECK 14: stale session jump rejected
+CHECK 15: sender never owes itself an ack
+CHECK 16: missing names identify recipients
+CHECK 17: review names exact missing recipients
+CHECK 18: full rectification supersedes ack duty of original
+CHECK 19: review does not double block corrected originals
+CHECK 20: unassigned inventory hidden during simulation
+CHECK 21: exercise centres stay visible
+CHECK 22: full map scope available
+CHECK 23: step10 fixture satisfies full server checks
+CHECK 24: PC7 cannot read health or shelter private messages
+CHECK 25: step10 button uses server result despite filtered transmissions
+CHECK 26: jump persisted
+CHECK 27: jump survives server restart
+ALL 27 SIMULATION FIX CHECKS PASSED

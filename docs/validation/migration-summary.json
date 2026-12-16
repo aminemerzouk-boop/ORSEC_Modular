@@ -1,0 +1,14 @@
+{
+  "original_file_count": 302,
+  "original_files_content_unchanged": 295,
+  "modified_original_files": [
+    "orsec-desktop/BUILD-OFFLINE-WINDOWS.bat",
+    "orsec-desktop/RUN-LINUX.sh",
+    "orsec-desktop/core/pom.xml",
+    "orsec-desktop/core/src/main/features/platform/java/dz/orsec/core/AppPaths.java",
+    "orsec-desktop/core/src/main/features/platform/java/dz/orsec/core/ClientService.java",
+    "orsec-desktop/core/src/main/features/platform/java/dz/orsec/core/Discovery.java",
+    "orsec-desktop/core/src/main/features/assistant/java/dz/orsec/core/OrsecAiClient.java"
+  ],
+  "rag_original_files_byte_identical": true
+}

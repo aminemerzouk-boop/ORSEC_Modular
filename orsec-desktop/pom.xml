@@ -1,0 +1,4 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+<modelVersion>4.0.0</modelVersion><groupId>dz.orsec.sprint3</groupId><artifactId>orsec-multiposte</artifactId><version>6.0.0-SNAPSHOT</version><packaging>pom</packaging>
+<properties><maven.compiler.release>17</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding><javafx.version>21.0.2</javafx.version></properties>
+<modules><module>core</module><module>pc01</module><module>pc02</module><module>pc03</module><module>pc04</module><module>pc05</module><module>pc06</module><module>pc07</module></modules></project>

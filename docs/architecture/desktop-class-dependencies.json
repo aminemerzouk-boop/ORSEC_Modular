@@ -1,0 +1,497 @@
+{
+  "DesktopApp": [
+    "AppPaths",
+    "Appearance",
+    "AssistantPane",
+    "BejaiaMap",
+    "Catalog",
+    "ClientService",
+    "ClosurePane",
+    "CommunicationPane",
+    "Communications",
+    "DemoMode",
+    "Discovery",
+    "Domain",
+    "Exercise",
+    "ExercisePane",
+    "FireDemo",
+    "MissionWorkspace",
+    "OsmData",
+    "PlanWorkshop",
+    "Portal",
+    "RecordEditor",
+    "RevisionFlow",
+    "ServerEngine",
+    "ServerHost",
+    "ServiceRegister",
+    "SpatialCatalog",
+    "TerritoryAtlas",
+    "TichyAlertPane",
+    "TichyAlerts",
+    "TichyAssistantPane",
+    "TichyData",
+    "TichyExercise",
+    "TichyInventory",
+    "TichyMap",
+    "TichyMapsPane",
+    "TichyPlan",
+    "TichyPlanPane",
+    "TichyPopulationPane",
+    "TichyUi",
+    "UiKit",
+    "WorkshopPane"
+  ],
+  "Portal": [],
+  "ClosurePane": [
+    "ClientService",
+    "DemoMode",
+    "Domain",
+    "OrsecReview",
+    "UiKit"
+  ],
+  "RecordEditor": [
+    "AppPaths",
+    "BejaiaMap",
+    "Catalog",
+    "DemoMode",
+    "Domain",
+    "Exercise",
+    "FireDemo",
+    "ServerEngine",
+    "SpatialCatalog",
+    "TerritoryAtlas",
+    "TichyExercise",
+    "TichyMap",
+    "TichyPlan",
+    "TichyUi",
+    "UiKit"
+  ],
+  "TichyPlan": [
+    "Catalog",
+    "Domain",
+    "PlanWorkshop",
+    "TichyExercise",
+    "TichyPlanReview"
+  ],
+  "TichyPlanPane": [
+    "Catalog",
+    "ClientService",
+    "Domain",
+    "ServerEngine",
+    "TichyAlerts",
+    "TichyPlan",
+    "TichyPlanReview",
+    "TichyUi"
+  ],
+  "TichyPlanReview": [
+    "Domain",
+    "PlanMapAnnex",
+    "PlanWorkshop",
+    "Portal",
+    "RevisionFlow",
+    "TichyPlan"
+  ],
+  "PlanWorkshop": [
+    "Catalog",
+    "Domain",
+    "RevisionFlow",
+    "TerritoryData",
+    "TichyInventory",
+    "TichyPlan",
+    "TichyUi"
+  ],
+  "RevisionFlow": [
+    "Domain",
+    "PlanWorkshop",
+    "Portal",
+    "TichyPlan"
+  ],
+  "WorkshopPane": [
+    "AppPaths",
+    "ClientService",
+    "Communications",
+    "Domain",
+    "PlanWorkshop",
+    "Portal",
+    "RevisionFlow",
+    "ServerEngine",
+    "ServiceRegister",
+    "TerritoryAtlas",
+    "TichyInventory",
+    "TichyPlan",
+    "TichyPlanReview",
+    "TichyUi"
+  ],
+  "PlanMapAnnex": [
+    "Domain",
+    "TerritoryData",
+    "TichyData",
+    "TichyTiles"
+  ],
+  "TrainingPlans": [
+    "Domain",
+    "PlanWorkshop",
+    "Portal",
+    "RevisionFlow",
+    "ServiceRegister",
+    "TerritoryData",
+    "TichyPlan",
+    "TichyPlanReview"
+  ],
+  "OrsecReview": [
+    "Catalog",
+    "Communications",
+    "Domain"
+  ],
+  "AssignmentPane": [
+    "Catalog",
+    "DemoMode",
+    "Domain",
+    "FireDemo",
+    "TichyInventory",
+    "TichyPlan",
+    "UiKit"
+  ],
+  "MissionWorkspace": [
+    "AppPaths",
+    "AssignmentPane",
+    "BejaiaMap",
+    "CaseAssignmentPane",
+    "CaseAssignments",
+    "Catalog",
+    "ClientService",
+    "CommunicationPane",
+    "DemoMode",
+    "Domain",
+    "FireDemo",
+    "OsmData",
+    "RecordEditor",
+    "ServerEngine",
+    "SpatialCatalog",
+    "TichyData",
+    "TichyInventory",
+    "TichyMap",
+    "TichyPlan",
+    "UiKit"
+  ],
+  "TichyInventory": [
+    "Catalog",
+    "Domain",
+    "TichyExercise",
+    "TichyPlan"
+  ],
+  "CaseAssignments": [
+    "Catalog",
+    "Domain",
+    "TichyPlan"
+  ],
+  "CaseAssignmentPane": [
+    "CaseAssignments",
+    "Catalog",
+    "ClientService",
+    "Domain",
+    "ServerEngine",
+    "TichyPlan",
+    "TichyUi"
+  ],
+  "TichyPopulationPane": [
+    "Catalog",
+    "ClientService",
+    "Domain",
+    "ServerEngine",
+    "TichyExercise",
+    "TichyInventory",
+    "TichyPlan",
+    "TichyUi"
+  ],
+  "CommunicationPane": [
+    "Appearance",
+    "Catalog",
+    "ClientService",
+    "Communications",
+    "DemoMode",
+    "Domain",
+    "FireDemo",
+    "Portal",
+    "RgbTimeCrypt",
+    "UiKit"
+  ],
+  "Communications": [
+    "Catalog",
+    "Domain"
+  ],
+  "TichyAlerts": [
+    "Catalog",
+    "Communications",
+    "Domain",
+    "TichyPlan"
+  ],
+  "TichyAlertPane": [
+    "Catalog",
+    "ClientService",
+    "Communications",
+    "Domain",
+    "ServerEngine",
+    "TichyAlerts",
+    "TichyPlan",
+    "TichyUi"
+  ],
+  "RgbTimeCrypt": [
+    "Communications",
+    "Domain"
+  ],
+  "BejaiaMap": [
+    "Catalog",
+    "Domain",
+    "Exercise",
+    "FireDemo",
+    "OsmData"
+  ],
+  "OsmData": [],
+  "RoadNetwork": [
+    "Domain"
+  ],
+  "SpatialCatalog": [
+    "AppPaths",
+    "OsmData"
+  ],
+  "TerritoryAtlas": [
+    "BejaiaMap",
+    "Catalog",
+    "ClientService",
+    "Domain",
+    "OsmData",
+    "Portal",
+    "ServerEngine",
+    "TerritoryData",
+    "TichyData",
+    "TichyExercise",
+    "TichyGeo",
+    "TichyPlan",
+    "TichyTiles",
+    "TichyUi"
+  ],
+  "TerritoryData": [
+    "Domain",
+    "TerritoryAtlas",
+    "TichyData",
+    "TichyPlan"
+  ],
+  "TichyData": [
+    "Domain",
+    "OsmData"
+  ],
+  "TichyGeo": [
+    "Domain",
+    "TichyExercise",
+    "TichyPlan"
+  ],
+  "TichyMap": [
+    "BejaiaMap",
+    "Catalog",
+    "Domain",
+    "Exercise",
+    "OsmData",
+    "TichyData",
+    "TichyPlan",
+    "TichyTiles"
+  ],
+  "TichyMapsPane": [
+    "AppPaths",
+    "ClientService",
+    "Domain",
+    "OsmData",
+    "ServerEngine",
+    "TichyExercise",
+    "TichyGeo",
+    "TichyMap",
+    "TichyPlan",
+    "TichyUi"
+  ],
+  "TichyTiles": [
+    "TichyData"
+  ],
+  "Exercise": [
+    "Appearance",
+    "Catalog",
+    "Communications",
+    "Domain",
+    "FireDemo"
+  ],
+  "ExercisePane": [
+    "Appearance",
+    "ClientService",
+    "Domain",
+    "Exercise",
+    "UiKit"
+  ],
+  "FireDemo": [
+    "BejaiaMap",
+    "Catalog",
+    "Domain",
+    "Exercise",
+    "OsmData"
+  ],
+  "TichyExercise": [
+    "Catalog",
+    "Domain",
+    "TichyAlerts",
+    "TichyInventory",
+    "TichyPlan"
+  ],
+  "DemoDataset": [
+    "CaseAssignments",
+    "Catalog",
+    "Domain",
+    "PlanWorkshop",
+    "Portal",
+    "ServiceRegister",
+    "TerritoryData",
+    "TichyData",
+    "TichyExercise",
+    "TichyPlan",
+    "TrainingPlans"
+  ],
+  "DemoMode": [
+    "AppPaths"
+  ],
+  "AssistantPane": [
+    "OrsecAiClient"
+  ],
+  "OrsecAiClient": [],
+  "TichyAnswers": [
+    "Catalog",
+    "Domain",
+    "TichyExercise",
+    "TichyInventory",
+    "TichyKnowledge",
+    "TichyPlan"
+  ],
+  "TichyAssistantPane": [
+    "ClientService",
+    "Domain",
+    "ServerEngine",
+    "TichyAnswers",
+    "TichyExercise",
+    "TichyKnowledge",
+    "TichyPlan",
+    "TichyUi"
+  ],
+  "TichyKnowledge": [
+    "Domain",
+    "TichyPlan"
+  ],
+  "ServiceRegister": [
+    "ClientService",
+    "Domain",
+    "Portal",
+    "RevisionFlow",
+    "TichyPlan",
+    "TichyUi"
+  ],
+  "AppPaths": [],
+  "Appearance": [
+    "Domain",
+    "RgbTimeCrypt",
+    "UiKit"
+  ],
+  "Catalog": [
+    "CaseAssignments",
+    "Domain",
+    "ServiceRegister",
+    "TerritoryAtlas",
+    "TichyAlerts",
+    "TichyExercise",
+    "TichyGeo",
+    "TichyPlan"
+  ],
+  "ClientService": [
+    "AppPaths",
+    "Catalog",
+    "Codec",
+    "Communications",
+    "Domain",
+    "Exercise",
+    "PlanWorkshop",
+    "ServerEngine",
+    "TichyAlerts",
+    "TichyExercise",
+    "TichyPlan"
+  ],
+  "Codec": [
+    "Domain"
+  ],
+  "Domain": [
+    "CaseAssignments",
+    "ServiceRegister",
+    "TerritoryAtlas",
+    "TichyAlerts",
+    "TichyExercise",
+    "TichyGeo",
+    "TichyPlan"
+  ],
+  "Discovery": [],
+  "PostgresProjection": [
+    "CaseAssignments",
+    "Catalog",
+    "Communications",
+    "Domain",
+    "PostgresStore",
+    "TichyAlerts",
+    "TichyExercise",
+    "TichyInventory",
+    "TichyPlan"
+  ],
+  "PostgresStore": [
+    "AppPaths",
+    "Codec",
+    "Domain",
+    "PostgresProjection",
+    "ServerEngine",
+    "TichyPlan"
+  ],
+  "ServerEngine": [
+    "AppPaths",
+    "CaseAssignments",
+    "Catalog",
+    "Codec",
+    "Communications",
+    "DemoDataset",
+    "Domain",
+    "Exercise",
+    "FireDemo",
+    "OrsecReview",
+    "PlanWorkshop",
+    "PostgresStore",
+    "ServiceRegister",
+    "TerritoryAtlas",
+    "TerritoryData",
+    "TichyAlerts",
+    "TichyExercise",
+    "TichyGeo",
+    "TichyInventory",
+    "TichyPlan",
+    "TrainingPlans"
+  ],
+  "ServerHost": [
+    "Codec",
+    "Discovery",
+    "Domain",
+    "Exercise",
+    "ServerEngine"
+  ],
+  "TichyUi": [
+    "Appearance",
+    "ClientService",
+    "Domain",
+    "ServerEngine",
+    "TichyExercise",
+    "TichyInventory",
+    "TichyPlan"
+  ],
+  "UiKit": [
+    "Appearance",
+    "Catalog",
+    "Domain"
+  ]
+}

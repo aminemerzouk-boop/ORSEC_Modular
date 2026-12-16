@@ -1,0 +1,73 @@
+PASS 1: 52 Béjaïa communes loaded offline
+PASS 2: starts with preparation, no fabricated active crisis
+PASS 3: five agency teams seeded
+PASS 4: report 0 [OK: Enregistré · version 1]
+PASS 5: report 1 [OK: Enregistré · version 1]
+PASS 6: report 2 [OK: Enregistré · version 1]
+PASS 7: report 3 [OK: Enregistré · version 1]
+PASS 8: report 4 [OK: Enregistré · version 1]
+PASS 9: report 5 [OK: Enregistré · version 1]
+PASS 10: report 6 [OK: Enregistré · version 1]
+PASS 11: report 7 [OK: Enregistré · version 1]
+PASS 12: report 8 [OK: Enregistré · version 1]
+PASS 13: report 9 [OK: Enregistré · version 1]
+PASS 14: report 10 [OK: Enregistré · version 1]
+PASS 15: report 11 [OK: Enregistré · version 1]
+PASS 16: report 12 [OK: Enregistré · version 1]
+PASS 17: report 13 [OK: Enregistré · version 1]
+PASS 18: report 14 [OK: Enregistré · version 1]
+PASS 19: report 15 [OK: Enregistré · version 1]
+PASS 20: report 16 [OK: Enregistré · version 1]
+PASS 21: report 17 [OK: Enregistré · version 1]
+PASS 22: report 18 [OK: Enregistré · version 1]
+PASS 23: report 19 [OK: Enregistré · version 1]
+PASS 24: one event consolidates twenty reports [OK: Enregistré · version 1]
+PASS 25: all reports linked atomically
+PASS 26: linking confirms report
+PASS 27: idempotency persists after restart
+PASS 28: operator cannot create event
+PASS 29: ORSEC decision requires authority, reference and timestamp
+PASS 30: report cannot attach to second event
+PASS 31: agency cannot create mission
+PASS 32: coordination assigns team and one boat [OK: Enregistré · version 1]
+PASS 33: team reservation derived
+PASS 34: resource quantity reserved
+PASS 35: same team cannot serve concurrent missions
+PASS 36: rejected mission leaves no partial record
+PASS 37: insufficient stock rejected
+PASS 38: invalid jump from assigned to in progress rejected
+PASS 39: agency accepts mission [OK: Enregistré · version 2]
+PASS 40: agency starts accepted mission [OK: Enregistré · version 3]
+PASS 41: team state follows mission
+PASS 42: agency cannot rewrite coordination objective
+PASS 43: other agency cannot edit mission
+PASS 44: event cannot close with active missions
+PASS 45: suspend mission [OK: Enregistré · version 4]
+PASS 46: suspension retains reservation
+PASS 47: resume mission [OK: Enregistré · version 5]
+PASS 48: completion requires result and report
+PASS 49: complete with result [OK: Enregistré · version 6]
+PASS 50: completion releases team and stock
+PASS 51: commune records evacuation [OK: Enregistré · version 1]
+PASS 52: shelter occupancy derives from arrival count
+PASS 53: shelter overflow blocked atomically
+PASS 54: rejected evacuation does not alter occupancy
+PASS 55: health records anonymized care [OK: Enregistré · version 1]
+PASS 56: medical fields redacted from unrelated agencies
+PASS 57: v2 codec preserves relationships
+PASS 58: audit chain remains valid
+PASS 59: police blocks simulated road [OK: Enregistré · version 2]
+PASS 60: routing avoids closure
+PASS 61: two clients connect over actual HTTP
+PASS 62: mission flows from coordination to agency
+PASS 63: offline mission transitions preserve ordered steps
+PASS 64: queue and draft survive client restart
+PASS 65: other PC does not see untransmitted edits
+PASS 66: reconnect drains valid queue
+PASS 67: other PC receives offline result
+PASS 68: concurrent edit produces visible conflict and retains draft
+PASS 69: server version retained for manual comparison
+PASS 70: manual retry preserves coordination fields and applies agency progress
+PASS 71: discard restores authoritative server record
+PASS 72: wrong exercise key rejected
+ALL 72 CHECKS PASSED

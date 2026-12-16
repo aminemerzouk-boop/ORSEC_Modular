@@ -1,0 +1,25 @@
+{
+  "source": "overpass tuebo tichy.geojson",
+  "source_sha256": "069f05a65a01aded32c18f50b2121ce5685809b20e7f35b35f9323f115b4a584",
+  "osm_timestamp": "2026-11-17T18:26:04Z",
+  "roads": 646,
+  "points": 21465,
+  "bounds_wgs84": [
+    5.0789984,
+    36.522332,
+    5.2450493,
+    36.6894282
+  ],
+  "license": "OpenStreetMap contributors / ODbL 1.0",
+  "reference_document": "maps de document officiel de plan ORSEC Tichy_Bejaia.docx",
+  "reference_document_sha256": "338e03709fd3f50ace06cfb1db0cc86dcb446aa228de9ac5962578eb4e032381",
+  "reference_images": {
+    "occupation-sols.jpg": "word/media/image5.jpeg",
+    "mouvements-terrain.jpg": "word/media/image11.jpeg",
+    "inondations.jpg": "word/media/image12.jpeg",
+    "synthese-risques.jpg": "word/media/image13.jpeg",
+    "feux-forets.jpg": "word/media/image14.jpeg",
+    "habitat.jpg": "word/media/image15.jpeg"
+  },
+  "references_georeferenced": false
+}

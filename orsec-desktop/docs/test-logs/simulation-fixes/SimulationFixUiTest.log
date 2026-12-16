@@ -1,0 +1,12 @@
+Nov 04, 2026 12:31:26 PM com.sun.javafx.application.PlatformImpl startup
+WARNING: Unsupported JavaFX configuration: classes were loaded from 'unnamed module @2b13fac2'
+CHECK 1: PC02 inactive navigation has light readable text
+CHECK 2: all seven PC badges in progress banner
+CHECK 3: map scope enabled
+CHECK 4: inventory opt-in with colour legend
+CHECK 5: communication starts with all accessible transmissions
+CHECK 6: PC7 button enabled despite private order
+CHECK 7: jump control visible for director
+CHECK 8: PC7 HTTP jump updates shared session
+CHECK 9: PC1 cannot jump via HTTP
+ALL 9 SIMULATION UI CHECKS PASSED

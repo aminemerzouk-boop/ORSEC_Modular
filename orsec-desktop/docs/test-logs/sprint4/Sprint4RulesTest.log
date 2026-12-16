@@ -1,0 +1,20 @@
+RULE 1: sender cannot manufacture recipient read status
+RULE 2: normal message accepted
+RULE 3: recipient cannot correct sender original
+RULE 4: recipient can reply with preserved link
+RULE 5: acknowledgement requires opened receipt first
+RULE 6: recipient read receipt accepted
+RULE 7: recipient acknowledgement accepted
+RULE 8: tampered authentication tag rejected
+RULE 9: RGB visual seal derives four bytes
+RULE 10: activation recorded
+RULE 11: cannot erase an activation to bypass lifting review
+RULE 12: PC2 cannot decide event closure
+RULE 13: PC1 can lift activation before closing event separately
+RULE 14: recorded lifting decision cannot be silently rewritten
+RULE 15: event can close later without altering lifting decision
+RULE 16: shared pause persists
+RULE 17: paused session cannot advance
+RULE 18: shared resume persists
+RULE 19: shared stop persists without deleting session
+ALL 19 SPRINT4 RULE CHECKS PASSED

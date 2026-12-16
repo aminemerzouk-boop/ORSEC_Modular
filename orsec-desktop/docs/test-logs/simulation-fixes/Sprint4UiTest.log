@@ -1,0 +1,22 @@
+Nov 04, 2026 12:32:14 PM com.sun.javafx.application.PlatformImpl startup
+WARNING: Unsupported JavaFX configuration: classes were loaded from 'unnamed module @2b13fac2'
+S4UI 1: server picker visible without mandatory IP typing
+S4UI 2: global session banner adopted by connected PC3
+S4UI 3: global exercise enables prefill locally
+UI MESSAGES [UI-ORDER · Ordre de coordination · exercice] REMOTE [UI-ORDER · Ordre de coordination · exercice]
+S4UI 4: PC3 receives addressed message
+S4UI 5: recipient can acknowledge opened message
+S4UI 6: UI acknowledgement durable and synchronized
+S4UI 7: saved acknowledgement cannot be duplicated
+S4UI 8: font persisted for PC3
+S4UI 9: other PC appearance unaffected
+S4UI 10: custom theme applied to real Scene
+S4UI 11: composer provides multiple recipients, acknowledgement and encryption controls
+S4UI 12: configured key enables message encryption
+S4UI 13: UI composer stores ciphertext on real HTTP server
+S4UI 14: recipient UI decrypts actual stored message with shared local key
+ROLE PC01 BUTTONS [Suivre la simulation, Changer de poste, Voir les consignes de simulation, Tableau de bord, Signalements, Événements, Missions, Équipes, Personnel, Ressources, Carte SIG, Alertes, Plan d'urgence, Santé, Victimes, Hébergement, Évacuations, Communications, Journal, Synchronisation, Simulation, Paramètres, Lieux & zones, Comptes rendus, Synchroniser, État réseau, + Nouveau, Ouvrir la sélection, Exporter CSV, Actualiser, Mission pour cet événement, Revue et levée ORSEC, Effacer les filtres]
+S4UI 15: PC1 has explicit lifting review
+S4UI 16: missing acknowledgement blocks decision UI
+S4UI 17: PC7 cannot advance before readiness conditions
+ALL 17 SPRINT4 UI CHECKS PASSED

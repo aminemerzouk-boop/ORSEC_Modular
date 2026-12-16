@@ -1,0 +1,118 @@
+Nov 03, 2026 8:19:27 PM com.sun.javafx.application.PlatformImpl startup
+WARNING: Unsupported JavaFX configuration: classes were loaded from 'unnamed module @2b13fac2'
+FORM 1: REPORT keeps a single complete tab
+FORM 2: REPORT has no numbered form fragments
+FORM 3: REPORT footer visible Préremplir · choisir un exemple
+FORM 4: REPORT footer visible Enregistrer
+FORM 5: REPORT footer visible Annuler
+FORM 6: REPORT prefill survives collection
+FIT REPORT content=471.0 viewport=531.0
+FORM 7: REPORT entire form fits the screen without vertical scrolling
+FORM 8: EVENT keeps a single complete tab
+FORM 9: EVENT has no numbered form fragments
+FORM 10: EVENT footer visible Préremplir · choisir un exemple
+FORM 11: EVENT footer visible Enregistrer
+FORM 12: EVENT footer visible Annuler
+FORM 13: EVENT prefill survives collection
+FORM 14: event gravity and decision time are collected
+FIT EVENT content=508.0 viewport=531.0
+FORM 15: EVENT entire form fits the screen without vertical scrolling
+FORM 16: MISSION keeps a single complete tab
+FORM 17: MISSION has no numbered form fragments
+FORM 18: MISSION footer visible Préremplir · choisir un exemple
+FORM 19: MISSION footer visible Enregistrer
+FORM 20: MISSION footer visible Annuler
+FORM 21: MISSION prefill survives collection
+FORM 22: command draft contains no team or terrain report
+FIT MISSION content=381.0 viewport=531.0
+FORM 23: MISSION entire form fits the screen without vertical scrolling
+FORM 24: TEAM keeps a single complete tab
+FORM 25: TEAM has no numbered form fragments
+FORM 26: TEAM footer visible Préremplir · choisir un exemple
+FORM 27: TEAM footer visible Enregistrer
+FORM 28: TEAM footer visible Annuler
+FORM 29: TEAM prefill survives collection
+FIT TEAM content=251.0 viewport=531.0
+FORM 30: TEAM entire form fits the screen without vertical scrolling
+FORM 31: PERSON keeps a single complete tab
+FORM 32: PERSON has no numbered form fragments
+FORM 33: PERSON footer visible Préremplir · choisir un exemple
+FORM 34: PERSON footer visible Enregistrer
+FORM 35: PERSON footer visible Annuler
+FORM 36: PERSON prefill survives collection
+FIT PERSON content=251.0 viewport=531.0
+FORM 37: PERSON entire form fits the screen without vertical scrolling
+FORM 38: RESOURCE keeps a single complete tab
+FORM 39: RESOURCE has no numbered form fragments
+FORM 40: RESOURCE footer visible Préremplir · choisir un exemple
+FORM 41: RESOURCE footer visible Enregistrer
+FORM 42: RESOURCE footer visible Annuler
+FORM 43: RESOURCE prefill survives collection
+FIT RESOURCE content=251.0 viewport=531.0
+FORM 44: RESOURCE entire form fits the screen without vertical scrolling
+FORM 45: FACILITY keeps a single complete tab
+FORM 46: FACILITY has no numbered form fragments
+FORM 47: FACILITY footer visible Préremplir · choisir un exemple
+FORM 48: FACILITY footer visible Enregistrer
+FORM 49: FACILITY footer visible Annuler
+FORM 50: FACILITY prefill survives collection
+FIT FACILITY content=371.0 viewport=531.0
+FORM 51: FACILITY entire form fits the screen without vertical scrolling
+FORM 52: SHELTER keeps a single complete tab
+FORM 53: SHELTER has no numbered form fragments
+FORM 54: SHELTER footer visible Préremplir · choisir un exemple
+FORM 55: SHELTER footer visible Enregistrer
+FORM 56: SHELTER footer visible Annuler
+FORM 57: SHELTER prefill survives collection
+FIT SHELTER content=448.0 viewport=531.0
+FORM 58: SHELTER entire form fits the screen without vertical scrolling
+FORM 59: PATIENT keeps a single complete tab
+FORM 60: PATIENT has no numbered form fragments
+FORM 61: PATIENT footer visible Préremplir · choisir un exemple
+FORM 62: PATIENT footer visible Enregistrer
+FORM 63: PATIENT footer visible Annuler
+FORM 64: PATIENT prefill survives collection
+FORM 65: calendar and victim circuit prefill are collected
+FIT PATIENT content=437.0 viewport=531.0
+FORM 66: PATIENT entire form fits the screen without vertical scrolling
+FORM 67: EVACUATION keeps a single complete tab
+FORM 68: EVACUATION has no numbered form fragments
+FORM 69: EVACUATION footer visible Préremplir · choisir un exemple
+FORM 70: EVACUATION footer visible Enregistrer
+FORM 71: EVACUATION footer visible Annuler
+FORM 72: EVACUATION prefill survives collection
+FIT EVACUATION content=393.0 viewport=531.0
+FORM 73: EVACUATION entire form fits the screen without vertical scrolling
+FORM 74: PLAN keeps a single complete tab
+FORM 75: PLAN has no numbered form fragments
+FORM 76: PLAN footer visible Préremplir · choisir un exemple
+FORM 77: PLAN footer visible Enregistrer
+FORM 78: PLAN footer visible Annuler
+FORM 79: PLAN prefill survives collection
+FIT PLAN content=276.0 viewport=531.0
+FORM 80: PLAN entire form fits the screen without vertical scrolling
+FORM 81: ALERT keeps a single complete tab
+FORM 82: ALERT has no numbered form fragments
+FORM 83: ALERT footer visible Préremplir · choisir un exemple
+FORM 84: ALERT footer visible Enregistrer
+FORM 85: ALERT footer visible Annuler
+FORM 86: ALERT prefill survives collection
+FIT ALERT content=236.0 viewport=531.0
+FORM 87: ALERT entire form fits the screen without vertical scrolling
+FORM 88: MESSAGE keeps a single complete tab
+FORM 89: MESSAGE has no numbered form fragments
+FORM 90: MESSAGE footer visible Préremplir · choisir un exemple
+FORM 91: MESSAGE footer visible Enregistrer
+FORM 92: MESSAGE footer visible Annuler
+FORM 93: MESSAGE prefill survives collection
+FIT MESSAGE content=202.0 viewport=531.0
+FORM 94: MESSAGE entire form fits the screen without vertical scrolling
+FORM 95: ROAD keeps a single complete tab
+FORM 96: ROAD has no numbered form fragments
+FORM 97: ROAD footer visible Préremplir · choisir un exemple
+FORM 98: ROAD footer visible Enregistrer
+FORM 99: ROAD footer visible Annuler
+FORM 100: ROAD prefill survives collection
+FIT ROAD content=198.0 viewport=531.0
+FORM 101: ROAD entire form fits the screen without vertical scrolling
+ALL 101 FIRE FORM CHECKS PASSED

@@ -1,0 +1,18 @@
+services:
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: orsec-rag-api:dev
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      QDRANT_URL: http://qdrant:6333
+      CHAT_MODEL: llama3.2:latest
+      EMBED_MODEL: qwen3-embedding:0.6b
+      COLLECTION: orsec_tichy_dev_v3
+    volumes:
+      - ./documents/approved:/data/approved:ro
+    # This is a local development service with NO authentication.
+    # Never publish it outside localhost or use with real operational data.

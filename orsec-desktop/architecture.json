@@ -1,0 +1,126 @@
+{
+  "compatibility_package": "dz.orsec.core",
+  "features": {
+    "shell": {
+      "source_root": "core/src/main/features/shell/java",
+      "classes": [
+        "DesktopApp",
+        "Portal",
+        "ClosurePane",
+        "RecordEditor"
+      ]
+    },
+    "plan": {
+      "source_root": "core/src/main/features/plan/java",
+      "classes": [
+        "TichyPlan",
+        "TichyPlanPane",
+        "TichyPlanReview"
+      ]
+    },
+    "revision": {
+      "source_root": "core/src/main/features/revision/java",
+      "classes": [
+        "PlanWorkshop",
+        "RevisionFlow",
+        "WorkshopPane",
+        "PlanMapAnnex",
+        "TrainingPlans",
+        "OrsecReview"
+      ]
+    },
+    "missions": {
+      "source_root": "core/src/main/features/missions/java",
+      "classes": [
+        "AssignmentPane",
+        "MissionWorkspace",
+        "TichyInventory"
+      ]
+    },
+    "population": {
+      "source_root": "core/src/main/features/population/java",
+      "classes": [
+        "CaseAssignments",
+        "CaseAssignmentPane",
+        "TichyPopulationPane"
+      ]
+    },
+    "alerts": {
+      "source_root": "core/src/main/features/alerts/java",
+      "classes": [
+        "CommunicationPane",
+        "Communications",
+        "TichyAlerts",
+        "TichyAlertPane",
+        "RgbTimeCrypt"
+      ]
+    },
+    "maps": {
+      "source_root": "core/src/main/features/maps/java",
+      "classes": [
+        "BejaiaMap",
+        "OsmData",
+        "RoadNetwork",
+        "SpatialCatalog",
+        "TerritoryAtlas",
+        "TerritoryData",
+        "TichyData",
+        "TichyGeo",
+        "TichyMap",
+        "TichyMapsPane",
+        "TichyTiles"
+      ]
+    },
+    "simulation": {
+      "source_root": "core/src/main/features/simulation/java",
+      "classes": [
+        "Exercise",
+        "ExercisePane",
+        "FireDemo",
+        "TichyExercise",
+        "DemoDataset",
+        "DemoMode"
+      ]
+    },
+    "assistant": {
+      "source_root": "core/src/main/features/assistant/java",
+      "classes": [
+        "AssistantPane",
+        "OrsecAiClient",
+        "TichyAnswers",
+        "TichyAssistantPane",
+        "TichyKnowledge"
+      ]
+    },
+    "registry": {
+      "source_root": "core/src/main/features/registry/java",
+      "classes": [
+        "ServiceRegister"
+      ]
+    },
+    "platform": {
+      "source_root": "core/src/main/features/platform/java",
+      "classes": [
+        "AppPaths",
+        "Appearance",
+        "Catalog",
+        "ClientService",
+        "Codec",
+        "Domain",
+        "Discovery",
+        "PostgresProjection",
+        "PostgresStore",
+        "ServerEngine",
+        "ServerHost",
+        "TichyUi",
+        "UiKit"
+      ]
+    }
+  },
+  "extracted_packages": {
+    "dz.orsec.platform.config": "JDK only",
+    "dz.orsec.platform.network": "JDK only",
+    "dz.orsec.platform.cache": "JDK + java.sql + dz.orsec.core.Domain/Codec",
+    "dz.orsec.assistant.rag": "JDK + Gson; read-only FastAPI /api/ask and /health, local URLs only"
+  }
+}

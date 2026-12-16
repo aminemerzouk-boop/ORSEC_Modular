@@ -1,0 +1,21 @@
+import dz.orsec.core.*;import dz.orsec.core.Domain.*;import dz.orsec.core.Domain.Record;
+import javafx.application.*;import javafx.scene.*;import javafx.scene.control.*;import javafx.scene.layout.*;import javafx.stage.*;
+import java.nio.file.*;import java.lang.reflect.*;import java.util.*;
+/** Checks the task-based editors with actual prefill and footer controls. */
+public class FireFormLayoutTest {
+ static int checks;static Stage stage;static State state;static Object editor;static Dialog<Record> dialog;
+ static void yes(boolean v,String text){if(!v)throw new AssertionError(text);System.out.println("FORM "+(++checks)+": "+text);}
+ static void fx(UiRegression.Throwing f)throws Exception{UiRegression.fx(f);}
+ @SuppressWarnings("unchecked") public static void main(String[] args)throws Exception{
+  System.setProperty("orsec.demo","true");System.setProperty("user.home",Files.createTempDirectory("orsec-fire-form-").toString());state=FireDemo.seed();for(int i=0;i<3;i++){Record r=FireDemo.prefill(FireDemo.fresh("REPORT",Role.PC07,state),Role.PC07,state);state.records.put(r.id,r);}Record event=FireDemo.prefill(FireDemo.fresh("EVENT",Role.PC01,state),Role.PC01,state);state.records.put(event.id,event);
+  Platform.startup(()->{});Platform.setImplicitExit(false);UiRegression.out=Path.of("work/fire-form-qa");Files.createDirectories(UiRegression.out);
+  try{fx(()->{stage=new Stage();stage.setScene(new Scene(new VBox(),1000,700));stage.show();});
+   for(String kind:List.of("REPORT","EVENT","MISSION","TEAM","PERSON","RESOURCE","FACILITY","SHELTER","PATIENT","EVACUATION","PLAN","ALERT","MESSAGE","ROAD")){
+    Role role=kind.equals("REPORT")?Role.PC07:kind.equals("PATIENT")?Role.PC02:kind.equals("FACILITY")?Role.PC04:kind.equals("SHELTER")||kind.equals("EVACUATION")?Role.PC06:Role.PC01;
+    fx(()->{Record r=FireDemo.fresh(kind,role,state);if(kind.equals("MISSION")||kind.equals("PATIENT"))r.put("eventId",FireDemo.EVENT);Constructor<?> c=RecordEditor.class.getDeclaredConstructors()[0];c.setAccessible(true);editor=c.newInstance(stage,role,state,r,true);dialog=(Dialog<Record>)UiRegression.get(editor,"dialog");dialog.show();UiRegression.call(editor,"fillFire",new Class[]{});});fx(()->{});
+    fx(()->{dialog.getDialogPane().applyCss();dialog.getDialogPane().layout();TabPane tabs=(TabPane)UiRegression.get(editor,"tabs");yes(tabs.getTabs().stream().allMatch(t->!t.getText().isBlank()&&t.getContent() instanceof ScrollPane),kind+" task sections are named and scrollable");yes(tabs.getTabs().get(0).getText().equals("Identification"),kind+" opens with identification");for(ButtonType type:dialog.getDialogPane().getButtonTypes()){Node b=dialog.getDialogPane().lookupButton(type);var rect=b.localToScene(b.getBoundsInLocal());yes(rect.getMaxY()<=dialog.getDialogPane().getHeight()+1,kind+" footer visible "+type.getText());}UiRegression.call(editor,"collect",new Class[]{});Record collected=(Record)UiRegression.get(editor,"r");yes(!collected.title.isBlank(),kind+" prefill survives collection");if(kind.equals("PATIENT"))yes(collected.f("careAt").startsWith(FireDemo.DATE)&&collected.f("needs").equals("Santé"),"calendar and victim circuit prefill are collected");if(kind.equals("EVENT"))yes(collected.number==4&&collected.f("decisionAt").equals(FireDemo.DATE+" 10:07"),"event gravity and decision time are collected");if(kind.equals("MISSION"))yes(collected.status.equals("À AFFECTER")&&collected.f("teams").isBlank()&&collected.f("report").isBlank(),"command draft contains no team or terrain report");ScrollPane scroll=(ScrollPane)tabs.getTabs().get(0).getContent();System.out.println("FIT "+kind+" content="+scroll.getContent().getLayoutBounds().getHeight()+" viewport="+scroll.getViewportBounds().getHeight());yes(scroll.isFitToWidth()&&scroll.getViewportBounds().getHeight()>100,kind+" provides a usable scrolling form above the save buttons");if(Set.of("REPORT","EVENT","MISSION","PATIENT").contains(kind))UiRegression.screenshot(dialog.getDialogPane().getScene(),kind.toLowerCase());dialog.close();});
+   }
+   fx(()->stage.close());System.out.println("ALL "+checks+" FIRE FORM CHECKS PASSED");
+  }catch(Throwable e){e.printStackTrace();System.exit(1);}finally{Platform.exit();}
+ }
+}

@@ -1,0 +1,40 @@
+# ORSEC document RAG (independent application)
+
+Active implementation: backend/app/main.py, hybrid.py, keyword_rank.py, answering.py, common.py. Original application/config/data files and backup versions are preserved byte for byte. Empty rag.py/retrieval.py are placeholders. See ../docs/architecture/RAG_READINESS.md and AI_INTEGRATION_PLAN.md before desktop integration.
+
+## Dependencies and execution
+
+Python 3.12 is the existing Docker base. backend/requirements.txt pins FastAPI 0.115.12, Uvicorn 0.34.2, httpx 0.28.1 and python-docx 1.2.0. Inspection/OCR additionally needs PyMuPDF and Tesseract fra/ara/eng; the OCR Dockerfile prepares those tools separately.
+
+Use explicit files so the preserved empty docker-compose.yml is never selected accidentally:
+
+```sh
+docker compose -f compose.yaml -f compose.rag.yaml config --quiet
+docker compose -f compose.yaml -f compose.rag.yaml build api
+# Only after the original models/images/volumes are restored and available:
+docker compose -f compose.yaml -f compose.rag.yaml up -d
+curl http://127.0.0.1:8000/health
+```
+
+compose.yaml requires locally available orsec-ollama:0.33.3 and qdrant/qdrant:v1.20.3 (pull_policy: never), with named volumes orsec-ai-models and orsec-ai-vectors. API settings: llama3.2:latest; qwen3-embedding:0.6b; orsec_tichy_dev_v3. Exact embedding dimensions are read from the runtime output/existing collection, not declared in this archive. Do not change them without migration. Original document mounts and model/vector data are absent from the archive; /health does not check models/documents or retrieval quality.
+
+API host publication remains 127.0.0.1:8000 with no authentication. Docker-internal 0.0.0.0 is not permission to publish on LAN. Host-mode development requires explicit OLLAMA_URL=http://127.0.0.1:11434, QDRANT_URL=http://127.0.0.1:6333 and COLLECTION=orsec_tichy_dev_v3; common.py otherwise defaults to v1 and Docker service DNS. Set CHAT_MODEL/EMBED_MODEL to the existing values, then `uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000`.
+
+No ingestion runs during startup. ingest.py writes vectors and defaults to ten chunks; --preview is read-only but still needs the absent DOCX at /data/approved/tichy/ORSEC TICHY 2026.docx. Ingestion is a separate deliberate operator task. Keep original document IDs/hashes, collection names and metadata. Never run volume deletion or synthetic test writes as routine validation.
+
+## Independent offline tests
+
+```sh
+python -m venv .venv
+. .venv/bin/activate
+pip install -r backend/requirements.txt
+PYTHONPATH=backend python -m unittest discover -s tests -v
+```
+
+PowerShell: activate .venv/Scripts/Activate.ps1 and set `$env:PYTHONPATH='backend'`. Tests mock service access and do not need Ollama/Qdrant or documents. Original fiche_test.py is a manual utility with both read and write commands. Review it before use. START-HERE.md and README_FIRST.txt are historical setup notes; their older embedding guidance is superseded by the unchanged active Compose configuration above.
+
+## Intégration JavaFX du jalon courant
+
+Ce répertoire est l'unique backend IA de référence. Assistant IA → RAG documentaire appelle /api/ask et /health via un adaptateur Java asynchrone. L'ancien backend expérimental supprimé n'est pas requis et ne doit pas être restauré. Aucun code Python, modèle, collection ou réglage Compose n'a été modifié pour cette intégration.
+
+Voir ../docs/RAG_INTEGRATION_GUIDE.md pour le démarrage local et les limites de /health, et ../docs/architecture/AI_INTEGRATION_PLAN.md pour les protections PC07/LAN restant à réaliser. La publication réseau reste strictement sur localhost.

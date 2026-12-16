@@ -1,0 +1,315 @@
+SPRINT4 1: UDP server discovery finds local PC07
+SPRINT4 2: Java RGB archive matches independent Python HKDF/AES-GCM vector
+SPRINT4 3: AES archive remains decryptable long after send time
+SPRINT4 4: wrong encryption key rejected
+SPRINT4 5: authenticated message context prevents substitution
+SPRINT4 6: shared scenario started: Incendie · Exercice partagé mis à jour
+SPRINT4 7: only PC07 controls session
+SPRINT4 8: director must confirm readiness before advancing
+SPRINT4 9: created READY-fe4bfa64-38d-PC01
+SPRINT4 10: created READY-fe4bfa64-38d-PC02
+SPRINT4 11: created READY-fe4bfa64-38d-PC03
+SPRINT4 12: created READY-fe4bfa64-38d-PC05
+SPRINT4 13: created READY-fe4bfa64-38d-PC07
+SPRINT4 14: exercise can begin while PC4 and PC6 have not joined
+SPRINT4 15: step 0 active
+SPRINT4 16: validated step 0 : Exercice partagé mis à jour
+SPRINT4 17: created DEMO-SIG-02
+SPRINT4 18: created DEMO-SIG-01
+SPRINT4 19: created DEMO-SIG-03
+SPRINT4 20: scenario-specific report type
+SPRINT4 21: step 1 active
+SPRINT4 22: validated step 1 : Exercice partagé mis à jour
+SPRINT4 23: created DEMO-EVT-CRISE
+SPRINT4 24: step 2 active
+SPRINT4 25: validated step 2 : Exercice partagé mis à jour
+SPRINT4 26: created M-f287b347-436
+SPRINT4 27: step 3 active
+SPRINT4 28: validated step 3 : Exercice partagé mis à jour
+SPRINT4 29: sent message cannot be rewritten
+SPRINT4 30: nonrecipient cannot acknowledge
+SPRINT4 31: nonrecipient does not receive message body
+SPRINT4 32: all recipients acknowledged M-f287b347-436
+SPRINT4 33: step 4 active
+SPRINT4 34: validated step 4 : Exercice partagé mis à jour
+SPRINT4 35: created DEMO-MIS-PC02
+SPRINT4 36: saved DEMO-MIS-PC02
+SPRINT4 37: saved DEMO-MIS-PC02
+SPRINT4 38: saved DEMO-MIS-PC02
+SPRINT4 39: created DEMO-MIS-PC03
+SPRINT4 40: saved DEMO-MIS-PC03
+SPRINT4 41: saved DEMO-MIS-PC03
+SPRINT4 42: saved DEMO-MIS-PC03
+SPRINT4 43: created DEMO-MIS-PC05
+SPRINT4 44: saved DEMO-MIS-PC05
+SPRINT4 45: saved DEMO-MIS-PC05
+SPRINT4 46: saved DEMO-MIS-PC05
+SPRINT4 47: step 5 active
+SPRINT4 48: validated step 5 : Exercice partagé mis à jour
+SPRINT4 49: step 6 active
+SPRINT4 50: validated step 6 : Exercice partagé mis à jour
+SPRINT4 51: late join follows current step
+SPRINT4 52: created OSM-w156235548
+SPRINT4 53: created OSM-w265390569
+SPRINT4 54: created DEMO-VIC-01
+SPRINT4 55: created DEMO-VIC-02
+SPRINT4 56: saved DEMO-MIS-PC02
+SPRINT4 57: step 7 active
+SPRINT4 58: validated step 7 : Exercice partagé mis à jour
+SPRINT4 59: step 8 active
+SPRINT4 60: validated step 8 : Exercice partagé mis à jour
+SPRINT4 61: targeted clients receive planned cut and isolate
+SPRINT4 62: server sees no untransmitted victims
+SPRINT4 63: offline cached instructions retained
+SPRINT4 64: created M-bd0a5e56-db6
+SPRINT4 65: created M-bff713cc-693
+SPRINT4 66: offline victims synchronize without duplicates
+SPRINT4 67: step 9 active
+SPRINT4 68: validated step 9 : Exercice partagé mis à jour
+SPRINT4 69: created DEMO-MIS-PC04
+SPRINT4 70: saved DEMO-MIS-PC04
+SPRINT4 71: saved DEMO-MIS-PC04
+SPRINT4 72: saved DEMO-MIS-PC04
+SPRINT4 73: created DEMO-MIS-PC06
+SPRINT4 74: saved DEMO-MIS-PC06
+SPRINT4 75: saved DEMO-MIS-PC06
+SPRINT4 76: saved DEMO-MIS-PC06
+SPRINT4 77: created ADM-PC04
+SPRINT4 78: created ADM-PC06
+SPRINT4 79: step 10 active
+SPRINT4 80: validated step 10 : Exercice partagé mis à jour
+SPRINT4 81: saved DEMO-MIS-PC02
+SPRINT4 82: PC2 completion never closes ORSEC or event
+SPRINT4 83: step 11 active
+SPRINT4 84: validated step 11 : Exercice partagé mis à jour
+SPRINT4 85: active missions and restrictions block closure
+SPRINT4 86: saved OSM-w156235548
+SPRINT4 87: saved DEMO-MIS-PC03
+SPRINT4 88: saved DEMO-MIS-PC05
+SPRINT4 89: saved DEMO-MIS-PC04
+SPRINT4 90: saved DEMO-MIS-PC06
+SPRINT4 91: step 12 active
+SPRINT4 92: validated step 12 : Exercice partagé mis à jour
+SPRINT4 93: created M-2b2c22ef-8b6
+SPRINT4 94: unacknowledged decision blocks lifting
+SPRINT4 95: all recipients acknowledged M-2b2c22ef-8b6
+SPRINT4 96: step 13 active
+SPRINT4 97: validated step 13 : Exercice partagé mis à jour
+SPRINT4 98: finished missions alone do not authorize closure
+SPRINT4 99: shelter handover required
+SPRINT4 100: saved DEMO-EVT-CRISE
+SPRINT4 101: step 14 active
+SPRINT4 102: validated step 14 : Exercice partagé mis à jour
+SPRINT4 103: exercise ends after explicit PC1 decision and REX
+SPRINT4 104: closing never empties shelter occupancy
+SPRINT4 105: all mission reservations released
+SPRINT4 106: journal integrity preserved
+SPRINT4 107: shared scenario started: Inondation · Exercice partagé mis à jour
+SPRINT4 108: only PC07 controls session
+SPRINT4 109: director must confirm readiness before advancing
+SPRINT4 110: created READY-32da8850-a5a-PC01
+SPRINT4 111: created READY-32da8850-a5a-PC02
+SPRINT4 112: created READY-32da8850-a5a-PC03
+SPRINT4 113: created READY-32da8850-a5a-PC05
+SPRINT4 114: created READY-32da8850-a5a-PC07
+SPRINT4 115: exercise can begin while PC4 and PC6 have not joined
+SPRINT4 116: step 0 active
+SPRINT4 117: validated step 0 : Exercice partagé mis à jour
+SPRINT4 118: created DEMO-SIG-02
+SPRINT4 119: created DEMO-SIG-01
+SPRINT4 120: created DEMO-SIG-03
+SPRINT4 121: scenario-specific report type
+SPRINT4 122: step 1 active
+SPRINT4 123: validated step 1 : Exercice partagé mis à jour
+SPRINT4 124: created DEMO-EVT-CRISE
+SPRINT4 125: step 2 active
+SPRINT4 126: validated step 2 : Exercice partagé mis à jour
+SPRINT4 127: created M-2d3355d8-119
+SPRINT4 128: step 3 active
+SPRINT4 129: validated step 3 : Exercice partagé mis à jour
+SPRINT4 130: sent message cannot be rewritten
+SPRINT4 131: nonrecipient cannot acknowledge
+SPRINT4 132: nonrecipient does not receive message body
+SPRINT4 133: all recipients acknowledged M-2d3355d8-119
+SPRINT4 134: step 4 active
+SPRINT4 135: validated step 4 : Exercice partagé mis à jour
+SPRINT4 136: created DEMO-MIS-PC02
+SPRINT4 137: saved DEMO-MIS-PC02
+SPRINT4 138: saved DEMO-MIS-PC02
+SPRINT4 139: saved DEMO-MIS-PC02
+SPRINT4 140: created DEMO-MIS-PC03
+SPRINT4 141: saved DEMO-MIS-PC03
+SPRINT4 142: saved DEMO-MIS-PC03
+SPRINT4 143: saved DEMO-MIS-PC03
+SPRINT4 144: created DEMO-MIS-PC05
+SPRINT4 145: saved DEMO-MIS-PC05
+SPRINT4 146: saved DEMO-MIS-PC05
+SPRINT4 147: saved DEMO-MIS-PC05
+SPRINT4 148: step 5 active
+SPRINT4 149: validated step 5 : Exercice partagé mis à jour
+SPRINT4 150: step 6 active
+SPRINT4 151: validated step 6 : Exercice partagé mis à jour
+SPRINT4 152: late join follows current step
+SPRINT4 153: created OSM-w156235548
+SPRINT4 154: created OSM-w265390569
+SPRINT4 155: created DEMO-VIC-01
+SPRINT4 156: created DEMO-VIC-02
+SPRINT4 157: saved DEMO-MIS-PC02
+SPRINT4 158: step 7 active
+SPRINT4 159: validated step 7 : Exercice partagé mis à jour
+SPRINT4 160: step 8 active
+SPRINT4 161: validated step 8 : Exercice partagé mis à jour
+SPRINT4 162: targeted clients receive planned cut and isolate
+SPRINT4 163: server sees no untransmitted victims
+SPRINT4 164: offline cached instructions retained
+SPRINT4 165: created M-976ea65f-174
+SPRINT4 166: created M-ceba04c5-4c1
+SPRINT4 167: offline victims synchronize without duplicates
+SPRINT4 168: step 9 active
+SPRINT4 169: validated step 9 : Exercice partagé mis à jour
+SPRINT4 170: created DEMO-MIS-PC04
+SPRINT4 171: saved DEMO-MIS-PC04
+SPRINT4 172: saved DEMO-MIS-PC04
+SPRINT4 173: saved DEMO-MIS-PC04
+SPRINT4 174: created DEMO-MIS-PC06
+SPRINT4 175: saved DEMO-MIS-PC06
+SPRINT4 176: saved DEMO-MIS-PC06
+SPRINT4 177: saved DEMO-MIS-PC06
+SPRINT4 178: created ADM-PC04
+SPRINT4 179: created ADM-PC06
+SPRINT4 180: step 10 active
+SPRINT4 181: validated step 10 : Exercice partagé mis à jour
+SPRINT4 182: saved DEMO-MIS-PC02
+SPRINT4 183: PC2 completion never closes ORSEC or event
+SPRINT4 184: step 11 active
+SPRINT4 185: validated step 11 : Exercice partagé mis à jour
+SPRINT4 186: active missions and restrictions block closure
+SPRINT4 187: saved OSM-w156235548
+SPRINT4 188: saved DEMO-MIS-PC03
+SPRINT4 189: saved DEMO-MIS-PC05
+SPRINT4 190: saved DEMO-MIS-PC04
+SPRINT4 191: saved DEMO-MIS-PC06
+SPRINT4 192: step 12 active
+SPRINT4 193: validated step 12 : Exercice partagé mis à jour
+SPRINT4 194: created M-e5a6540e-f30
+SPRINT4 195: unacknowledged decision blocks lifting
+SPRINT4 196: all recipients acknowledged M-e5a6540e-f30
+SPRINT4 197: step 13 active
+SPRINT4 198: validated step 13 : Exercice partagé mis à jour
+SPRINT4 199: finished missions alone do not authorize closure
+SPRINT4 200: shelter handover required
+SPRINT4 201: saved DEMO-EVT-CRISE
+SPRINT4 202: step 14 active
+SPRINT4 203: validated step 14 : Exercice partagé mis à jour
+SPRINT4 204: exercise ends after explicit PC1 decision and REX
+SPRINT4 205: closing never empties shelter occupancy
+SPRINT4 206: all mission reservations released
+SPRINT4 207: journal integrity preserved
+SPRINT4 208: shared scenario started: Séisme · Exercice partagé mis à jour
+SPRINT4 209: only PC07 controls session
+SPRINT4 210: director must confirm readiness before advancing
+SPRINT4 211: created READY-431a7f3f-a02-PC01
+SPRINT4 212: created READY-431a7f3f-a02-PC02
+SPRINT4 213: created READY-431a7f3f-a02-PC03
+SPRINT4 214: created READY-431a7f3f-a02-PC05
+SPRINT4 215: created READY-431a7f3f-a02-PC07
+SPRINT4 216: exercise can begin while PC4 and PC6 have not joined
+SPRINT4 217: step 0 active
+SPRINT4 218: validated step 0 : Exercice partagé mis à jour
+SPRINT4 219: created DEMO-SIG-02
+SPRINT4 220: created DEMO-SIG-01
+SPRINT4 221: created DEMO-SIG-03
+SPRINT4 222: scenario-specific report type
+SPRINT4 223: step 1 active
+SPRINT4 224: validated step 1 : Exercice partagé mis à jour
+SPRINT4 225: created DEMO-EVT-CRISE
+SPRINT4 226: step 2 active
+SPRINT4 227: validated step 2 : Exercice partagé mis à jour
+SPRINT4 228: created M-23dd44b7-18e
+SPRINT4 229: step 3 active
+SPRINT4 230: validated step 3 : Exercice partagé mis à jour
+SPRINT4 231: sent message cannot be rewritten
+SPRINT4 232: nonrecipient cannot acknowledge
+SPRINT4 233: nonrecipient does not receive message body
+SPRINT4 234: all recipients acknowledged M-23dd44b7-18e
+SPRINT4 235: step 4 active
+SPRINT4 236: validated step 4 : Exercice partagé mis à jour
+SPRINT4 237: created DEMO-MIS-PC02
+SPRINT4 238: saved DEMO-MIS-PC02
+SPRINT4 239: saved DEMO-MIS-PC02
+SPRINT4 240: saved DEMO-MIS-PC02
+SPRINT4 241: created DEMO-MIS-PC03
+SPRINT4 242: saved DEMO-MIS-PC03
+SPRINT4 243: saved DEMO-MIS-PC03
+SPRINT4 244: saved DEMO-MIS-PC03
+SPRINT4 245: created DEMO-MIS-PC05
+SPRINT4 246: saved DEMO-MIS-PC05
+SPRINT4 247: saved DEMO-MIS-PC05
+SPRINT4 248: saved DEMO-MIS-PC05
+SPRINT4 249: step 5 active
+SPRINT4 250: validated step 5 : Exercice partagé mis à jour
+SPRINT4 251: step 6 active
+SPRINT4 252: validated step 6 : Exercice partagé mis à jour
+SPRINT4 253: late join follows current step
+SPRINT4 254: created OSM-w156235548
+SPRINT4 255: created OSM-w265390569
+SPRINT4 256: created DEMO-VIC-01
+SPRINT4 257: created DEMO-VIC-02
+SPRINT4 258: saved DEMO-MIS-PC02
+SPRINT4 259: step 7 active
+SPRINT4 260: validated step 7 : Exercice partagé mis à jour
+SPRINT4 261: step 8 active
+SPRINT4 262: validated step 8 : Exercice partagé mis à jour
+SPRINT4 263: targeted clients receive planned cut and isolate
+SPRINT4 264: server sees no untransmitted victims
+SPRINT4 265: offline cached instructions retained
+SPRINT4 266: created M-f5b6720f-24f
+SPRINT4 267: created M-36179bd0-715
+SPRINT4 268: offline victims synchronize without duplicates
+SPRINT4 269: step 9 active
+SPRINT4 270: validated step 9 : Exercice partagé mis à jour
+SPRINT4 271: created DEMO-MIS-PC04
+SPRINT4 272: saved DEMO-MIS-PC04
+SPRINT4 273: saved DEMO-MIS-PC04
+SPRINT4 274: saved DEMO-MIS-PC04
+SPRINT4 275: created DEMO-MIS-PC06
+SPRINT4 276: saved DEMO-MIS-PC06
+SPRINT4 277: saved DEMO-MIS-PC06
+SPRINT4 278: saved DEMO-MIS-PC06
+SPRINT4 279: created ADM-PC04
+SPRINT4 280: created ADM-PC06
+SPRINT4 281: step 10 active
+SPRINT4 282: validated step 10 : Exercice partagé mis à jour
+SPRINT4 283: saved DEMO-MIS-PC02
+SPRINT4 284: PC2 completion never closes ORSEC or event
+SPRINT4 285: step 11 active
+SPRINT4 286: validated step 11 : Exercice partagé mis à jour
+SPRINT4 287: active missions and restrictions block closure
+SPRINT4 288: saved OSM-w156235548
+SPRINT4 289: saved DEMO-MIS-PC03
+SPRINT4 290: saved DEMO-MIS-PC05
+SPRINT4 291: saved DEMO-MIS-PC04
+SPRINT4 292: saved DEMO-MIS-PC06
+SPRINT4 293: step 12 active
+SPRINT4 294: validated step 12 : Exercice partagé mis à jour
+SPRINT4 295: created M-a586ed3d-38e
+SPRINT4 296: unacknowledged decision blocks lifting
+SPRINT4 297: all recipients acknowledged M-a586ed3d-38e
+SPRINT4 298: step 13 active
+SPRINT4 299: validated step 13 : Exercice partagé mis à jour
+SPRINT4 300: finished missions alone do not authorize closure
+SPRINT4 301: shelter handover required
+SPRINT4 302: saved DEMO-EVT-CRISE
+SPRINT4 303: step 14 active
+SPRINT4 304: validated step 14 : Exercice partagé mis à jour
+SPRINT4 305: exercise ends after explicit PC1 decision and REX
+SPRINT4 306: closing never empties shelter occupancy
+SPRINT4 307: all mission reservations released
+SPRINT4 308: journal integrity preserved
+SPRINT4 309: offline restart retains session, step and queued work
+SPRINT4 310: new session does not replay old queued work
+SPRINT4 311: previous queued operation retained in previous session cache
+SPRINT4 312: complete previous sessions archived on server
+SPRINT4 313: server rejects stale session writes
+SPRINT4 314: session survives server restart
+ALL 314 SPRINT4 INTEGRATION CHECKS PASSED

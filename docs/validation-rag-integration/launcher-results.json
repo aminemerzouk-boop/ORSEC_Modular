@@ -1,0 +1,44 @@
+[
+  {
+    "launcher": "PC01",
+    "status": "STARTED_HEADLESS",
+    "seconds": 6,
+    "real_ai_running": false
+  },
+  {
+    "launcher": "PC02",
+    "status": "STARTED_HEADLESS",
+    "seconds": 6,
+    "real_ai_running": false
+  },
+  {
+    "launcher": "PC03",
+    "status": "STARTED_HEADLESS",
+    "seconds": 6,
+    "real_ai_running": false
+  },
+  {
+    "launcher": "PC04",
+    "status": "STARTED_HEADLESS",
+    "seconds": 6,
+    "real_ai_running": false
+  },
+  {
+    "launcher": "PC05",
+    "status": "STARTED_HEADLESS",
+    "seconds": 6,
+    "real_ai_running": false
+  },
+  {
+    "launcher": "PC06",
+    "status": "STARTED_HEADLESS",
+    "seconds": 6,
+    "real_ai_running": false
+  },
+  {
+    "launcher": "PC07",
+    "status": "STARTED_HEADLESS",
+    "seconds": 6,
+    "real_ai_running": false
+  }
+]

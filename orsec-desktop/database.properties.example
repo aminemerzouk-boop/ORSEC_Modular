@@ -1,0 +1,4 @@
+# Copy to database.properties on PC07. Other workstations use the PC07 LAN service.
+url=jdbc:postgresql://127.0.0.1:5432/orsec_tichy
+user=postgres
+password=

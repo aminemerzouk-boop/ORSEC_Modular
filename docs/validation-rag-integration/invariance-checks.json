@@ -1,0 +1,9 @@
+{
+  "python_backend_compose_data_unchanged": true,
+  "protected_resources_sql_poms_launch_scripts_windows_libraries_unchanged": true,
+  "business_java_outside_assistant_and_desktop_navigation_unchanged": true,
+  "old_python_backend_absent": true,
+  "old_runtime_java_references_absent": true,
+  "stale_legacy_classes_absent": true,
+  "real_docker_or_llama_test_executed": false
+}

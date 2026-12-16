@@ -1,0 +1,37 @@
+[
+  {
+    "launcher": "PC01",
+    "status": "STARTED_HEADLESS",
+    "observation_seconds": 7
+  },
+  {
+    "launcher": "PC02",
+    "status": "STARTED_HEADLESS",
+    "observation_seconds": 7
+  },
+  {
+    "launcher": "PC03",
+    "status": "STARTED_HEADLESS",
+    "observation_seconds": 7
+  },
+  {
+    "launcher": "PC04",
+    "status": "STARTED_HEADLESS",
+    "observation_seconds": 7
+  },
+  {
+    "launcher": "PC05",
+    "status": "STARTED_HEADLESS",
+    "observation_seconds": 7
+  },
+  {
+    "launcher": "PC06",
+    "status": "STARTED_HEADLESS",
+    "observation_seconds": 7
+  },
+  {
+    "launcher": "PC07",
+    "status": "STARTED_HEADLESS",
+    "observation_seconds": 7
+  }
+]
