@@ -176,9 +176,14 @@ public final class ClientService {
         return mediaArchive != null && canAcceptOfflineWrites()
             && PermissionPolicy.canUploadMedia(account, local.get(incidentId), local);
     }
-    public synchronized MediaArchive.Metadata queueMedia(String incidentId, Path source) throws IOException {
+    public MediaArchive.Metadata queueMedia(String incidentId, Path source) throws IOException {
+        return queueMedia(incidentId, source, ignored -> { });
+    }
+
+    /** Image decoding and compression can be expensive; never hold the client monitor while doing them. */
+    public MediaArchive.Metadata queueMedia(String incidentId, Path source, java.util.function.Consumer<String> progress) throws IOException {
         if (!canQueueMedia(incidentId)) throw new IOException("La session n’est plus autorisée à ajouter des photos à cet incident.");
-        return mediaArchive.queueImage(incidentId, source);
+        return mediaArchive.queueImage(incidentId, source, progress);
     }
     private boolean sessionExpired() {
         if (authenticationRequired) return true;
@@ -409,10 +414,16 @@ public final class ClientService {
                     }
                     if (sessionExpired()) return last;
                     connected = true; authenticationRequired = false;
-                    int mediaSent = mediaArchive == null ? 0 : mediaArchive.flush(remote);
+                }
+                int mediaSent = mediaArchive == null ? 0 : mediaArchive.flush(received,
+                    () -> !closed && !forcedOffline && !authenticationRequired);
+                int mediaPending = mediaArchive == null ? 0 : mediaArchive.pendingCount();
+                synchronized (this) {
+                    if (closed || sessionExpired()) return last;
                     if (authenticationRequired) { connected = false; return last; }
+                    if (forcedOffline) { connected = false; return last = "Hors ligne simulé · " + pending.size() + " opération(s) en attente"; }
                     last = "En ligne · révision " + remote.revision + " · " + pending.size() + " opération(s) en attente"
-                        + (mediaArchive != null && mediaArchive.pendingCount() > 0 ? " · " + mediaArchive.pendingCount() + " photo(s) en attente" : "")
+                        + (mediaPending > 0 ? " · " + mediaPending + " photo(s) en attente" : "")
                         + (mediaSent > 0 ? " · " + mediaSent + " photo(s) transférée(s)" : "");
                     persist(); return last;
                 }

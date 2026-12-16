@@ -127,12 +127,19 @@ final class IncidentGalleryPane {
             List<File> files = chooser.showOpenMultipleDialog(owner);
             if (files == null || files.isEmpty()) return;
             upload.setDisable(true);
-            status.setText("Validation et mise en file locale de " + files.size() + " photo(s)…");
+            status.setText("Préparation locale de " + files.size() + " photo(s)… l’interface reste disponible.");
             CompletableFuture.supplyAsync(() -> {
                 int queued = 0;
                 try {
                     for (File file : files) {
-                        client.queueMedia(incidentId, file.toPath());
+                        int photoNumber = queued + 1;
+                        client.queueMedia(incidentId, file.toPath(), phase -> {
+                            try {
+                                Platform.runLater(() -> {
+                                    if (dialog.isShowing()) status.setText("Photo " + photoNumber + "/" + files.size() + " · " + phase);
+                                });
+                            } catch (IllegalStateException ignored) { }
+                        });
                         queued++;
                     }
                     return queued;

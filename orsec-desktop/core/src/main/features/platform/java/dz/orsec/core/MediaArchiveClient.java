@@ -23,6 +23,8 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.*;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /** Per-account multi-image gallery cache and durable offline upload queue. */
 public final class MediaArchiveClient {
@@ -65,20 +67,26 @@ public final class MediaArchiveClient {
             .followRedirects(HttpClient.Redirect.NEVER).version(HttpClient.Version.HTTP_1_1).build();
     }
 
-    public synchronized MediaArchive.Metadata queueImage(String incidentId, Path source) throws IOException {
+    public MediaArchive.Metadata queueImage(String incidentId, Path source) throws IOException {
+        return queueImage(incidentId, source, ignored -> { });
+    }
+
+    public synchronized MediaArchive.Metadata queueImage(String incidentId, Path source, Consumer<String> progress) throws IOException {
+        Consumer<String> report = progress == null ? ignored -> { } : progress;
         if (!sessionActive) throw new IOException("Session PC07 fermée ou expirée; aucune nouvelle photo ne peut être mise en file.");
         if (incidentId == null || !incidentId.matches("[A-Za-z0-9_-]{1,80}")) throw new IOException("Référence d’incident invalide.");
         if (source == null || !Files.isRegularFile(source) || Files.size(source) < 1 || Files.size(source) > MAX_SOURCE_BYTES) {
             throw new IOException("Choisissez une image existante de 1 octet à 15 Mo.");
         }
-        BufferedImage decoded = decode(source);
         String name = sanitizeFilename(source.getFileName().toString());
+        reportProgress(report, "Contrôle du format et des dimensions…");
+        BufferedImage decoded = decode(source);
+        reportProgress(report, "Réduction et compression locale…");
         BufferedImage resized = resize(decoded, 2048);
         byte[] bytes = encodeJpeg(resized);
-        if (bytes.length > MediaArchive.MAX_UPLOAD_BYTES) {
-            bytes = encodeSmaller(resized);
-        }
+        if (bytes.length > MediaArchive.MAX_UPLOAD_BYTES) bytes = encodeSmaller(resized);
         if (bytes.length > MediaArchive.MAX_UPLOAD_BYTES) throw new IOException("L’image compressée reste supérieure à 5 Mo.");
+        reportProgress(report, "Enregistrement sécurisé dans la file locale…");
         String id = UUID.randomUUID().toString();
         String digest = sha256(bytes);
         long now = System.currentTimeMillis();
@@ -93,7 +101,13 @@ public final class MediaArchiveClient {
         atomicMove(imageTemp, pendingDirectory.resolve(id + ".jpg"));
         try { atomicMove(metadataTemp, pendingDirectory.resolve(id + ".json")); }
         catch (IOException error) { Files.deleteIfExists(pendingDirectory.resolve(id + ".jpg")); throw error; }
+        reportProgress(report, "Photo ajoutée à la file locale.");
         return metadata;
+    }
+
+    private static void reportProgress(Consumer<String> progress, String message) {
+        try { progress.accept(message); }
+        catch (RuntimeException ignored) { /* Progress reporting must never cancel an upload. */ }
     }
 
     public List<MediaArchive.Metadata> pending(String incidentId) {
@@ -117,10 +131,15 @@ public final class MediaArchiveClient {
 
     /** Uploads only after the associated operational record has reached PC07. */
     public int flush(State serverState) {
-        if (!sessionActive) return 0;
+        return flush(serverState, () -> true);
+    }
+
+    public int flush(State serverState, BooleanSupplier continueTransfer) {
+        Objects.requireNonNull(continueTransfer, "continueTransfer");
+        if (!sessionActive || !continueTransfer.getAsBoolean()) return 0;
         int transferred = 0;
         for (MediaArchive.Metadata local : loadPending()) {
-            if (!sessionActive) break;
+            if (!sessionActive || !continueTransfer.getAsBoolean()) break;
             if (serverState == null || serverState.get(local.incidentId()) == null) continue;
             String opId = local.clientUploadId();
             Path image = pendingDirectory.resolve(opId + ".jpg");
@@ -262,7 +281,10 @@ public final class MediaArchiveClient {
                     || width > 12_000 || height > 12_000 || (long) width * height > 40_000_000L) {
                     throw new IOException("Choisissez un JPEG/PNG inférieur à 40 mégapixels.");
                 }
-                BufferedImage image = reader.read(0);
+                int sample = Math.max(1, (int) Math.round(Math.max(width, height) / 2048.0));
+                ImageReadParam parameters = reader.getDefaultReadParam();
+                parameters.setSourceSubsampling(Math.min(sample, width), Math.min(sample, height), 0, 0);
+                BufferedImage image = reader.read(0, parameters);
                 if (image == null) throw new IOException("Image vide.");
                 return image;
             } finally { reader.dispose(); }
