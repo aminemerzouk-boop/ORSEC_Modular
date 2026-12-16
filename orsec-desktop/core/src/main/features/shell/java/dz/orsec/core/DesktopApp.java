@@ -109,7 +109,7 @@ public final class DesktopApp extends Application {
     }
     if(user.isBlank()){authBusy=false;Arrays.fill(secret,'\0');status.setText("Saisissez votre nom d’utilisateur individuel.");return;}
     status.setText("Authentification individuelle en ligne sur PC07…");
-    CompletableFuture.supplyAsync(()->ClientService.login(host,SERVER_PORT,fingerprint,user,secret))
+    CompletableFuture.supplyAsync(()->{try{return ClientService.login(host,SERVER_PORT,fingerprint,user,secret);}catch(Exception error){throw new CompletionException(error);}})
      .whenComplete((authenticated,loginError)->Platform.runLater(()->{
       authBusy=false;Arrays.fill(secret,'\0');
       if(loginError!=null){status.setText("Connexion refusée · "+messageText(loginError));return;}
@@ -126,7 +126,7 @@ public final class DesktopApp extends Application {
   createButton.addEventFilter(javafx.event.ActionEvent.ACTION,event->{if(username.getText().isBlank()||display.getText().isBlank()||first.getText().length()<12||!first.getText().equals(again.getText())){status.setText("Indiquez un utilisateur, un nom affiché et deux mots de passe identiques d’au moins 12 caractères.");event.consume();}});
   if(dialog.showAndWait().orElse(ButtonType.CANCEL)!=create){status.setText("Initialisation annulée. Aucun mot de passe n’a été transmis.");return;}
   char[] secret=first.getText().toCharArray();first.clear();again.clear();String user=username.getText().trim(),name=display.getText().trim();authBusy=true;status.setText("Création du premier compte administrateur sur PC07…");
-  CompletableFuture.supplyAsync(()->ClientService.bootstrap(host,SERVER_PORT,fingerprint,user,name,secret))
+  CompletableFuture.supplyAsync(()->{try{return ClientService.bootstrap(host,SERVER_PORT,fingerprint,user,name,secret);}catch(Exception error){throw new CompletionException(error);}})
    .whenComplete((authenticated,error)->Platform.runLater(()->{authBusy=false;Arrays.fill(secret,'\0');if(error!=null){status.setText("Bootstrap refusé · "+messageText(error));return;}openAuthenticated(authenticated,host,fingerprint);}));
  }
  private void ensureLocalServer(){

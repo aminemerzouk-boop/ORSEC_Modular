@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.sun.net.httpserver.*;
 import dz.orsec.core.Domain.*;
+import dz.orsec.core.Domain.Record;
 
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
@@ -148,7 +149,6 @@ public final class ServerHost {
         if (!method(exchange, "GET")) return;
         AccountSession actor = authenticate(exchange);
         if (actor == null) return;
-        State current = engine.snapshot();
         State visible = engine.snapshotFor(actor.post());
         State filtered = PermissionPolicy.filterSnapshot(actor, visible);
         if (PermissionPolicy.canReadVictims(actor) && filtered.byKind("PATIENT").size() > 0) {
