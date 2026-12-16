@@ -120,10 +120,20 @@ public final class DesktopApp extends Application {
  private void showFirstAdministrator(String host,String fingerprint,String suggestedUser,Label status){
   Dialog<ButtonType> dialog=new Dialog<>();dialog.initOwner(stage);dialog.setTitle("Initialisation sécurisée de PC07");dialog.setHeaderText("Créer le premier compte administrateur · aucun mot de passe par défaut");dialog.setResizable(true);
   TextField username=new TextField(suggestedUser);TextField display=new TextField();PasswordField first=new PasswordField(),again=new PasswordField();
-  username.setPromptText("Nom d’utilisateur administrateur");display.setPromptText("Nom affiché");first.setPromptText("12 caractères minimum");again.setPromptText("Répéter le mot de passe");
-  VBox form=new VBox(9,TichyUi.group("Nom d’utilisateur",username),TichyUi.group("Nom affiché",display),TichyUi.group("Nouveau mot de passe",first),TichyUi.group("Confirmation",again),wrap("Ce compte reçoit le profil Administrateur et le poste PC07. Il servira à provisionner les comptes individuels; les modules restent affichés et affectés séparément."));form.setPadding(new Insets(12));dialog.getDialogPane().setContent(form);
+  username.setPromptText("Nom d’utilisateur administrateur");display.setPromptText("Nom affiché");first.setPromptText("12 à 256 caractères");again.setPromptText("Répéter le mot de passe");
+  Label validation=label("","error");validation.setVisible(false);validation.setManaged(false);
+  VBox form=new VBox(9,TichyUi.group("Nom d’utilisateur",username),TichyUi.group("Nom affiché",display),TichyUi.group("Nouveau mot de passe",first),TichyUi.group("Confirmation",again),wrap("Nom d’utilisateur : 3 à 64 caractères, commence par une lettre ou un chiffre; ensuite lettres, chiffres, point, tiret, souligné ou @. Mot de passe : 12 à 256 caractères, identique dans les deux champs."),validation,wrap("Ce compte reçoit le profil Administrateur et le poste PC07. Il servira à provisionner les comptes individuels; les modules restent affichés et affectés séparément."));form.setPadding(new Insets(12));dialog.getDialogPane().setContent(form);dialog.getDialogPane().getStylesheets().add(getClass().getResource("retro.css").toExternalForm());
   ButtonType create=new ButtonType("Créer le premier administrateur",ButtonBar.ButtonData.OK_DONE);dialog.getDialogPane().getButtonTypes().setAll(create,ButtonType.CANCEL);Button createButton=(Button)dialog.getDialogPane().lookupButton(create);
-  createButton.addEventFilter(javafx.event.ActionEvent.ACTION,event->{if(username.getText().isBlank()||display.getText().isBlank()||first.getText().length()<12||!first.getText().equals(again.getText())){status.setText("Indiquez un utilisateur, un nom affiché et deux mots de passe identiques d’au moins 12 caractères.");event.consume();}});
+  createButton.addEventFilter(javafx.event.ActionEvent.ACTION,event->{
+   String user=username.getText().trim(),displayName=display.getText().trim(),passwordValue=first.getText();
+   String problem=null;Control focus=username;
+   if(!user.matches("(?i)[a-z0-9][a-z0-9._@-]{2,63}"))problem="Nom d’utilisateur invalide : utilisez 3 à 64 caractères, en commençant par une lettre ou un chiffre.";
+   else if(displayName.isBlank()||displayName.length()>120){problem="Indiquez un nom affiché de 1 à 120 caractères.";focus=display;}
+   else if(passwordValue.length()<12||passwordValue.length()>256){problem="Le mot de passe doit contenir entre 12 et 256 caractères.";focus=first;}
+   else if(!passwordValue.equals(again.getText())){problem="Les deux mots de passe ne sont pas identiques.";focus=again;}
+   else if(passwordValue.chars().anyMatch(Character::isISOControl)){problem="Le mot de passe contient un caractère interdit.";focus=first;}
+   if(problem!=null){validation.setText(problem);validation.setVisible(true);validation.setManaged(true);focus.requestFocus();event.consume();}
+  });
   if(dialog.showAndWait().orElse(ButtonType.CANCEL)!=create){status.setText("Initialisation annulée. Aucun mot de passe n’a été transmis.");return;}
   char[] secret=first.getText().toCharArray();first.clear();again.clear();String user=username.getText().trim(),name=display.getText().trim();authBusy=true;status.setText("Création du premier compte administrateur sur PC07…");
   CompletableFuture.supplyAsync(()->{try{return ClientService.bootstrap(host,SERVER_PORT,fingerprint,user,name,secret);}catch(Exception error){throw new CompletionException(error);}})
