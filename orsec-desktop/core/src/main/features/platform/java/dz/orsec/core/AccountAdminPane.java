@@ -38,7 +38,7 @@ final class AccountAdminPane extends BorderPane {
         setPadding(new Insets(14));
         Label title = new Label("Comptes individuels · PC07");
         title.getStyleClass().add("page-title");
-        Label explanation = new Label("Le profil Cahier détermine les capacités, le poste PC01–PC07 identifie l’organisme opérationnel, et les modules sont affectés séparément selon le catalogue des postes.");
+        Label explanation = new Label("Le profil Cahier détermine les capacités, le poste PC01–PC07 identifie l’organisme opérationnel, et les modules sont affectés séparément selon le catalogue des postes et profils.");
         explanation.setWrapText(true);
         status.getStyleClass().add("insight");
         configureTable();
@@ -210,7 +210,7 @@ final class AccountAdminPane extends BorderPane {
         Role chosenPost = post.getValue();
         if (chosenProfile == null || chosenPost == null) return;
         Set<String> selected = new HashSet<>(selectedCodes == null ? List.of() : selectedCodes);
-        List<String> codes = ModuleCatalog.allowedFor(chosenPost).stream().sorted().toList();
+        List<String> codes = ModuleCatalog.allowedFor(chosenProfile, chosenPost).stream().sorted().toList();
         for (String code : codes) {
             String label = moduleLabel(code);
             CheckBox check = new CheckBox(code + " · " + label);

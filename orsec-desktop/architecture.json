@@ -113,6 +113,7 @@
         "Codec",
         "Discovery",
         "Domain",
+        "HumanitarianModule",
         "MediaArchive",
         "MediaArchiveClient",
         "ModuleCatalog",

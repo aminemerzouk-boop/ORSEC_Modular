@@ -100,7 +100,7 @@ public final class ServerEngine {
   TichyAlerts.validate(state,r,old);
   TichyExercise.validate(state,r,old);
   TichyGeo.validate(state,r,old);
-  HumanitarianWorkspace.validate(state,role,r,old,principal);
+  HumanitarianModule.validate(state,role,r,old,principal);
   if(r.kind.equals("AUDIT_CORRECTION"))validateAuditCorrection(r,old);
   validateTichyScope(r,old);
   if(r.kind.equals("EXERCISE_ACK")){require(old==null&&r.owner.equals(role.name())&&r.id.equals(Exercise.readyId(state,role)),"Présence d’exercice invalide");}
@@ -274,7 +274,7 @@ public final class ServerEngine {
  case "SHELTER","EVACUATION"->r==Role.PC01||r==Role.PC06;
  case CaseAssignments.KIND->r==Role.PC01||r==Role.PC02||r==Role.PC04||r==Role.PC06;
  case "MESSAGE","PIN","RECEIPT","EXERCISE_ACK","AUDIT_CORRECTION"->true;
- case HumanitarianWorkspace.TASK_KIND,HumanitarianWorkspace.UPDATE_KIND->r==Role.PC01||r==Role.PC06;
+ case HumanitarianModule.TASK_KIND,HumanitarianModule.UPDATE_KIND->r==Role.PC01||r==Role.PC06;
  default->false;};}
  private void persist()throws IOException{if(postgres!=null){postgres.save(state);return;}Files.createDirectories(file.toAbsolutePath().getParent());Path tmp=file.resolveSibling(file.getFileName()+".tmp");Files.write(tmp,Codec.state(state));restrictPrivateFile(tmp);try{Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING);}restrictPrivateFile(file);}
  public synchronized Result exercise(String action,String scenario,String expectedRun){

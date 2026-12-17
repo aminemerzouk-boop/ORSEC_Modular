@@ -373,7 +373,7 @@ public final class AccountService {
                                         String organization, String personnelId) {
         if (profile == SecurityProfile.PARTENAIRE_HUMANITAIRE) {
             if (post != Role.PC06 || !PARTNER_ORGANIZATION.equals(Objects.toString(organization, PARTNER_ORGANIZATION))) {
-                throw new AuthFailure(400, "Le profil partenaire est limité au Croissant-Rouge sous la mesure ORSEC 05 du PC06.");
+                throw new AuthFailure(400, "Le profil partenaire est réservé au Croissant-Rouge, rattaché au PC06.");
             }
         } else if (organization != null && !organization.isBlank()) {
             throw new AuthFailure(400, "Le champ organisme est réservé au profil partenaire humanitaire.");
@@ -432,14 +432,37 @@ public final class AccountService {
         String json = Files.readString(accountFile, StandardCharsets.UTF_8);
         List<Account> loaded = GSON.fromJson(json, ACCOUNT_LIST);
         if (loaded == null) throw new IOException("Registre de comptes vide ou invalide");
+        boolean migratedHumanitarianAssignments = false;
         for (Account account : loaded) {
             if (account == null || account.id == null || account.username == null || account.profile == null || account.post == null
                 || account.passwordSalt == null || account.passwordVerifier == null) throw new IOException("Compte corrompu");
             account.username = normalizeUsername(account.username);
             account.modules = normalizeModules(account.modules);
+            migratedHumanitarianAssignments |= migrateLegacyHumanitarianAssignment(account);
             validateAccount(account.profile, account.post, account.modules, account.organization, account.personnelId);
             if (accounts.putIfAbsent(account.id, account) != null) throw new IOException("Identifiant de compte dupliqué");
         }
+        if (migratedHumanitarianAssignments) saveAccounts();
+    }
+
+    /** Keep legacy Measure 05 assignments usable without treating them as the humanitarian module. */
+    private static boolean migrateLegacyHumanitarianAssignment(Account account) {
+        final String legacyMeasure = ModuleCatalog.measureCode(5);
+        if (!account.modules.contains(legacyMeasure)) return false;
+        if (account.profile == SecurityProfile.PARTENAIRE_HUMANITAIRE) {
+            if (account.post != Role.PC06 || !new LinkedHashSet<>(account.modules).equals(Set.of(legacyMeasure))) return false;
+            account.modules = List.of(ModuleCatalog.HUMANITARIAN_MODULE);
+            return true;
+        }
+        if (account.profile == SecurityProfile.RESPONSABLE_CRISE
+            && Set.of(Role.PC01, Role.PC06).contains(account.post)
+            && !account.modules.contains(ModuleCatalog.HUMANITARIAN_MODULE)) {
+            LinkedHashSet<String> modules = new LinkedHashSet<>(account.modules);
+            modules.add(ModuleCatalog.HUMANITARIAN_MODULE);
+            account.modules = List.copyOf(modules);
+            return true;
+        }
+        return false;
     }
 
     private synchronized void loadAudit() throws IOException {

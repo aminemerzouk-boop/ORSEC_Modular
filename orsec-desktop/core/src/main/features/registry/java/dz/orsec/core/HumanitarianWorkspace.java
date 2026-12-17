@@ -13,12 +13,10 @@ import javafx.stage.Window;
 import java.time.LocalDate;
 import java.util.*;
 
-/** Dedicated Croissant-Rouge workspace for Tichy ORSEC measure 05. */
+/** Assignable humanitarian coordination workspace for PC01/PC06 and the partner profile. */
 final class HumanitarianWorkspace extends VBox {
-    static final String TASK_KIND = "HUMANITARIAN_TASK";
-    static final String UPDATE_KIND = "HUMANITARIAN_UPDATE";
-    static final List<String> TASK_STATES = List.of("AFFECTÉE", "ACCEPTÉE", "REFUSÉE", "EN COURS", "TERMINÉE", "ANNULÉE");
-    static final List<String> UPDATE_TYPES = List.of("DISPONIBILITÉ", "STOCK", "DISTRIBUTION");
+    static final String TASK_KIND = HumanitarianModule.TASK_KIND;
+    static final String UPDATE_KIND = HumanitarianModule.UPDATE_KIND;
 
     private final Window owner;
     private final ClientService client;
@@ -40,7 +38,7 @@ final class HumanitarianWorkspace extends VBox {
         setPadding(new Insets(12));
         boolean partner = account.profile() == SecurityProfile.PARTENAIRE_HUMANITAIRE;
         Label heading = new Label(partner ? "Croissant-Rouge algérien · espace partenaire"
-            : "ORSEC Tichy · Mesure 05 · coordination humanitaire");
+            : "Coordination humanitaire · PC01 / PC06");
         heading.getStyleClass().add("page-title");
         Label note = new Label(partner
             ? "Acceptez les tâches qui vous sont attribuées et transmettez vos disponibilités, stocks et distributions. Le PC01/PC06 conserve la coordination."
@@ -76,7 +74,7 @@ final class HumanitarianWorkspace extends VBox {
         } else if (isCommandPost()) {
             actions.getChildren().add(button("Attribuer une tâche au Croissant-Rouge", this::createTask));
         }
-        getChildren().addAll(heading, note, status, TichyUi.text("TÂCHES PARTENAIRES · MESURE ORSEC 05", "eyebrow"), tasks,
+        getChildren().addAll(heading, note, status, TichyUi.text("TÂCHES DE COORDINATION HUMANITAIRE", "eyebrow"), tasks,
             actions, TichyUi.text("COMPTES RENDUS PARTENAIRES · DISPONIBILITÉ · STOCK · DISTRIBUTION", "eyebrow"), reports);
         tasks.getSelectionModel().selectedItemProperty().addListener((obs, before, selected) -> updateActions(actions, partner));
         refresh();
@@ -137,7 +135,7 @@ final class HumanitarianWorkspace extends VBox {
 
     private void createTask() {
         if (!isCommandPost()) return;
-        Dialog<ButtonType> dialog = dialog("Attribuer une tâche humanitaire · Mesure 05");
+        Dialog<ButtonType> dialog = dialog("Attribuer une tâche de coordination humanitaire");
         TextField title = new TextField();
         TextField category = new TextField("Ravitaillement / distribution");
         TextField location = new TextField("Tichy");
@@ -158,7 +156,7 @@ final class HumanitarianWorkspace extends VBox {
         if (dialog.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return;
         Record task = Record.of("HUM-TASK-" + UUID.randomUUID().toString().substring(0, 12), TASK_KIND,
             title.getText().trim(), Role.PC06.name(), "AFFECTÉE", instructions.getText().trim(), location.getText().trim(), 0, 0)
-            .put("measureCode", "05").put("partnerOrg", AccountService.PARTNER_ORGANIZATION)
+            .put("partnerOrg", AccountService.PARTNER_ORGANIZATION)
             .put("taskCategory", category.getText().trim()).put("area", area.getText().trim())
             .put("dueAt", due.getText().trim()).put("assignedBy", account.accountId());
         try {
@@ -206,7 +204,7 @@ final class HumanitarianWorkspace extends VBox {
             String label = title.getText().isBlank() ? type + " · " + task.title : title.getText().trim();
             Record update = Record.of("HUM-UPD-" + UUID.randomUUID().toString().substring(0, 12), UPDATE_KIND,
                 label, Role.PC06.name(), "ENREGISTRÉ", note.getText().trim(), task.location, 0, 0)
-                .put("taskId", task.id).put("measureCode", "05").put("partnerOrg", account.organization())
+                .put("taskId", task.id).put("partnerOrg", account.organization())
                 .put("reportType", type).put("teamsAvailable", teamCount).put("volunteersAvailable", volunteerCount)
                 .put("stockName", stockName.getText().trim()).put("stockQuantity", stockCount)
                 .put("stockUnit", stockUnit.getText().trim()).put("distributedQuantity", distributionCount)
@@ -237,77 +235,6 @@ final class HumanitarianWorkspace extends VBox {
             return parsed;
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Les quantités doivent être des nombres entiers entre 0 et 1 000 000.");
-        }
-    }
-
-    static boolean validPartnerUpdate(Record update, State state, String organization, String accountId) {
-        if (update == null || !UPDATE_KIND.equals(update.kind) || !"ENREGISTRÉ".equals(update.status)
-            || !AccountService.PARTNER_ORGANIZATION.equals(organization)
-            || !AccountService.PARTNER_ORGANIZATION.equals(update.f("partnerOrg"))
-            || !update.f("measureCode").equals("05") || update.f("taskId").isBlank()) return false;
-        Record task = state.get(update.f("taskId"));
-        if (task == null || !TASK_KIND.equals(task.kind) || !task.f("partnerOrg").equals(organization)
-            || Set.of("REFUSÉE", "ANNULÉE").contains(task.status)) return false;
-        if (!update.f("reportedByAccount").isBlank() && !update.f("reportedByAccount").equals(accountId)) return false;
-        if (!UPDATE_TYPES.contains(update.f("reportType"))) return false;
-        int teams = update.intField("teamsAvailable"), volunteers = update.intField("volunteersAvailable");
-        int stock = update.intField("stockQuantity"), distributed = update.intField("distributedQuantity");
-        if (teams < 0 || volunteers < 0 || stock < 0 || distributed < 0) return false;
-        if (update.f("reportType").equals("STOCK") && update.f("stockName").isBlank()) return false;
-        if (update.f("reportType").equals("DISTRIBUTION")
-            && !Set.of("ACCEPTÉE", "EN COURS", "TERMINÉE").contains(task.status)) return false;
-        return true;
-    }
-
-    static boolean validPartnerTransition(Record old, Record next, String organization) {
-        if (old == null || next == null || !TASK_KIND.equals(old.kind) || !TASK_KIND.equals(next.kind)
-            || !AccountService.PARTNER_ORGANIZATION.equals(organization)
-            || !old.f("partnerOrg").equals(organization) || !sameTaskExceptState(old, next)) return false;
-        return switch (old.status) {
-            case "AFFECTÉE" -> Set.of("ACCEPTÉE", "REFUSÉE").contains(next.status);
-            case "ACCEPTÉE" -> Set.of("EN COURS", "TERMINÉE").contains(next.status);
-            case "EN COURS" -> next.status.equals("TERMINÉE");
-            default -> false;
-        };
-    }
-
-    private static boolean sameTaskExceptState(Record old, Record next) {
-        return old.id.equals(next.id) && old.kind.equals(next.kind) && old.title.equals(next.title)
-            && old.owner.equals(next.owner) && old.detail.equals(next.detail) && old.location.equals(next.location)
-            && old.number == next.number && old.capacity == next.capacity && old.fields.equals(next.fields);
-    }
-
-    static void validate(State state, Role actorPost, Record proposed, Record old, AccountSession actor) {
-        if (TASK_KIND.equals(proposed.kind)) {
-            if (actor == null) throw new IllegalArgumentException("Session de compte requise pour la mesure humanitaire.");
-            if (actor.profile() == SecurityProfile.PARTENAIRE_HUMANITAIRE) {
-                if (old == null || !validPartnerTransition(old, proposed, actor.organization())) {
-                    throw new IllegalArgumentException("Le partenaire ne peut modifier que l’état d’une tâche qui lui est attribuée.");
-                }
-            } else {
-                if (actor.profile() != SecurityProfile.RESPONSABLE_CRISE
-                    || !Set.of(Role.PC01, Role.PC06).contains(actorPost)) {
-                    throw new IllegalArgumentException("La création et la coordination des tâches relèvent de PC01/PC06.");
-                }
-                if (!proposed.f("measureCode").equals("05")
-                    || !proposed.f("partnerOrg").equals(AccountService.PARTNER_ORGANIZATION)
-                    || !Set.of("AFFECTÉE", "ACCEPTÉE", "REFUSÉE", "EN COURS", "TERMINÉE", "ANNULÉE").contains(proposed.status)) {
-                    throw new IllegalArgumentException("Tâche de la mesure ORSEC 05 invalide.");
-                }
-                if (old == null) {
-                    if (!proposed.status.equals("AFFECTÉE") || !proposed.owner.equals(Role.PC06.name())) {
-                        throw new IllegalArgumentException("Une tâche partenaire commence affectée au PC06.");
-                    }
-                } else if (!old.f("partnerOrg").equals(proposed.f("partnerOrg"))
-                    || !old.f("measureCode").equals(proposed.f("measureCode"))) {
-                    throw new IllegalArgumentException("Le périmètre du partenaire et la mesure sont immuables.");
-                }
-            }
-        } else if (UPDATE_KIND.equals(proposed.kind)) {
-            if (actor == null || actor.profile() != SecurityProfile.PARTENAIRE_HUMANITAIRE || old != null
-                || !validPartnerUpdate(proposed, state, actor.organization(), actor.accountId())) {
-                throw new IllegalArgumentException("Rapport partenaire ou tâche associée invalide.");
-            }
         }
     }
 
