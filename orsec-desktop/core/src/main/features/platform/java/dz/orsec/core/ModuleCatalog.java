@@ -7,9 +7,9 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * The assignable module catalogue. M01-M18 are the Cahier modules; Tichy
- * measure assignments are deliberately namespaced separately (measure 05 is
- * not Cahier module 05, which is Alerts).
+ * The assignable module catalogue. M01-M18 are Cahier modules and M19 is the
+ * standalone humanitarian coordination module. Tichy measure assignments are
+ * deliberately namespaced separately (measure 05 is not module M05, Alerts).
  */
 public final class ModuleCatalog {
     public record Module(String code, String label, Set<Role> posts, List<String> pages) {
@@ -19,7 +19,7 @@ public final class ModuleCatalog {
         }
     }
 
-    public static final String HUMANITARIAN_MEASURE_05 = "TICHY_MEASURE_05";
+    public static final String HUMANITARIAN_MODULE = "M19";
     private static final Set<Role> ALL = EnumSet.allOf(Role.class);
     private static final Set<Role> COMMAND_AND_SERVICES = EnumSet.range(Role.PC01, Role.PC06);
     private static final Map<String, Module> MODULES;
@@ -45,7 +45,8 @@ public final class ModuleCatalog {
             module("M15", "Scénarios", ALL, "Simulation"),
             module("M16", "Exercices", ALL, "Simulation", "Exercices historiques"),
             module("M17", "Documents et IA locale", ALL, "Assistant IA"),
-            module("M18", "Services techniques PC07", posts(Role.PC07), "Serveur")
+            module("M18", "Services techniques PC07", posts(Role.PC07), "Serveur"),
+            module(HUMANITARIAN_MODULE, "Coordination humanitaire", posts(Role.PC01, Role.PC06), "Espace humanitaire")
         );
         LinkedHashMap<String, Module> byCode = new LinkedHashMap<>();
         modules.forEach(module -> byCode.put(module.code(), module));
@@ -94,23 +95,33 @@ public final class ModuleCatalog {
         return Collections.unmodifiableSet(result);
     }
 
-    public static Set<String> defaultFor(SecurityProfile profile, Role post) {
+    /** Filter post modules through the security-profile assignment boundary. */
+    public static Set<String> allowedFor(SecurityProfile profile, Role post) {
+        if (profile == null || post == null) return Set.of();
         if (profile == SecurityProfile.PARTENAIRE_HUMANITAIRE) {
-            if (post != Role.PC06) throw new IllegalArgumentException("Le partenaire humanitaire est rattaché au PC06.");
-            return Set.of(HUMANITARIAN_MEASURE_05);
+            return post == Role.PC06 ? Set.of(HUMANITARIAN_MODULE) : Set.of();
         }
-        return allowedFor(post);
+        LinkedHashSet<String> result = new LinkedHashSet<>(allowedFor(post));
+        if (profile != SecurityProfile.RESPONSABLE_CRISE) result.remove(HUMANITARIAN_MODULE);
+        return Collections.unmodifiableSet(result);
+    }
+
+    public static Set<String> defaultFor(SecurityProfile profile, Role post) {
+        if (profile == SecurityProfile.PARTENAIRE_HUMANITAIRE && post != Role.PC06) {
+            throw new IllegalArgumentException("Le partenaire humanitaire est rattaché au PC06.");
+        }
+        return allowedFor(profile, post);
     }
 
     public static boolean assignmentValid(SecurityProfile profile, Role post, Collection<String> codes) {
         if (profile == null || post == null || codes == null || codes.isEmpty()) return false;
-        Set<String> allowed = allowedFor(post);
+        Set<String> allowed = allowedFor(profile, post);
         LinkedHashSet<String> unique = new LinkedHashSet<>(codes);
         if (unique.size() != codes.size() || unique.stream().anyMatch(code -> code == null || !allowed.contains(code))) return false;
         if (profile == SecurityProfile.PARTENAIRE_HUMANITAIRE) {
-            return post == Role.PC06 && unique.equals(Set.of(HUMANITARIAN_MEASURE_05));
+            return post == Role.PC06 && unique.equals(Set.of(HUMANITARIAN_MODULE));
         }
-        return !unique.contains(HUMANITARIAN_MEASURE_05) || post == Role.PC01 || post == Role.PC06;
+        return true;
     }
 
     public static String measureCode(int measure) {
@@ -161,7 +172,7 @@ public final class ModuleCatalog {
             case "MESSAGE", "PIN", "RECEIPT" -> "M12";
             case ServiceRegister.KIND -> measureCode(parseMeasure(record.f("module")));
             case TichyExercise.RUN, TichyExercise.REVIEW, TichyExercise.CHECK, "EXERCISE", "EXERCISE_ACK" -> "M16";
-            case HumanitarianWorkspace.TASK_KIND, HumanitarianWorkspace.UPDATE_KIND -> HUMANITARIAN_MEASURE_05;
+            case HumanitarianModule.TASK_KIND, HumanitarianModule.UPDATE_KIND -> HUMANITARIAN_MODULE;
             case "AUDIT_CORRECTION" -> "M13";
             default -> null;
         };
@@ -177,11 +188,17 @@ public final class ModuleCatalog {
     }
 
     public static boolean canOpenPage(AccountService.Account account, String page) {
-        if (account == null) return false;
+        if (account == null || page == null) return false;
         if (page.equals("Gestion des comptes")) return account.profile == SecurityProfile.ADMINISTRATEUR;
         if (page.equals("Audit de sécurité") || page.equals("Journal")) return account.modules != null && account.modules.contains("M13")
             && (account.profile == SecurityProfile.ADMINISTRATEUR || account.profile == SecurityProfile.DIRECTEUR
                 || account.profile == SecurityProfile.AUDITEUR);
+        if (page.equals("Espace humanitaire")) {
+            if (!hasModule(account, HUMANITARIAN_MODULE)) return false;
+            return account.profile == SecurityProfile.PARTENAIRE_HUMANITAIRE && account.post == Role.PC06
+                || account.profile == SecurityProfile.RESPONSABLE_CRISE
+                    && Set.of(Role.PC01, Role.PC06).contains(account.post);
+        }
         if (page.equals("Synchronisation") || page.equals("Paramètres")) return account.modules != null && !account.modules.isEmpty();
         if (page.equals("Mon service")) return account.modules != null
             && account.modules.stream().anyMatch(codeValue -> codeValue.startsWith("TICHY_MEASURE_"));
@@ -196,13 +213,13 @@ public final class ModuleCatalog {
         if (page.equals("Audit de sécurité") || page.equals("Journal")) return ModuleCatalog.hasModule(session, "M13")
             && Set.of(SecurityProfile.ADMINISTRATEUR, SecurityProfile.DIRECTEUR, SecurityProfile.AUDITEUR).contains(session.profile());
         if (page.equals("Espace humanitaire")) {
-            if (!ModuleCatalog.hasModule(session, HUMANITARIAN_MEASURE_05)) return false;
-            return session.profile() == SecurityProfile.PARTENAIRE_HUMANITAIRE
+            if (!ModuleCatalog.hasModule(session, HUMANITARIAN_MODULE)) return false;
+            return session.profile() == SecurityProfile.PARTENAIRE_HUMANITAIRE && session.post() == Role.PC06
                 || session.profile() == SecurityProfile.RESPONSABLE_CRISE
                     && Set.of(Role.PC01, Role.PC06).contains(session.post());
         }
         if (session.profile() == SecurityProfile.PARTENAIRE_HUMANITAIRE) {
-            return page.equals("Synchronisation") && ModuleCatalog.hasModule(session, HUMANITARIAN_MEASURE_05);
+            return page.equals("Synchronisation") && ModuleCatalog.hasModule(session, HUMANITARIAN_MODULE);
         }
         if (page.equals("Synchronisation") || page.equals("Paramètres")) return !session.modules().isEmpty();
         if (page.equals("Mon service")) return session.modules().stream().anyMatch(value -> value.startsWith("TICHY_MEASURE_"));

@@ -252,7 +252,7 @@ public final class ClientService {
         for (Operation existing : pending) {
             if (existing.subject.equals(operation.subject) && !inFlight.contains(existing.opId)
                 && !Set.of("MISSION", "ALERT", TichyPlan.PLAN, TichyPlan.MEASURE, TichyPlan.DECISION, TichyExercise.RUN,
-                    HumanitarianWorkspace.TASK_KIND).contains(operation.record.kind)) pendingOperation = existing;
+                    HumanitarianModule.TASK_KIND).contains(operation.record.kind)) pendingOperation = existing;
         }
         List<Operation> backup = new ArrayList<>(pending);
         if (pendingOperation != null) {
@@ -430,9 +430,13 @@ public final class ClientService {
                     if (sessionExpired()) return last;
                     connected = true; authenticationRequired = false;
                 }
-                MediaArchiveClient.TransferSummary mediaSummary = mediaArchive == null || mediaArchive.pendingCount() == 0
-                    ? null : mediaArchive.flushDetailed(received, () -> !closed && !forcedOffline && !authenticationRequired,
-                        manualMediaRetry, report);
+                int queuedMedia = mediaArchive == null ? 0 : mediaArchive.pendingCount();
+                MediaArchiveClient.TransferSummary mediaSummary = queuedMedia == 0 ? null
+                    : AppPaths.presentation()
+                        ? new MediaArchiveClient.TransferSummary(0, queuedMedia,
+                            "Mode présentation · transfert simulé uniquement, aucune photo envoyée à PC07.")
+                        : mediaArchive.flushDetailed(received, () -> !closed && !forcedOffline && !authenticationRequired,
+                            manualMediaRetry, report);
                 synchronized (this) {
                     if (closed || sessionExpired()) return last;
                     if (authenticationRequired) { connected = false; return last; }

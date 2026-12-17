@@ -6,8 +6,8 @@
 
 ## Executive summary
 
-- **Photo archive:** a real authenticated PC07 archive and client-side durable queue exist. The UI issue reported during upload is being addressed with background tasks, explicit progress, clearer server errors, backoff and a manual retry path. End-to-end Windows verification remains outstanding.
-- **Humanitarian workspace:** a narrow, useful ORSEC Tichy Measure 05 workflow exists for the Algerian Red Crescent. It supports command-post task assignment and partner status/report updates. It is not yet a general multi-NGO system or an external partner-system integration.
+- **Photo archive:** a real authenticated PC07 archive and client-side durable queue exist. The gallery now treats durable local save/preview as one completion and server transfer as a separate background task with its own status. End-to-end Windows verification remains outstanding.
+- **Humanitarian workspace:** the assignable standalone module **M19 · Coordination humanitaire** now owns humanitarian routing and task/report permissions. The configured workflow serves the Algerian Red Crescent; it is not yet a general multi-NGO system or an external partner-system integration.
 - **Teacher demo data:** the presentation dataset seeds fictional incidents and operational records, but source inspection found no seeded archive photos or humanitarian partner tasks. Bring a safe training JPEG/PNG and create the partner task during the demo.
 - **SMS to phones in a danger area:** not implemented. The alert feature currently distributes ORSEC messages to application roles over the local ORSEC service. There is no SMS provider client, phone-recipient register, consent/opt-out workflow, or code connecting zone geometry to a public phone recipient list.
 
@@ -15,14 +15,14 @@
 
 ### In the code
 
-- A per-account client archive stores pending image files and metadata separately from the incident record. JPEG/PNG files are checked, resized, converted to JPEG and queued locally; upload is gated on the incident being visible at PC07. Client TLS uses the approved PC07 certificate fingerprint. See `core/src/main/features/platform/java/dz/orsec/core/MediaArchiveClient.java`.
+- A per-account client archive stores each photo in the local file cache and its pending metadata separately from the incident record, retaining a previewable local copy after transfer. JPEG/PNG files are checked, resized, converted to JPEG and queued locally; upload is gated on the incident being visible at PC07. Client TLS uses the approved PC07 certificate fingerprint. See `core/src/main/features/platform/java/dz/orsec/core/MediaArchiveClient.java`.
 - The PC07 server requires an authenticated session, checks incident access, limits uploads to 5 MiB, validates the actual image and SHA-256, persists a blob/index entry and records media audit events. See `core/src/main/features/platform/java/dz/orsec/core/MediaArchive.java` and `ServerHost.java` (`/api/media/*`).
 - Current source limits the selected source to 15 MiB and 40 megapixels, samples large images while decoding, targets a 2048-pixel maximum dimension, and caps the queued output at 5 MiB.
 - The gallery lists shared and local pending items, displays metadata and a preview, and offers manual synchronization. See `core/src/main/features/registry/java/dz/orsec/core/IncidentGalleryPane.java`.
 
 ### User-reported issue and current source change
 
-The user reported that upload appeared to stall, and that the window repainted only after resize. The source has been changed to perform image work off the JavaFX application thread, show a live elapsed/progress row, explicitly request UI pulses, show per-photo upload percentages and server rejection/timeout messages, retry automatically with backoff, and let a manual sync retry immediately. A queued file remains local until PC07 confirms the upload. These changes have **not** yet been compiled or run in the user's Windows environment.
+The user reported that the gallery still lagged and that photos were not uploading. Image validation/compression and durable queue writes remain off the JavaFX thread; local rows and previews do not wait for a network request. In the isolated teacher-presentation profile, the gallery skips remote media listing and download, blocks real photo uploads from the sync path, and shows a clearly labelled simulated progress animation. The file remains local and pending; PC07 receives no photo and no shared confirmation is recorded. Normal profiles retain the authenticated PC07 transfer path, which must be verified on Windows before operational use.
 
 ### Still needed
 
@@ -35,19 +35,21 @@ The user reported that upload appeared to stall, and that the window repainted o
 
 ### In the code
 
-- `HumanitarianWorkspace.java` is specifically scoped to **Tichy ORSEC Measure 05** and the Algerian Red Crescent.
-- Responsible-crisis accounts on PC01/PC06 can assign a task; the partner account is restricted to PC06 and the configured Red Crescent organization.
+- **M19 · Coordination humanitaire** is a standalone assignable module for PC01/PC06; its account-admin label, route and server permissions no longer depend on a Tichy measure assignment.
+- **“Espace humanitaire” is a page/navigation label, not a separate module.** Its previous access check was incorrectly coupled to Tichy Measure 05; the page is now routed and authorized through M19 independently. Server-side domain rules live in `HumanitarianModule.java`; `HumanitarianWorkspace.java` is the JavaFX view, and platform/server code no longer depends on that view.
+- The partner account is restricted to PC06 and the configured Red Crescent organization. Responsible-crisis accounts on PC01/PC06 can coordinate tasks when assigned M19.
 - The partner can accept/refuse, start and finish an assigned task, and send availability/team, stock, and distribution reports. Account identity and task transitions are validated in the server path; operational actions are attributed to the authenticated account.
+- New task/report records do not require `measureCode=05`. Existing task fields are retained as historical data but no longer determine M19 access. On load, a legacy partner assignment of `TICHY_MEASURE_05` is migrated to M19; a PC01/PC06 crisis account retains its actual Measure 05 assignment and gains M19 so its previous humanitarian access is preserved.
 - Data uses the ORSEC local/server synchronization path; it can remain queued locally when disconnected.
 
 ### Still needed for a broader operational module
 
-1. Generalize organizations, measures and task permissions if other NGOs/partners are in scope; today this is one configured organization and measure.
+1. Generalize organizations and partner permissions if other NGOs/partners are in scope; today this is one configured organization.
 2. Add a connector/defined import-export contract if the Red Crescent has an external system to integrate. No such external partner API adapter is present in the desktop dependencies or feature source.
 3. Decide whether partner updates should remain time-stamped reports or become a stock ledger with receipts, movement history, reconciliation and audit of adjustments. The current form captures reported quantities; it is not a warehouse transaction system.
 4. Define partner task notifications, escalation and acknowledgements across disconnected clients; currently users see work through the ORSEC application and synchronization.
 5. Add optional evidence/document workflows and retention rules only after deciding what data the partner is permitted to share.
-6. Add dedicated humanitarian workflow tests. A source search found no tests referencing `HumanitarianWorkspace`; cover role boundaries, task transitions, report validation, offline sync and duplicate operations.
+6. Extend the focused `HumanitarianModuleTest` with authenticated end-to-end/offline-sync scenarios and duplicate-operation coverage; the current regression checks cover M19 assignment, routing, authorization, reports, transitions and legacy account migration.
 
 ## SMS alerts to phones in a danger zone — missing from current source
 
@@ -68,8 +70,8 @@ Repository searches found no SMS/SMPP/Twilio/Vonage adapter, provider SDK/config
 
 ### P0 — close the photo upload defect
 
-- On Windows, upload a small JPEG, a phone-sized JPEG/PNG, then test an offline queue and reconnect. The UI remains responsive and changes without window resize.
-- Progress names the current stage and reports transfer percentage; failure shows a useful HTTP/network reason; manual retry can proceed immediately; server confirmation moves the item from local pending to shared.
+- On Windows, confirm each photo becomes visible and previewable via **Afficher la photo sélectionnée** as soon as its durable local save completes, without waiting for PC07. Then test JPEG/PNG, an offline queue and reconnect; the window must remain responsive without resizing.
+- Local-save success and remote transfer state stay distinct. Progress names the transfer stage and percentage; failure shows a useful HTTP/network reason; manual retry can proceed immediately; only PC07 confirmation changes the item from local pending to shared.
 - Verify repeat attempts do not create duplicate blobs (stable client upload ID + hash) and run the new `MediaArchiveClientTest` plus an authenticated server integration test.
 
 ### P1 — strengthen humanitarian operations

@@ -21,9 +21,9 @@ public final class PermissionPolicy {
             return canReadHumanitarian(account, record);
         }
         if (VICTIM_KINDS.contains(record.kind) && !canReadVictims(account)) return false;
-        if (record.kind.equals(HumanitarianWorkspace.TASK_KIND) || record.kind.equals(HumanitarianWorkspace.UPDATE_KIND)) {
+        if (record.kind.equals(HumanitarianModule.TASK_KIND) || record.kind.equals(HumanitarianModule.UPDATE_KIND)) {
             return (account.post == Role.PC01 || account.post == Role.PC06)
-                && ModuleCatalog.hasModule(account, ModuleCatalog.HUMANITARIAN_MEASURE_05);
+                && ModuleCatalog.hasModule(account, ModuleCatalog.HUMANITARIAN_MODULE);
         }
         if (record.kind.equals("EVENT")) return ModuleCatalog.hasModule(account, "M02") || ModuleCatalog.hasModule(account, "M03");
         if (record.kind.equals("AUDIT_CORRECTION")) return account.profile == SecurityProfile.AUDITEUR
@@ -38,9 +38,9 @@ public final class PermissionPolicy {
             return canReadHumanitarian(session, record);
         }
         if (VICTIM_KINDS.contains(record.kind) && !canReadVictims(session)) return false;
-        if (record.kind.equals(HumanitarianWorkspace.TASK_KIND) || record.kind.equals(HumanitarianWorkspace.UPDATE_KIND)) {
+        if (record.kind.equals(HumanitarianModule.TASK_KIND) || record.kind.equals(HumanitarianModule.UPDATE_KIND)) {
             return (session.post() == Role.PC01 || session.post() == Role.PC06)
-                && ModuleCatalog.hasModule(session, ModuleCatalog.HUMANITARIAN_MEASURE_05);
+                && ModuleCatalog.hasModule(session, ModuleCatalog.HUMANITARIAN_MODULE);
         }
         if (record.kind.equals("EVENT")) return ModuleCatalog.hasModule(session, "M02") || ModuleCatalog.hasModule(session, "M03");
         if (record.kind.equals("AUDIT_CORRECTION")) return session.profile() == SecurityProfile.AUDITEUR
@@ -101,8 +101,8 @@ public final class PermissionPolicy {
         if (account.profile == SecurityProfile.PARTENAIRE_HUMANITAIRE) {
             return canWriteHumanitarian(account, operation, state, existing);
         }
-        if (kind.equals(HumanitarianWorkspace.TASK_KIND) || kind.equals(HumanitarianWorkspace.UPDATE_KIND)) {
-            return kind.equals(HumanitarianWorkspace.TASK_KIND)
+        if (kind.equals(HumanitarianModule.TASK_KIND) || kind.equals(HumanitarianModule.UPDATE_KIND)) {
+            return kind.equals(HumanitarianModule.TASK_KIND)
                 && account.profile == SecurityProfile.RESPONSABLE_CRISE
                 && Set.of(Role.PC01, Role.PC06).contains(post)
                 && ServerEngine.allowed(post, kind);
@@ -230,19 +230,19 @@ public final class PermissionPolicy {
     }
 
     private static boolean canReadHumanitarian(AccountService.Account account, Record record) {
-        if (account.post != Role.PC06 || !ModuleCatalog.hasModule(account, ModuleCatalog.HUMANITARIAN_MEASURE_05)) return false;
-        if (record.kind.equals(HumanitarianWorkspace.TASK_KIND)) {
+        if (account.post != Role.PC06 || !ModuleCatalog.hasModule(account, ModuleCatalog.HUMANITARIAN_MODULE)) return false;
+        if (record.kind.equals(HumanitarianModule.TASK_KIND)) {
             return AccountService.PARTNER_ORGANIZATION.equals(record.f("partnerOrg"));
         }
-        if (record.kind.equals(HumanitarianWorkspace.UPDATE_KIND)) {
+        if (record.kind.equals(HumanitarianModule.UPDATE_KIND)) {
             return AccountService.PARTNER_ORGANIZATION.equals(record.f("partnerOrg"));
         }
         return false;
     }
 
     private static boolean canReadHumanitarian(AccountSession session, Record record) {
-        if (session.post() != Role.PC06 || !ModuleCatalog.hasModule(session, ModuleCatalog.HUMANITARIAN_MEASURE_05)) return false;
-        if (record.kind.equals(HumanitarianWorkspace.TASK_KIND) || record.kind.equals(HumanitarianWorkspace.UPDATE_KIND)) {
+        if (session.post() != Role.PC06 || !ModuleCatalog.hasModule(session, ModuleCatalog.HUMANITARIAN_MODULE)) return false;
+        if (record.kind.equals(HumanitarianModule.TASK_KIND) || record.kind.equals(HumanitarianModule.UPDATE_KIND)) {
             return AccountService.PARTNER_ORGANIZATION.equals(record.f("partnerOrg"));
         }
         return false;
@@ -250,15 +250,15 @@ public final class PermissionPolicy {
 
     private static boolean canWriteHumanitarian(AccountService.Account account, Operation operation,
                                                 State state, Record existing) {
-        if (account.post != Role.PC06 || !ModuleCatalog.hasModule(account, ModuleCatalog.HUMANITARIAN_MEASURE_05)) return false;
+        if (account.post != Role.PC06 || !ModuleCatalog.hasModule(account, ModuleCatalog.HUMANITARIAN_MODULE)) return false;
         Record proposed = operation.record;
-        if (proposed.kind.equals(HumanitarianWorkspace.UPDATE_KIND)) {
+        if (proposed.kind.equals(HumanitarianModule.UPDATE_KIND)) {
             return operation.mode.equals("CREATE") && existing == null
-                && HumanitarianWorkspace.validPartnerUpdate(proposed, state, account.organization, account.id);
+                && HumanitarianModule.validPartnerUpdate(proposed, state, account.organization, account.id);
         }
-        if (!proposed.kind.equals(HumanitarianWorkspace.TASK_KIND) || !operation.mode.equals("EDIT") || existing == null
+        if (!proposed.kind.equals(HumanitarianModule.TASK_KIND) || !operation.mode.equals("EDIT") || existing == null
             || !AccountService.PARTNER_ORGANIZATION.equals(existing.f("partnerOrg"))) return false;
-        if (!HumanitarianWorkspace.validPartnerTransition(existing, proposed, account.organization)) return false;
+        if (!HumanitarianModule.validPartnerTransition(existing, proposed, account.organization)) return false;
         return true;
     }
 }

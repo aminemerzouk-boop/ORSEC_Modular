@@ -100,15 +100,16 @@ public final class MediaArchiveClient {
         long now = System.currentTimeMillis();
         MediaArchive.Metadata metadata = new MediaArchive.Metadata("LOCAL-" + id, incidentId, name,
             "image/jpeg", digest, bytes.length, now, "", "", id);
-        Path imageTemp = pendingDirectory.resolve(id + ".jpg.tmp");
+        Path localImage = fileCache.resolve(metadata.id() + ".jpg");
+        Path imageTemp = fileCache.resolve(metadata.id() + ".jpg.tmp");
         Path metadataTemp = pendingDirectory.resolve(id + ".json.tmp");
         Files.write(imageTemp, bytes, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         Files.writeString(metadataTemp, GSON.toJson(metadata), StandardCharsets.UTF_8,
             StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         restrict(imageTemp); restrict(metadataTemp);
-        atomicMove(imageTemp, pendingDirectory.resolve(id + ".jpg"));
+        atomicMove(imageTemp, localImage);
         try { atomicMove(metadataTemp, pendingDirectory.resolve(id + ".json")); }
-        catch (IOException error) { Files.deleteIfExists(pendingDirectory.resolve(id + ".jpg")); throw error; }
+        catch (IOException error) { Files.deleteIfExists(localImage); throw error; }
         reportProgress(report, "Photo ajoutée à la file locale.");
         return metadata;
     }
@@ -153,6 +154,10 @@ public final class MediaArchiveClient {
         Consumer<String> report = progress == null ? ignored -> { } : progress;
         List<MediaArchive.Metadata> queued = loadPending();
         if (queued.isEmpty()) return new TransferSummary(0, 0, "Aucune photo en attente.");
+        if (AppPaths.presentation()) {
+            return new TransferSummary(0, queued.size(),
+                "Mode présentation · transfert simulé uniquement, aucune photo envoyée à PC07.");
+        }
         if (!sessionActive || !continueTransfer.getAsBoolean()) {
             return new TransferSummary(0, queued.size(), "Session fermée ou transfert suspendu; les fichiers locaux sont conservés.");
         }
@@ -173,7 +178,7 @@ public final class MediaArchiveClient {
                 issues.add(local.filename() + " : l’incident n’est pas encore confirmé sur PC07.");
                 continue;
             }
-            Path image = pendingDirectory.resolve(opId + ".jpg");
+            Path image = localImagePath(local);
             Path metadata = pendingDirectory.resolve(opId + ".json");
             if (!Files.isRegularFile(image) || !Files.isRegularFile(metadata)) {
                 issues.add(local.filename() + " : fichier de la file locale introuvable.");
@@ -218,7 +223,20 @@ public final class MediaArchiveClient {
                     continue;
                 }
                 appendCache(saved);
-                Files.deleteIfExists(image);
+                Path retainedLocalImage = fileCache.resolve(local.id() + ".jpg");
+                if (!image.equals(retainedLocalImage) && Files.isRegularFile(image)) {
+                    Path retainedTemp = retainedLocalImage.resolveSibling(retainedLocalImage.getFileName() + ".tmp");
+                    try {
+                        Files.copy(image, retainedTemp, StandardCopyOption.REPLACE_EXISTING);
+                        restrict(retainedTemp);
+                        atomicMove(retainedTemp, retainedLocalImage);
+                        restrict(retainedLocalImage);
+                        Files.deleteIfExists(image);
+                    } catch (IOException ignored) {
+                        Files.deleteIfExists(retainedTemp);
+                        // Keep a legacy queue file if it could not be promoted to the stable local cache.
+                    }
+                }
                 Files.deleteIfExists(metadata);
                 transferRetries.remove(opId);
                 transferred++;
@@ -279,8 +297,17 @@ public final class MediaArchiveClient {
         };
     }
 
+    /** Returns cached/shared metadata and queued photos without making a network request. */
+    public List<MediaArchive.Metadata> listLocal(String incidentId) throws IOException {
+        if (incidentId == null || !incidentId.matches("[A-Za-z0-9_-]{1,80}")) {
+            throw new IOException("Référence d’incident invalide.");
+        }
+        return combineRows(loadCache(incidentId), pending(incidentId));
+    }
+
     /** Returns the shared gallery plus not-yet-transferred local photos. */
     public List<MediaArchive.Metadata> list(String incidentId) throws IOException {
+        if (AppPaths.presentation()) return listLocal(incidentId);
         String encoded = URLEncoder.encode(incidentId, StandardCharsets.UTF_8);
         List<MediaArchive.Metadata> rows;
         if (!sessionActive) rows = loadCache(incidentId);
@@ -299,20 +326,45 @@ public final class MediaArchiveClient {
         } catch (IOException e) {
             rows = loadCache(incidentId);
         }
+        return combineRows(rows, pending(incidentId));
+    }
+
+    private static List<MediaArchive.Metadata> combineRows(Collection<MediaArchive.Metadata> shared,
+                                                            Collection<MediaArchive.Metadata> local) {
         LinkedHashMap<String, MediaArchive.Metadata> combined = new LinkedHashMap<>();
-        rows.forEach(item -> combined.put(item.id(), item));
-        pending(incidentId).forEach(item -> combined.put(item.id(), item));
+        if (shared != null) shared.stream().filter(Objects::nonNull).forEach(item -> combined.put(mediaKey(item), item));
+        if (local != null) local.stream().filter(Objects::nonNull).forEach(item -> combined.putIfAbsent(mediaKey(item), item));
         return combined.values().stream().sorted(Comparator.comparingLong(MediaArchive.Metadata::uploadedAt)).toList();
+    }
+
+    private static String mediaKey(MediaArchive.Metadata metadata) {
+        String uploadId = Objects.toString(metadata.clientUploadId(), "");
+        return uploadId.isBlank() ? "id:" + metadata.id() : "upload:" + uploadId;
     }
 
     /** Download is integrity-checked; previously cached images remain viewable offline. */
     public Path download(MediaArchive.Metadata metadata) throws IOException {
-        Path cached = fileCache.resolve(metadata.id() + ("image/png".equals(metadata.mediaType()) ? ".png" : ".jpg"));
+        String extension = "image/png".equals(metadata.mediaType()) ? ".png" : ".jpg";
+        Path cached = fileCache.resolve(metadata.id() + extension);
         if (Files.isRegularFile(cached) && sha256(Files.readAllBytes(cached)).equals(metadata.sha256())) return cached;
-        if (metadata.id().startsWith("LOCAL-")) {
-            Path pending = pendingDirectory.resolve(metadata.clientUploadId() + ".jpg");
-            if (Files.isRegularFile(pending)) return pending;
-            throw new IOException("Photo locale en attente introuvable.");
+        String uploadId = Objects.toString(metadata.clientUploadId(), "");
+        if (!uploadId.isBlank()) {
+            Path retainedUpload = fileCache.resolve("LOCAL-" + uploadId + ".jpg");
+            if (Files.isRegularFile(retainedUpload)
+                && sha256(Files.readAllBytes(retainedUpload)).equals(metadata.sha256())) return retainedUpload;
+        }
+        if (!uploadId.isBlank()) {
+            Path legacyQueued = pendingDirectory.resolve(uploadId + ".jpg");
+            if (Files.isRegularFile(legacyQueued)) {
+                if (!sha256(Files.readAllBytes(legacyQueued)).equals(metadata.sha256())) {
+                    throw new IOException("L’empreinte de la copie locale ne correspond pas à ses métadonnées.");
+                }
+                return legacyQueued;
+            }
+        }
+        if (metadata.id().startsWith("LOCAL-")) throw new IOException("Photo locale en attente introuvable.");
+        if (AppPaths.presentation()) {
+            throw new IOException("Mode présentation : seules les photos locales/en cache sont consultables; aucune lecture PC07 n’est faite.");
         }
         if (!sessionActive) throw new IOException("Session PC07 fermée ou expirée; seules les photos déjà en cache restent consultables.");
         HttpRequest request = HttpRequest.newBuilder(uri("/api/media/" + metadata.id()))
@@ -331,6 +383,12 @@ public final class MediaArchiveClient {
         }
     }
 
+    private Path localImagePath(MediaArchive.Metadata metadata) {
+        Path retained = fileCache.resolve(metadata.id() + ".jpg");
+        if (Files.isRegularFile(retained)) return retained;
+        return pendingDirectory.resolve(Objects.toString(metadata.clientUploadId(), "") + ".jpg");
+    }
+
     private List<MediaArchive.Metadata> loadPending() {
         try (var paths = Files.list(pendingDirectory)) {
             return paths.filter(path -> path.getFileName().toString().endsWith(".json"))
@@ -344,8 +402,8 @@ public final class MediaArchiveClient {
     private void appendCache(MediaArchive.Metadata metadata) throws IOException {
         List<MediaArchive.Metadata> rows = loadCache(metadata.incidentId());
         LinkedHashMap<String, MediaArchive.Metadata> merged = new LinkedHashMap<>();
-        rows.forEach(item -> merged.put(item.id(), item));
-        merged.put(metadata.id(), metadata);
+        rows.forEach(item -> merged.put(mediaKey(item), item));
+        merged.put(mediaKey(metadata), metadata);
         saveCache(metadata.incidentId(), merged.values());
     }
 

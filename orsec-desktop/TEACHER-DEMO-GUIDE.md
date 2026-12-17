@@ -6,6 +6,10 @@
 
 The presentation profile is `%USERPROFILE%\.orsec-tichy-presentation-v7`. It is separate from the normal `%USERPROFILE%\.orsec-sprint3-v31` profile. The script's **R** option deletes only the presentation profile; it also removes its presentation accounts and saved certificate pin. It does not erase your normal profile. Close all ORSEC windows before choosing **R**.
 
+## Photo gallery: presentation simulation
+
+In the isolated presentation profile, selecting a photo saves a local copy and makes it available for preview. The progress animation is **simulated**: it does not send the photo to PC07, and the item stays local. The gallery displays this warning while presentation mode is active. Do not describe the animation as a successful upload or a PC07 confirmation. Normal profiles use the real authenticated upload path.
+
 ## One-time setup
 
 1. If you are using a checkout, update the branch and rebuild after source changes:
