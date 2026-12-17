@@ -15,8 +15,9 @@ import java.util.List;
 public final class MediaArchiveClientTest {
     public static void main(String[] args) throws Exception {
         var queueMethod = ClientService.class.getMethod("queueMedia", String.class, Path.class);
-        if (Modifier.isSynchronized(queueMethod.getModifiers())) {
-            throw new AssertionError("Image decoding must not hold the ClientService monitor");
+        var imageMethod = MediaArchiveClient.class.getMethod("queueImage", String.class, Path.class, java.util.function.Consumer.class);
+        if (Modifier.isSynchronized(queueMethod.getModifiers()) || Modifier.isSynchronized(imageMethod.getModifiers())) {
+            throw new AssertionError("Image decoding and compression must not hold a shared client monitor");
         }
 
         Path temporary = Files.createTempDirectory("orsec-media-queue-");

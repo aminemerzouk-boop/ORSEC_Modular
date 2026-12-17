@@ -348,7 +348,22 @@ public final class ClientService {
         conflicts.clear(); rebuild(); persist();
     }
 
+    private static void reportProgress(java.util.function.Consumer<String> progress, String message) {
+        try { progress.accept(message); } catch (RuntimeException ignored) { }
+    }
+
     public String sync() {
+        return sync(ignored -> { }, false);
+    }
+
+    /** User-requested sync reports archive progress and bypasses media retry backoff. */
+    public String sync(java.util.function.Consumer<String> transferProgress) {
+        return sync(transferProgress, true);
+    }
+
+    private String sync(java.util.function.Consumer<String> transferProgress, boolean manualMediaRetry) {
+        java.util.function.Consumer<String> report = transferProgress == null ? ignored -> { } : transferProgress;
+        reportProgress(report, "Connexion sécurisée et synchronisation avec PC07…");
         synchronized (syncLock) {
             if (localOnly) { synchronized (this) { connected = false; return last = "Local uniquement · authentification réseau désactivée"; } }
             if (closed || account == null) { synchronized (this) { connected = false; return last = "Session fermée · reconnectez-vous en ligne"; } }
@@ -415,16 +430,15 @@ public final class ClientService {
                     if (sessionExpired()) return last;
                     connected = true; authenticationRequired = false;
                 }
-                int mediaSent = mediaArchive == null ? 0 : mediaArchive.flush(received,
-                    () -> !closed && !forcedOffline && !authenticationRequired);
-                int mediaPending = mediaArchive == null ? 0 : mediaArchive.pendingCount();
+                MediaArchiveClient.TransferSummary mediaSummary = mediaArchive == null || mediaArchive.pendingCount() == 0
+                    ? null : mediaArchive.flushDetailed(received, () -> !closed && !forcedOffline && !authenticationRequired,
+                        manualMediaRetry, report);
                 synchronized (this) {
                     if (closed || sessionExpired()) return last;
                     if (authenticationRequired) { connected = false; return last; }
                     if (forcedOffline) { connected = false; return last = "Hors ligne simulé · " + pending.size() + " opération(s) en attente"; }
                     last = "En ligne · révision " + remote.revision + " · " + pending.size() + " opération(s) en attente"
-                        + (mediaPending > 0 ? " · " + mediaPending + " photo(s) en attente" : "")
-                        + (mediaSent > 0 ? " · " + mediaSent + " photo(s) transférée(s)" : "");
+                        + (mediaSummary == null ? "" : " · Galerie : " + mediaSummary.detail());
                     persist(); return last;
                 }
             } catch (Exception e) {

@@ -1,7 +1,10 @@
 package dz.orsec.core;
 
 import dz.orsec.core.Domain.Record;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
+import javafx.concurrent.Task;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.*;
@@ -10,20 +13,30 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
+import javafx.util.Duration;
 
 import java.io.File;
+import java.io.IOException;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
 
 /** Shared multi-photo incident gallery backed by the per-account offline transfer queue. */
 final class IncidentGalleryPane {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
         .withZone(ZoneId.systemDefault());
+    private static final ExecutorService MEDIA_WORKERS = Executors.newFixedThreadPool(2, task -> {
+        Thread thread = new Thread(task, "orsec-gallery-media");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private record UploadOutcome(int queued, String syncStatus) { }
 
     private IncidentGalleryPane() { }
 
@@ -43,6 +56,17 @@ final class IncidentGalleryPane {
         Label status = new Label("Photos partagées et locales · transfert protégé par TLS");
         status.setWrapText(true);
         status.getStyleClass().add("insight");
+        ProgressBar transferProgress = new ProgressBar(ProgressBar.INDETERMINATE_PROGRESS);
+        transferProgress.setPrefWidth(210);
+        Label transferMessage = new Label();
+        transferMessage.setWrapText(true);
+        Label transferElapsed = new Label();
+        transferElapsed.getStyleClass().add("muted");
+        HBox transferRow = new HBox(9, transferProgress, transferMessage, transferElapsed);
+        HBox.setHgrow(transferMessage, Priority.ALWAYS);
+        transferRow.setAlignment(Pos.CENTER_LEFT);
+        transferRow.setVisible(false);
+        transferRow.setManaged(false);
         ListView<MediaArchive.Metadata> photos = new ListView<>();
         photos.setPrefWidth(400);
         photos.setCellFactory(list -> new ListCell<>() {
@@ -84,6 +108,7 @@ final class IncidentGalleryPane {
                 if (requestId != generation.get()) return;
                 if (error != null) {
                     status.setText("Galerie indisponible · " + message(error));
+                    requestDialogPulse(dialog);
                     return;
                 }
                 photos.getItems().setAll(rows);
@@ -91,6 +116,7 @@ final class IncidentGalleryPane {
                 status.setText((client.connected() ? "PC07 en ligne" : "Mode hors ligne · cache local")
                     + " · " + rows.size() + " photo(s) visibles · " + queued + " transfert(s) en attente");
                 if (!rows.isEmpty()) photos.getSelectionModel().select(rows.size() - 1);
+                requestDialogPulse(dialog);
             }));
         };
 
@@ -107,11 +133,19 @@ final class IncidentGalleryPane {
                 try { return client.mediaArchive().download(selected); }
                 catch (Exception e) { throw new RuntimeException(e); }
             }).whenComplete((file, error) -> Platform.runLater(() -> {
-                if (error != null) { status.setText("Aperçu indisponible · " + message(error)); return; }
+                if (error != null) {
+                    status.setText("Aperçu indisponible · " + message(error));
+                    requestDialogPulse(dialog);
+                    return;
+                }
                 try {
-                    preview.setImage(new Image(file.toUri().toString(), 520, 390, true, true, true));
-                    status.setText("Aperçu chargé · empreinte vérifiée · " + (client.connected() ? "archive partagée" : "copie locale"));
+                    Image image = new Image(file.toUri().toString(), 520, 390, true, true, true);
+                    image.progressProperty().addListener((property, before, after) -> requestDialogPulse(dialog));
+                    image.errorProperty().addListener((property, before, failed) -> requestDialogPulse(dialog));
+                    preview.setImage(image);
+                    status.setText("Aperçu demandé · empreinte vérifiée · " + (client.connected() ? "archive partagée" : "copie locale"));
                 } catch (RuntimeException e) { status.setText("Image illisible · " + message(e)); }
+                requestDialogPulse(dialog);
             }));
         };
 
@@ -126,41 +160,76 @@ final class IncidentGalleryPane {
             chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Images JPEG ou PNG", "*.jpg", "*.jpeg", "*.png"));
             List<File> files = chooser.showOpenMultipleDialog(owner);
             if (files == null || files.isEmpty()) return;
-            upload.setDisable(true);
-            status.setText("Préparation locale de " + files.size() + " photo(s)… l’interface reste disponible.");
-            CompletableFuture.supplyAsync(() -> {
-                int queued = 0;
-                try {
+            setTransferBusy(upload, sync, client, incidentId, true);
+            Task<UploadOutcome> task = new Task<>() {
+                @Override protected UploadOutcome call() throws Exception {
+                    int queued = 0;
                     for (File file : files) {
                         int photoNumber = queued + 1;
-                        client.queueMedia(incidentId, file.toPath(), phase -> {
-                            try {
-                                Platform.runLater(() -> {
-                                    if (dialog.isShowing()) status.setText("Photo " + photoNumber + "/" + files.size() + " · " + phase);
-                                });
-                            } catch (IllegalStateException ignored) { }
-                        });
-                        queued++;
+                        updateMessage("Photo " + photoNumber + "/" + files.size() + " · démarrage de la validation…");
+                        try {
+                            client.queueMedia(incidentId, file.toPath(), phase ->
+                                updateMessage("Photo " + photoNumber + "/" + files.size() + " · " + phase));
+                            queued++;
+                        } catch (Exception error) {
+                            throw new IOException(queued + " photo(s) enregistrée(s) localement · " + message(error), error);
+                        }
                     }
-                    return queued;
-                } catch (Exception e) { throw new RuntimeException(queued + " photo(s) en attente · " + message(e), e); }
-            }).whenComplete((queued, error) -> Platform.runLater(() -> {
-                upload.setDisable(!client.canQueueMedia(incidentId));
-                if (error != null) status.setText("File locale partiellement créée · " + message(error));
-                else status.setText(queued + " photo(s) validée(s) dans la file locale. La synchronisation les transmettra quand l’incident sera disponible sur PC07.");
+                    updateMessage(queued + " photo(s) prête(s) · synchronisation et transfert sécurisé vers PC07…");
+                    String syncStatus = client.sync(this::updateMessage);
+                    return new UploadOutcome(queued, syncStatus);
+                }
+            };
+            startProgress(dialog, transferRow, transferProgress, transferMessage, transferElapsed, task);
+            task.setOnSucceeded(done -> {
+                finishProgress(dialog, transferRow, transferProgress, transferMessage, transferElapsed);
+                setTransferBusy(upload, sync, client, incidentId, false);
+                status.setText(task.getValue().syncStatus());
                 reload.run();
                 if (changed != null) changed.run();
-            }));
+                requestDialogPulse(dialog);
+            });
+            task.setOnFailed(failed -> {
+                finishProgress(dialog, transferRow, transferProgress, transferMessage, transferElapsed);
+                setTransferBusy(upload, sync, client, incidentId, false);
+                status.setText("Préparation interrompue · " + message(task.getException())
+                    + " · les photos déjà mises en file sont conservées.");
+                reload.run();
+                requestDialogPulse(dialog);
+            });
+            try { MEDIA_WORKERS.execute(task); }
+            catch (RuntimeException error) {
+                finishProgress(dialog, transferRow, transferProgress, transferMessage, transferElapsed);
+                setTransferBusy(upload, sync, client, incidentId, false);
+                status.setText("Travailleur média indisponible · " + message(error));
+            }
         });
         sync.setOnAction(event -> {
-            sync.setDisable(true);
-            status.setText("Synchronisation sécurisée des dossiers et de la file média…");
-            CompletableFuture.supplyAsync(client::sync).whenComplete((result, error) -> Platform.runLater(() -> {
-                sync.setDisable(false);
-                status.setText(error == null ? result : "Synchronisation indisponible · " + message(error));
+            setTransferBusy(upload, sync, client, incidentId, true);
+            Task<String> task = new Task<>() {
+                @Override protected String call() { return client.sync(this::updateMessage); }
+            };
+            startProgress(dialog, transferRow, transferProgress, transferMessage, transferElapsed, task);
+            task.setOnSucceeded(done -> {
+                finishProgress(dialog, transferRow, transferProgress, transferMessage, transferElapsed);
+                setTransferBusy(upload, sync, client, incidentId, false);
+                status.setText(task.getValue());
                 reload.run();
                 if (changed != null) changed.run();
-            }));
+                requestDialogPulse(dialog);
+            });
+            task.setOnFailed(failed -> {
+                finishProgress(dialog, transferRow, transferProgress, transferMessage, transferElapsed);
+                setTransferBusy(upload, sync, client, incidentId, false);
+                status.setText("Synchronisation indisponible · " + message(task.getException()));
+                requestDialogPulse(dialog);
+            });
+            try { MEDIA_WORKERS.execute(task); }
+            catch (RuntimeException error) {
+                finishProgress(dialog, transferRow, transferProgress, transferMessage, transferElapsed);
+                setTransferBusy(upload, sync, client, incidentId, false);
+                status.setText("Travailleur média indisponible · " + message(error));
+            }
         });
         upload.setTooltip(new Tooltip("JPEG/PNG · compression locale · 5 Mo maximum par photo · fichiers séparés des dossiers"));
         sync.setTooltip(new Tooltip("Les photos sont transférées après la confirmation PC07 du dossier incident."));
@@ -174,13 +243,66 @@ final class IncidentGalleryPane {
         HBox.setHgrow(left, Priority.SOMETIMES);
         HBox.setHgrow(right, Priority.ALWAYS);
         left.setMinWidth(300);
-        VBox body = new VBox(10, status, toolbar, content);
+        VBox body = new VBox(10, status, transferRow, toolbar, content);
         body.setPadding(new Insets(12));
         VBox.setVgrow(content, Priority.ALWAYS);
         dialog.getDialogPane().setContent(body);
         dialog.getDialogPane().setPrefSize(1040, 690);
+        dialog.setOnShown(event -> requestDialogPulse(dialog));
+        dialog.setOnHidden(event -> {
+            if (transferRow.getUserData() instanceof Timeline heartbeat) heartbeat.stop();
+        });
         reload.run();
         dialog.showAndWait();
+    }
+
+    private static void setTransferBusy(Button upload, Button sync, ClientService client,
+                                       String incidentId, boolean busy) {
+        upload.setDisable(busy || !client.canQueueMedia(incidentId));
+        sync.setDisable(busy);
+    }
+
+    private static void startProgress(Dialog<?> dialog, HBox row, ProgressBar progress,
+                                      Label message, Label elapsed, Task<?> task) {
+        progress.setProgress(ProgressBar.INDETERMINATE_PROGRESS);
+        row.setManaged(true);
+        row.setVisible(true);
+        message.textProperty().bind(task.messageProperty());
+        task.messageProperty().addListener((observable, before, after) -> requestDialogPulse(dialog));
+        long startNanos = System.nanoTime();
+        Timeline heartbeat = new Timeline(new KeyFrame(Duration.seconds(1), event -> {
+            long seconds = (System.nanoTime() - startNanos) / 1_000_000_000L;
+            elapsed.setText(String.format(java.util.Locale.ROOT, "En cours · %d:%02d", seconds / 60, seconds % 60));
+            requestDialogPulse(dialog);
+        }));
+        heartbeat.setCycleCount(Timeline.INDEFINITE);
+        row.setUserData(heartbeat);
+        heartbeat.play();
+        requestDialogPulse(dialog);
+    }
+
+    private static void finishProgress(Dialog<?> dialog, HBox row, ProgressBar progress,
+                                       Label message, Label elapsed) {
+        if (message.textProperty().isBound()) message.textProperty().unbind();
+        if (row.getUserData() instanceof Timeline heartbeat) heartbeat.stop();
+        row.setUserData(null);
+        elapsed.setText("");
+        row.setVisible(false);
+        row.setManaged(false);
+        progress.setProgress(ProgressBar.INDETERMINATE_PROGRESS);
+        requestDialogPulse(dialog);
+    }
+
+    private static void requestDialogPulse(Dialog<?> dialog) {
+        if (!Platform.isFxApplicationThread()) {
+            try { Platform.runLater(() -> requestDialogPulse(dialog)); }
+            catch (IllegalStateException ignored) { /* The toolkit may already be shutting down. */ }
+            return;
+        }
+        if (!dialog.isShowing()) return;
+        dialog.getDialogPane().requestLayout();
+        if (dialog.getDialogPane().getContent() instanceof javafx.scene.Parent content) content.requestLayout();
+        Platform.requestNextPulse();
     }
 
     private static String message(Throwable error) {

@@ -17,12 +17,16 @@ import java.lang.reflect.Type;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.*;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.PosixFilePermission;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Flow;
+import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
@@ -41,7 +45,11 @@ public final class MediaArchiveClient {
     private volatile String token;
     private final HttpClient http;
     private final Runnable authenticationFailure;
+    private final Map<String, RetryState> transferRetries = new ConcurrentHashMap<>();
     private volatile boolean sessionActive = true;
+
+    private record RetryState(int failures, long retryAfter, String message) { }
+    public record TransferSummary(int transferred, int pending, String detail) { }
 
     public MediaArchiveClient(Path accountDirectory, String host, int port, String fingerprint, String token) throws IOException {
         this(accountDirectory, host, port, fingerprint, token, () -> { });
@@ -71,7 +79,7 @@ public final class MediaArchiveClient {
         return queueImage(incidentId, source, ignored -> { });
     }
 
-    public synchronized MediaArchive.Metadata queueImage(String incidentId, Path source, Consumer<String> progress) throws IOException {
+    public MediaArchive.Metadata queueImage(String incidentId, Path source, Consumer<String> progress) throws IOException {
         Consumer<String> report = progress == null ? ignored -> { } : progress;
         if (!sessionActive) throw new IOException("Session PC07 fermée ou expirée; aucune nouvelle photo ne peut être mise en file.");
         if (incidentId == null || !incidentId.matches("[A-Za-z0-9_-]{1,80}")) throw new IOException("Référence d’incident invalide.");
@@ -135,40 +143,140 @@ public final class MediaArchiveClient {
     }
 
     public int flush(State serverState, BooleanSupplier continueTransfer) {
+        return flushDetailed(serverState, continueTransfer, false, ignored -> { }).transferred();
+    }
+
+    /** Manual retry bypasses the auto-retry backoff and reports transfer progress and failures. */
+    public TransferSummary flushDetailed(State serverState, BooleanSupplier continueTransfer,
+                                         boolean manualRetry, Consumer<String> progress) {
         Objects.requireNonNull(continueTransfer, "continueTransfer");
-        if (!sessionActive || !continueTransfer.getAsBoolean()) return 0;
+        Consumer<String> report = progress == null ? ignored -> { } : progress;
+        List<MediaArchive.Metadata> queued = loadPending();
+        if (queued.isEmpty()) return new TransferSummary(0, 0, "Aucune photo en attente.");
+        if (!sessionActive || !continueTransfer.getAsBoolean()) {
+            return new TransferSummary(0, queued.size(), "Session fermée ou transfert suspendu; les fichiers locaux sont conservés.");
+        }
         int transferred = 0;
-        for (MediaArchive.Metadata local : loadPending()) {
+        List<String> issues = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (int index = 0; index < queued.size(); index++) {
             if (!sessionActive || !continueTransfer.getAsBoolean()) break;
-            if (serverState == null || serverState.get(local.incidentId()) == null) continue;
+            MediaArchive.Metadata local = queued.get(index);
             String opId = local.clientUploadId();
+            RetryState retry = transferRetries.get(opId);
+            if (!manualRetry && retry != null && retry.retryAfter() > now) {
+                issues.add(retry.message() + " · nouvel essai automatique après "
+                    + Math.max(1, (retry.retryAfter() - now + 999) / 1000) + " s");
+                continue;
+            }
+            if (serverState == null || serverState.get(local.incidentId()) == null) {
+                issues.add(local.filename() + " : l’incident n’est pas encore confirmé sur PC07.");
+                continue;
+            }
             Path image = pendingDirectory.resolve(opId + ".jpg");
             Path metadata = pendingDirectory.resolve(opId + ".json");
-            if (!Files.isRegularFile(image) || !Files.isRegularFile(metadata)) continue;
+            if (!Files.isRegularFile(image) || !Files.isRegularFile(metadata)) {
+                issues.add(local.filename() + " : fichier de la file locale introuvable.");
+                recordTransferFailure(opId, local.filename() + " : fichier local introuvable.");
+                continue;
+            }
+            int photoNumber = index + 1;
             try {
+                long fileLength = Files.size(image);
+                reportProgress(report, "Envoi photo " + photoNumber + "/" + queued.size() + " · " + local.filename() + " · 0%");
+                HttpRequest.BodyPublisher body = progressPublisher(image, (sent, total) -> {
+                    int percent = total <= 0 ? 100 : (int) Math.min(100, sent * 100 / total);
+                    reportProgress(report, "Envoi photo " + photoNumber + "/" + queued.size() + " · " + local.filename() + " · " + percent + "%");
+                });
+                if (body.contentLength() != fileLength) throw new IOException("Taille de fichier instable pendant le transfert.");
                 HttpRequest request = HttpRequest.newBuilder(uri("/api/media/upload"))
-                    .timeout(Duration.ofSeconds(20)).header("Authorization", "Bearer " + token)
+                    .timeout(Duration.ofSeconds(30)).header("Authorization", "Bearer " + token)
                     .header("X-ORSEC-INCIDENT", local.incidentId())
                     .header("X-ORSEC-FILENAME", URLEncoder.encode(local.filename(), StandardCharsets.UTF_8))
                     .header("X-ORSEC-SHA256", local.sha256())
                     .header("X-ORSEC-MEDIA-OPID", opId)
                     .header("Content-Type", local.mediaType())
-                    .POST(HttpRequest.BodyPublishers.ofFile(image)).build();
+                    .POST(body).build();
                 HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
-                if (response.statusCode() == 401) { rejectAuthentication(); break; }
-                if (response.statusCode() != 201) continue;
+                if (response.statusCode() == 401) {
+                    rejectAuthentication();
+                    issues.add("Session PC07 expirée; reconnectez-vous. Les photos locales restent conservées.");
+                    break;
+                }
+                if (response.statusCode() != 201) {
+                    String failure = local.filename() + " : " + responseError(response);
+                    issues.add(failure);
+                    recordTransferFailure(opId, failure);
+                    continue;
+                }
                 MediaArchive.Metadata saved = GSON.fromJson(new String(response.body(), StandardCharsets.UTF_8), MediaArchive.Metadata.class);
                 if (saved == null || !Objects.equals(saved.clientUploadId(), opId)
-                    || !Objects.equals(saved.sha256(), local.sha256())) continue;
+                    || !Objects.equals(saved.sha256(), local.sha256())) {
+                    String failure = local.filename() + " : réponse PC07 invalide; le fichier reste en attente.";
+                    issues.add(failure);
+                    recordTransferFailure(opId, failure);
+                    continue;
+                }
                 appendCache(saved);
                 Files.deleteIfExists(image);
                 Files.deleteIfExists(metadata);
+                transferRetries.remove(opId);
                 transferred++;
-            } catch (Exception ignored) {
-                // Keep the original file and stable operation id for the next sync attempt.
+                reportProgress(report, "PC07 a confirmé " + local.filename() + " · archive partagée.");
+            } catch (Exception error) {
+                String failure = local.filename() + " : " + errorText(error);
+                issues.add(failure);
+                recordTransferFailure(opId, failure);
             }
         }
-        return transferred;
+        int pending = pendingCount();
+        String detail;
+        if (pending == 0) detail = transferred + " photo(s) confirmée(s) par PC07 dans l’archive partagée.";
+        else if (issues.isEmpty()) detail = pending + " photo(s) en attente; le transfert n’a pas été lancé.";
+        else detail = pending + " photo(s) en attente · " + issues.get(0)
+            + (issues.size() > 1 ? " · +" + (issues.size() - 1) + " autre(s) problème(s)" : "");
+        return new TransferSummary(transferred, pending, detail);
+    }
+
+    private void recordTransferFailure(String uploadId, String message) {
+        RetryState previous = transferRetries.get(uploadId);
+        int failures = previous == null ? 1 : previous.failures() + 1;
+        long delay = Math.min(Duration.ofMinutes(5).toMillis(), 5_000L << Math.min(failures - 1, 5));
+        transferRetries.put(uploadId, new RetryState(failures, System.currentTimeMillis() + delay, message));
+    }
+
+    private static String errorText(Throwable error) {
+        Throwable current = error;
+        while (current.getCause() != null && current.getCause() != current) current = current.getCause();
+        String value = Objects.toString(current.getMessage(), current.getClass().getSimpleName());
+        return value.length() > 180 ? value.substring(0, 180) : value;
+    }
+
+    private static HttpRequest.BodyPublisher progressPublisher(Path file, BiConsumer<Long, Long> progress) throws IOException {
+        HttpRequest.BodyPublisher source = HttpRequest.BodyPublishers.ofFile(file);
+        long length = source.contentLength();
+        return new HttpRequest.BodyPublisher() {
+            @Override public long contentLength() { return source.contentLength(); }
+            @Override public void subscribe(Flow.Subscriber<? super ByteBuffer> downstream) {
+                source.subscribe(new Flow.Subscriber<>() {
+                    private long sent;
+                    private int lastPercent = -1;
+                    @Override public void onSubscribe(Flow.Subscription subscription) { downstream.onSubscribe(subscription); }
+                    @Override public void onNext(ByteBuffer item) {
+                        int count = item.remaining();
+                        downstream.onNext(item);
+                        sent += count;
+                        int percent = length <= 0 ? 100 : (int) Math.min(100, sent * 100 / length);
+                        if (percent == 100 || percent >= lastPercent + 5) {
+                            lastPercent = percent;
+                            try { progress.accept(sent, length); } catch (RuntimeException ignored) { }
+                        }
+                    }
+                    @Override public void onError(Throwable error) { downstream.onError(error); }
+                    @Override public void onComplete() { downstream.onComplete(); }
+                });
+            }
+        };
     }
 
     /** Returns the shared gallery plus not-yet-transferred local photos. */
@@ -281,7 +389,7 @@ public final class MediaArchiveClient {
                     || width > 12_000 || height > 12_000 || (long) width * height > 40_000_000L) {
                     throw new IOException("Choisissez un JPEG/PNG inférieur à 40 mégapixels.");
                 }
-                int sample = Math.max(1, (int) Math.round(Math.max(width, height) / 2048.0));
+                int sample = Math.max(1, (int) Math.ceil(Math.max(width, height) / 2048.0));
                 ImageReadParam parameters = reader.getDefaultReadParam();
                 parameters.setSourceSubsampling(Math.min(sample, width), Math.min(sample, height), 0, 0);
                 BufferedImage image = reader.read(0, parameters);
