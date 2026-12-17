@@ -72,6 +72,12 @@ Repository searches found no SMS/SMPP/Twilio/Vonage adapter, provider SDK/config
 - Progress names the current stage and reports transfer percentage; failure shows a useful HTTP/network reason; manual retry can proceed immediately; server confirmation moves the item from local pending to shared.
 - Verify repeat attempts do not create duplicate blobs (stable client upload ID + hash) and run the new `MediaArchiveClientTest` plus an authenticated server integration test.
 
+### P1 — strengthen humanitarian operations
+
+- Add in-app partner notifications for newly assigned tasks and approaching deadlines, with acknowledgement and escalation for overdue work.
+- Replace stock snapshots with an auditable movement ledger for receipts, transfers, distributions and reconciliation; keep reported counts distinct from verified inventory.
+- Add role/transition/offline-sync tests. Prepare multi-organization configuration only if additional partner organizations are confirmed for scope.
+
 ### P1 — SMS sandbox foundation (only if provider is selected)
 
 - Fake-provider tests cover dry-run, idempotency, rate limits, timeout/retry and callback verification.
