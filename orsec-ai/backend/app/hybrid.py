@@ -2,12 +2,29 @@
 
 Read-only Qdrant access. Does not access synthetic data or mutate collections.
 """
+import os
 import re
+import threading
+import time
 import unicodedata
+from collections import OrderedDict
 from typing import Any
 
 from .common import embed, qdrant
 from .keyword_rank import keyword_score
+
+
+def _cache_ttl() -> float:
+    try:
+        return max(0.0, min(3600.0, float(os.getenv("RAG_SCROLL_CACHE_TTL_SECONDS", "30"))))
+    except ValueError:
+        return 30.0
+
+
+_SCROLL_CACHE_TTL_SECONDS = _cache_ttl()
+_SCROLL_CACHE_MAX_KEYS = 8
+_SCROLL_CACHE: OrderedDict[tuple[str, str], tuple[float, tuple[dict, ...]]] = OrderedDict()
+_SCROLL_CACHE_LOCK = threading.Lock()
 
 # Regex handles Arabic suffixes and a limited variety of dashes/spaces.
 DASH = r"[-‐‑‒–—−]"
@@ -37,8 +54,10 @@ def section_fiche_id(section: str) -> str | None:
     return fiche_id(str(section or "").split("\n", 1)[0])
 
 
-def scroll_payloads(collection: str, region: str):
+def _fetch_scroll_payloads(collection: str, region: str) -> tuple[dict, ...]:
+    """Read the current region once; returned payloads are read-only by convention."""
     offset = None
+    points = []
     while True:
         body: dict[str, Any] = {
             "limit": 100, "with_payload": True, "with_vector": False,
@@ -49,11 +68,61 @@ def scroll_payloads(collection: str, region: str):
         batch = qdrant("POST", f"/collections/{collection}/points/scroll", body)["result"]
         for point in batch.get("points", []):
             payload = point.get("payload") or {}
-            if payload.get("region") == region and payload.get("review_status") != "synthetic_only" and not payload.get("synthetic"):
-                yield point
+            if (payload.get("region") == region
+                    and payload.get("review_status") != "synthetic_only"
+                    and not payload.get("synthetic")):
+                # Avoid retaining any extra Qdrant response data in the cache.
+                points.append({"id": point.get("id"), "payload": dict(payload)})
         offset = batch.get("next_page_offset")
         if offset is None:
             break
+    return tuple(points)
+
+
+def clear_scroll_cache() -> None:
+    """Clear the in-process read cache (also useful after a deliberate reindex)."""
+    with _SCROLL_CACHE_LOCK:
+        _SCROLL_CACHE.clear()
+
+
+def scroll_payloads(collection: str, region: str):
+    """Return non-synthetic payloads from a short-lived read-through cache.
+
+    The current approved Tichy collection is small and only changes through
+    deliberate operator ingestion. A short TTL avoids rescanning every Qdrant
+    point for both lexical ranking and exact-fiche lookups on every question.
+    Set RAG_SCROLL_CACHE_TTL_SECONDS=0 to disable caching during diagnostics.
+    """
+    ttl = _SCROLL_CACHE_TTL_SECONDS
+    key = (collection, region)
+    cached = None
+    now = time.monotonic()
+    if ttl > 0:
+        with _SCROLL_CACHE_LOCK:
+            entry = _SCROLL_CACHE.get(key)
+            if entry is not None:
+                cached_at, cached_points = entry
+                if now - cached_at < ttl:
+                    _SCROLL_CACHE.move_to_end(key)
+                    cached = cached_points
+                else:
+                    _SCROLL_CACHE.pop(key, None)
+    if cached is None:
+        points = _fetch_scroll_payloads(collection, region)
+        if ttl > 0:
+            now = time.monotonic()
+            with _SCROLL_CACHE_LOCK:
+                # A concurrent request may have finished the same scan first.
+                entry = _SCROLL_CACHE.get(key)
+                if entry is not None and now - entry[0] < ttl:
+                    points = entry[1]
+                    _SCROLL_CACHE.move_to_end(key)
+                else:
+                    _SCROLL_CACHE[key] = (now, points)
+                    _SCROLL_CACHE.move_to_end(key)
+                    while len(_SCROLL_CACHE) > _SCROLL_CACHE_MAX_KEYS:
+                        _SCROLL_CACHE.popitem(last=False)
+    yield from points
 
 
 def exact_fiche_matches(collection: str, region: str, identifier: str):

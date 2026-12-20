@@ -34,6 +34,9 @@ public final class Catalog {
  case TichyExercise.CHECK->List.of("COMPLET","MANQUANT"); case TichyExercise.REVIEW->TichyExercise.REVIEW_STATES;
  case TichyAlerts.CONTACT->TichyAlerts.CONTACTS; case TichyGeo.FEATURE->TichyGeo.STATES;
  case "MESSAGE"->List.of("ENVOYÉ","LU");
+ case HumanitarianModule.TASK_KIND->HumanitarianModule.TASK_STATES;
+ case HumanitarianModule.UPDATE_KIND->List.of("ENREGISTRÉ");
+ case "AUDIT_CORRECTION"->List.of("ENREGISTRÉ");
  case "RECEIPT"->TichyAlerts.STAGES;case "EXERCISE"->List.of("ACTIVE","PAUSE","TERMINÉ","ARRÊTÉ");case "EXERCISE_ACK"->List.of("PRÊT");
  default->List.of("SIGNALÉ","VÉRIFIÉ");};}
  public static boolean closed(Record r){return Set.of("TERMINÉE","ANNULÉE","CLOS","LEVÉE").contains(r.status);}
@@ -41,6 +44,7 @@ public final class Catalog {
  public static Map<String,Integer> allocations(Record r){Map<String,Integer> m=new LinkedHashMap<>();for(String x:r.f("resources").split(",")){if(x.isBlank())continue;String[] p=x.split(":");try{m.put(p[0],p.length==2?Integer.parseInt(p[1]):1);}catch(Exception e){throw new IllegalArgumentException("Quantité de ressource invalide");}}return m;}
  public static String pretty(String s){return s.replace('_',' ');}
  public static String kindName(String k){return switch(k){case ServiceRegister.KIND->"Entrée de service";case TerritoryAtlas.NOTE->"Objet cartographique";case "REPORT"->"Signalement";case "EVENT"->"Événement";case "MISSION"->"Mission";case "TEAM"->"Équipe";case "PERSON"->"Intervenant";case "RESOURCE"->"Ressource";case "ROAD"->"Axe routier";case "FACILITY"->"Établissement de santé";case "SHELTER"->"Centre d'accueil";case "PATIENT"->"Prise en charge anonymisée";case "ADMISSION"->"Admission / accueil";case "RECEIPT"->"Accusé de transmission";case "EXERCISE"->"Exercice partagé";case "EXERCISE_ACK"->"Présence exercice";case "EVACUATION"->"Évacuation";case "PLAN"->"Plan d'urgence";case CaseAssignments.KIND->"Affectation de victime";
+ case HumanitarianModule.TASK_KIND->"Tâche de coordination humanitaire";case HumanitarianModule.UPDATE_KIND->"Compte rendu partenaire";case "AUDIT_CORRECTION"->"Rectification d’audit";
  case "ALERT"->"Alerte";case "MESSAGE"->"Communication";default->"Repère";};}
  public static int used(Domain.State s,String id,String except){return s.byKind("MISSION").stream().filter(m->!m.id.equals(except)&&!closed(m)).mapToInt(m->allocations(m).getOrDefault(id,0)).sum();}
  public static boolean teamBusy(Domain.State s,String id,String except){return s.byKind("MISSION").stream().anyMatch(m->!m.id.equals(except)&&!closed(m)&&ids(m.f("teams")).contains(id));}

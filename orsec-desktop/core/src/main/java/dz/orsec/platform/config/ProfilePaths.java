@@ -4,5 +4,6 @@ import java.nio.file.*;
 public final class ProfilePaths {
  private ProfilePaths(){}
  public static boolean fire(){return Boolean.getBoolean("orsec.demo");}
- public static Path data(){return Path.of(System.getProperty("user.home"),fire()?".orsec-fire-demo-v35":Boolean.getBoolean("orsec.dataset")?".orsec-tichy-presentation-v7":".orsec-sprint3-v31");}
+ public static boolean presentation(){return !fire()&&Boolean.getBoolean("orsec.dataset");}
+ public static Path data(){return Path.of(System.getProperty("user.home"),fire()?".orsec-fire-demo-v35":presentation()?".orsec-tichy-presentation-v7":".orsec-sprint3-v31");}
 }

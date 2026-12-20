@@ -95,24 +95,38 @@
     "registry": {
       "source_root": "core/src/main/features/registry/java",
       "classes": [
+        "HumanitarianWorkspace",
+        "IncidentGalleryPane",
         "ServiceRegister"
       ]
     },
     "platform": {
       "source_root": "core/src/main/features/platform/java",
       "classes": [
+        "AccountAdminPane",
+        "AccountService",
+        "AccountSession",
         "AppPaths",
         "Appearance",
         "Catalog",
         "ClientService",
         "Codec",
-        "Domain",
         "Discovery",
+        "Domain",
+        "HumanitarianModule",
+        "MediaArchive",
+        "MediaArchiveClient",
+        "ModuleCatalog",
+        "PermissionPolicy",
         "PostgresProjection",
         "PostgresStore",
+        "SecurityAuditPane",
+        "SecurityProfile",
         "ServerEngine",
         "ServerHost",
         "TichyUi",
+        "TlsPinStore",
+        "TlsSupport",
         "UiKit"
       ]
     }

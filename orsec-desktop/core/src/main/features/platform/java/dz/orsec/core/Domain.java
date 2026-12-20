@@ -1,7 +1,6 @@
 package dz.orsec.core;
 
 import java.util.*;
-import java.time.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
@@ -21,7 +20,7 @@ public final class Domain {
         public static Role parse(String id){try{return Role.valueOf(id);}catch(Exception e){return PC07;}}
     }
     public static final List<String> KINDS = List.of("REPORT","EVENT","MISSION","ROAD","RESOURCE","FACILITY","SHELTER","PATIENT","PLAN","MESSAGE","ALERT","PIN","TEAM","PERSON","EVACUATION","ADMISSION","RECEIPT","EXERCISE","EXERCISE_ACK", TichyPlan.PLAN, TichyPlan.MEASURE, TichyPlan.DECISION,
-        TichyExercise.RUN, TichyExercise.CHECK, TichyExercise.REVIEW, TichyAlerts.CONTACT, TichyGeo.FEATURE, TerritoryAtlas.NOTE, ServiceRegister.KIND, CaseAssignments.KIND);
+        TichyExercise.RUN, TichyExercise.CHECK, TichyExercise.REVIEW, TichyAlerts.CONTACT, TichyGeo.FEATURE, TerritoryAtlas.NOTE, ServiceRegister.KIND, CaseAssignments.KIND, HumanitarianModule.TASK_KIND, HumanitarianModule.UPDATE_KIND, "AUDIT_CORRECTION");
     public static class Record {
         public String id="",kind="",title="",owner="",status="",detail="",location="";
         public Map<String,String> fields=new LinkedHashMap<>();

@@ -50,5 +50,5 @@ final class Portal {
     }
     static String nav(String title){return switch(title){
         case "Tableau de bord"->"grid";case "Communications","Alertes"->"message";case "Atlas territorial","Routes","Lieux & zones"->"map";
-        case "Équipes","Personnel","Victimes","Parcours population"->"people";case "Ressources"->"box";case "Simulation"->"arrow";case "Serveur","Synchronisation"->"radio";default->"file";};}
+        case "Équipes","Personnel","Victimes","Parcours population","Espace humanitaire"->"people";case "Ressources"->"box";case "Simulation"->"arrow";case "Serveur","Synchronisation"->"radio";default->"file";};}
 }

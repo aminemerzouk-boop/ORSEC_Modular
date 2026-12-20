@@ -2,7 +2,6 @@ package dz.orsec.core;
 
 import dz.orsec.core.Domain.*;
 import dz.orsec.core.Domain.Record;
-import javafx.collections.FXCollections;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;

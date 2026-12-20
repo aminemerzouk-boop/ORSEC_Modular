@@ -178,7 +178,7 @@ final class TerritoryAtlas extends VBox {
         double west=isTichy()?5.079:4.728,east=isTichy()?5.246:6.027,north=isTichy()?36.690:36.597,south=isTichy()?36.522:35.615;
         int left=(int)(TichyData.worldX(Math.max(west,lonAt(0)))*n),right=(int)(TichyData.worldX(Math.min(east,lonAt(w)))*n);
         int top=(int)(TichyData.worldY(Math.min(north,latAt(0)))*n),bottom=(int)(TichyData.worldY(Math.max(south,latAt(h)))*n);
-        boolean plan="Plan".equals(base.getValue());int seen=0,streets=0;
+        boolean plan="Plan".equals(base.getValue());int seen=0;
         for(int i=left;i<=right;i++)for(int j=top;j<=bottom;j++){
             var tile=tiles.get(plan?TichyTiles.Base.PLAN:TichyTiles.Base.SATELLITE,z,i,j,online.isSelected()).image;
             if(tile==null)continue;seen++;
