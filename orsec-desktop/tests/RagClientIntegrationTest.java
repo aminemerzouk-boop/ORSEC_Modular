@@ -157,6 +157,11 @@ public class RagClientIntegrationTest {
             yes(failure(client.generateScenario(scenarioPrompt, templateJson)).getMessage()
                     .contains("Le modèle a atteint sa limite de génération."),
                     "scenario model diagnostics are surfaced in the UI status");
+            fixture.scenarioStatus = 503;
+            fixture.scenarioResponse = "{\"detail\":\"Ollama a refusé la génération (HTTP 400) : unsupported JSON Schema format\"}";
+            yes(failure(client.generateScenario(scenarioPrompt, templateJson)).getMessage()
+                    .contains("unsupported JSON Schema format"),
+                    "Ollama compatibility diagnostics are surfaced instead of hidden behind HTTP 503");
             fixture.scenarioStatus = 200;
             fixture.scenarioResponse = "{\"scenario\":" + generatedJson + "}";
             fixture.scenarioStatus = 404;

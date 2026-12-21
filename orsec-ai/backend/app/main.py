@@ -65,6 +65,23 @@ class ScenarioRequest(BaseModel):
     examples: list[str | dict[str, Any]] = Field(default_factory=list, max_length=MAX_SCENARIO_EXAMPLES)
 
 
+def _scenario_schema_key_guide() -> str:
+    properties = SCENARIO_GENERATION_SCHEMA["properties"]
+    lines = [
+        "Clés autorisées par le schéma fermé (toute clé non listée est interdite):",
+        "racine: " + ", ".join(properties),
+        "weather: " + ", ".join(properties["weather"]["properties"]),
+    ]
+    for collection in ("modules", "zones", "populationGroups", "teams", "resources", "facilities",
+                       "shelters", "reports", "events", "missions", "timeline"):
+        item = properties[collection]["items"]
+        lines.append(f"{collection}[]: " + ", ".join(item["properties"]))
+        lines.append(f"{collection}[] required: " + ", ".join(item["required"]))
+    lines.append("timeline[].completion: " + ", ".join(
+        properties["timeline"]["items"]["properties"]["completion"]["properties"]))
+    return "\n".join(lines)
+
+
 @app.get("/health")
 def health():
     services = {"ollama": "error", "qdrant": "error"}
@@ -277,6 +294,7 @@ def generate_scenario(request: ScenarioRequest):
         f"EXEMPLES STRUCTURELS (résumés issus de {len(normalized_examples)} fichier(s) JSON validé(s)) :\n{examples_json}\n\n"
         if normalized_examples else "Aucun exemple supplémentaire n’a été préparé.\n\n"
     )
+    schema_key_guide = _scenario_schema_key_guide()
 
     prompt = (
         "Tu conçois un exercice ORSEC fictif et pédagogique. Génère un unique objet JSON complet, "
@@ -287,6 +305,7 @@ def generate_scenario(request: ScenarioRequest):
         "Ne crée aucune propriété inconnue. À la racine, les objectifs se trouvent dans objectives (un tableau), jamais dans objective. "
         "Pour chaque objet de zones, utilise uniquement id, name, posture, location, objective et éventuellement notes; "
         "le nom d’un secteur se place dans name, jamais dans title. Les autres collections conservent les clés propres à leur type. "
+        f"\n\n{schema_key_guide}\n\n"
         "exerciseOnly doit rester true. Respecte les limites de texte et la durée; garde une chronologie triée et au moins deux étapes. "
         "Utilise des identifiants uniques en minuscules. N'ajoute des références qu'à des objets présents. "
         "Les première et autres étapes peuvent utiliser completion.type participants-ready et manual; "
@@ -303,22 +322,47 @@ def generate_scenario(request: ScenarioRequest):
         "Retourne le scénario JSON complet uniquement."
     )
     started = time.perf_counter()
+    format_fallback = False
+    ollama_request = {
+        "model": CHAT_MODEL, "prompt": prompt, "stream": False,
+        "format": SCENARIO_GENERATION_SCHEMA, "keep_alive": CHAT_KEEP_ALIVE,
+        "options": {"temperature": 0.15, "num_predict": SCENARIO_NUM_PREDICT,
+                     "num_ctx": SCENARIO_NUM_CTX},
+    }
     try:
         with httpx.Client(timeout=600) as client:
-            response = client.post(f"{OLLAMA_URL}/api/generate", json={
-                "model": CHAT_MODEL, "prompt": prompt, "stream": False,
-                "format": SCENARIO_GENERATION_SCHEMA, "keep_alive": CHAT_KEEP_ALIVE,
-                "options": {"temperature": 0.15, "num_predict": SCENARIO_NUM_PREDICT,
-                             "num_ctx": SCENARIO_NUM_CTX},
-            })
+            response = client.post(f"{OLLAMA_URL}/api/generate", json=ollama_request)
+            if response.status_code in {400, 422}:
+                # Older Ollama builds reject a JSON Schema in `format`; retry once with JSON mode.
+                format_fallback = True
+                fallback_request = {**ollama_request, "format": "json"}
+                response = client.post(f"{OLLAMA_URL}/api/generate", json=fallback_request)
             response.raise_for_status()
             model_result = response.json()
             if not isinstance(model_result, dict):
                 raise ValueError("Invalid Ollama response")
             raw = model_result.get("response", "")
             done_reason = model_result.get("done_reason")
+    except httpx.HTTPStatusError as exc:
+        response = exc.response
+        try:
+            error_body = response.json()
+            detail = error_body.get("error", "") if isinstance(error_body, dict) else ""
+        except (ValueError, TypeError):
+            detail = ""
+        detail = str(detail).replace("\r", " ").replace("\n", " ").strip()
+        if not detail:
+            detail = "réponse HTTP sans détail fourni"
+        retry_context = " après un repli en mode JSON" if format_fallback else ""
+        raise HTTPException(
+            status_code=503,
+            detail=f"Ollama a refusé la génération{retry_context} (HTTP {response.status_code}) : {detail[:240]}",
+        ) from exc
     except (httpx.HTTPError, ValueError, TypeError) as exc:
-        raise HTTPException(status_code=503, detail="Local scenario generation unavailable") from exc
+        raise HTTPException(
+            status_code=503,
+            detail="Ollama est inaccessible ou a renvoyé une réponse illisible. Vérifiez le service et le modèle installé.",
+        ) from exc
 
     if not isinstance(raw, str):
         raise HTTPException(status_code=502, detail="Le modèle local n’a pas renvoyé de texte JSON.")

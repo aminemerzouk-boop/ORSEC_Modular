@@ -156,12 +156,31 @@ class ContractTests(unittest.TestCase):
         self.assertIn('objectives (un tableau), jamais dans objective', payload['prompt'])
         self.assertIn('Pour chaque objet de zones', payload['prompt'])
         self.assertIn('name, posture, location, objective', payload['prompt'])
+        self.assertIn('zones[]: id, name, posture, location, objective, notes', payload['prompt'])
         self.assertIn('jamais dans title', payload['prompt'])
         self.assertEqual(payload['options']['num_predict'], main.SCENARIO_NUM_PREDICT)
         self.assertEqual(payload['options']['num_ctx'], main.SCENARIO_NUM_CTX)
         self.assertEqual(legacy_response.status_code, 200)
         retrieve.assert_not_called()
         vectors.assert_not_called()
+
+    def test_scenario_generation_falls_back_when_ollama_rejects_schema_format(self):
+        generated = scenario_template()
+        generated['title'] = 'Exercice de repli JSON'
+        request = httpx.Request('POST', 'http://ollama:11434/api/generate')
+        schema_rejection = httpx.Response(400, json={'error': 'unsupported JSON Schema format'}, request=request)
+        json_reply = httpx.Response(200, json={'response': json.dumps(generated)}, request=request)
+        with patch.object(main.httpx, 'Client') as client:
+            post = client.return_value.__enter__.return_value.post
+            post.side_effect = [schema_rejection, json_reply]
+            response = self.client.post('/api/scenario/generate', json={
+                'prompt': 'Crue fictive avec deux étapes.', 'template': scenario_template()})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['scenario']['title'], 'Exercice de repli JSON')
+        calls = post.call_args_list
+        self.assertEqual(len(calls), 2)
+        self.assertIsInstance(calls[0].kwargs['json']['format'], dict)
+        self.assertEqual(calls[1].kwargs['json']['format'], 'json')
 
     def test_scenario_generation_rejects_blank_oversized_and_non_demo_requests(self):
         template = scenario_template()
@@ -209,8 +228,19 @@ class ContractTests(unittest.TestCase):
             self.assertIn(expected_detail, response.json()['detail'])
         with patch.object(main.httpx, 'Client') as client:
             client.return_value.__enter__.return_value.post.side_effect = httpx.ConnectError('offline')
-            self.assertEqual(self.client.post('/api/scenario/generate', json={
-                'prompt': 'test', 'template': scenario_template()}).status_code, 503)
+            response = self.client.post('/api/scenario/generate', json={
+                'prompt': 'test', 'template': scenario_template()})
+            self.assertEqual(response.status_code, 503)
+            self.assertIn('Ollama est inaccessible', response.json()['detail'])
+        missing_model = httpx.Response(
+            404, json={'error': "model 'llama3.2:latest' not found"},
+            request=httpx.Request('POST', 'http://ollama:11434/api/generate'))
+        with patch.object(main.httpx, 'Client') as client:
+            client.return_value.__enter__.return_value.post.return_value = missing_model
+            response = self.client.post('/api/scenario/generate', json={
+                'prompt': 'test', 'template': scenario_template()})
+            self.assertEqual(response.status_code, 503)
+            self.assertIn('model \'llama3.2:latest\' not found', response.json()['detail'])
 
     def test_health_fails_closed_when_services_are_down(self):
         with patch.object(main.httpx, 'Client', side_effect=httpx.ConnectError('offline')), patch.object(main, 'qdrant', side_effect=httpx.ConnectError('offline')):

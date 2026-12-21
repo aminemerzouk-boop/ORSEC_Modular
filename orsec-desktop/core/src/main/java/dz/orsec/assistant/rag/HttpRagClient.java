@@ -158,7 +158,7 @@ public final class HttpRagClient implements DocumentAssistant, ScenarioGenerator
                     : "RAG indisponible : vérifiez Ollama, le modèle installé et Qdrant. Aucune réponse de remplacement n'a été générée.";
             default -> "Erreur du service IA. Vérifiez le backend avant de réessayer.";
         };
-        String detail = (scenario && (status == 422 || status == 502)) ? apiDetail(responseBody) : "";
+        String detail = (scenario && (status == 422 || status == 502 || status == 503)) ? apiDetail(responseBody) : "";
         if (!detail.isBlank()) message += " Détail du backend : " + detail;
         return new RagException(Failure.HTTP, message + " (HTTP " + status + ")", status);
     }
