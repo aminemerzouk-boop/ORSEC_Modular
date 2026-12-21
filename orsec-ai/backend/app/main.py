@@ -8,6 +8,7 @@ Generated scenario JSON remains untrusted until the desktop schema validator acc
 import json
 import os
 import time
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -45,6 +46,9 @@ CHAT_KEEP_ALIVE = _keep_alive_value(os.getenv("CHAT_KEEP_ALIVE", "0").strip() or
 MAX_SCENARIO_JSON_BYTES = 48 * 1024
 MAX_SCENARIO_EXAMPLES = 24
 MAX_SCENARIO_EXAMPLES_BYTES = 512 * 1024
+SCENARIO_GENERATION_SCHEMA = json.loads(
+    (Path(__file__).parent / "scenario_generation_schema.json").read_text(encoding="utf-8")
+)
 
 app = FastAPI(title="ORSEC local AI API", version="0.5.0")
 
@@ -280,7 +284,8 @@ def generate_scenario(request: ScenarioRequest):
         "conserve ses clés, types, version, identifiant, modules canoniques et champs non concernés. "
         "Remplace les textes génériques du modèle par un scénario concret issu de la demande : titre, aléa, description, zone, objectifs, critères de réussite et briefing/instruction de chaque étape. "
         "Ne laisse aucun texte de remplacement comme « À préciser » ou « Nouveau scénario à compléter ». "
-        "Ne crée aucune propriété inconnue. Pour chaque objet de zones, utilise uniquement id, name, posture, location, objective et éventuellement notes; "
+        "Ne crée aucune propriété inconnue. À la racine, les objectifs se trouvent dans objectives (un tableau), jamais dans objective. "
+        "Pour chaque objet de zones, utilise uniquement id, name, posture, location, objective et éventuellement notes; "
         "le nom d’un secteur se place dans name, jamais dans title. Les autres collections conservent les clés propres à leur type. "
         "exerciseOnly doit rester true. Respecte les limites de texte et la durée; garde une chronologie triée et au moins deux étapes. "
         "Utilise des identifiants uniques en minuscules. N'ajoute des références qu'à des objets présents. "
@@ -302,7 +307,7 @@ def generate_scenario(request: ScenarioRequest):
         with httpx.Client(timeout=600) as client:
             response = client.post(f"{OLLAMA_URL}/api/generate", json={
                 "model": CHAT_MODEL, "prompt": prompt, "stream": False,
-                "format": "json", "keep_alive": CHAT_KEEP_ALIVE,
+                "format": SCENARIO_GENERATION_SCHEMA, "keep_alive": CHAT_KEEP_ALIVE,
                 "options": {"temperature": 0.15, "num_predict": SCENARIO_NUM_PREDICT,
                              "num_ctx": SCENARIO_NUM_CTX},
             })

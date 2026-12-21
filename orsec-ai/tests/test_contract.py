@@ -1,6 +1,7 @@
 """Offline contract checks. All HTTP clients are replaced; no vector writes or models."""
 import json
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import httpx
@@ -46,6 +47,34 @@ def scenario_example():
 class ContractTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(main.app)
+
+    def test_generation_output_schema_stays_aligned_with_desktop_contract(self):
+        repository = Path(__file__).resolve().parents[2]
+        desktop = json.loads((repository / 'orsec-desktop/docs/SCENARIO-JSON.schema.json').read_text(encoding='utf-8'))
+        generated = main.SCENARIO_GENERATION_SCHEMA
+
+        def resolve(node):
+            if '$ref' in node:
+                return desktop['$defs'][node['$ref'].rsplit('/', 1)[-1]]
+            return node
+
+        self.assertEqual(set(generated['properties']), set(desktop['properties']))
+        self.assertEqual(set(generated['required']), set(desktop['required']))
+        self.assertFalse(generated['additionalProperties'])
+        self.assertFalse(desktop['additionalProperties'])
+        self.assertEqual(
+            set(generated['properties']['weather']['properties']),
+            set(resolve(desktop['properties']['weather'])['properties']),
+        )
+        for collection in ('modules', 'zones', 'populationGroups', 'teams', 'resources',
+                           'facilities', 'shelters', 'reports', 'events', 'missions', 'timeline'):
+            source_item = resolve(desktop['properties'][collection]['items'])
+            generated_item = generated['properties'][collection]['items']
+            self.assertEqual(set(generated_item['properties']), set(source_item['properties']), collection)
+            self.assertEqual(set(generated_item['required']), set(source_item['required']), collection)
+            self.assertFalse(generated_item['additionalProperties'], collection)
+        self.assertTrue(set(generated['properties']['timeline']['items']['properties']['completion']['properties'])
+                        <= set(resolve(desktop['$defs']['timelineStep']['properties']['completion'])['properties']))
 
     def test_unsupported_region_never_retrieves(self):
         with patch.object(main, 'retrieve') as retrieve:
@@ -113,10 +142,18 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(response.json()['scenario'], generated)
         self.assertEqual(response.json()['review_status'], 'unverified')
         self.assertEqual(response.json()['examples_used'], 1)
-        self.assertEqual(payload['format'], 'json')
+        generation_schema = payload['format']
+        self.assertIsInstance(generation_schema, dict)
+        self.assertFalse(generation_schema['additionalProperties'])
+        self.assertIn('objectives', generation_schema['properties'])
+        self.assertNotIn('objective', generation_schema['properties'])
+        zone_properties = generation_schema['properties']['zones']['items']['properties']
+        self.assertIn('name', zone_properties)
+        self.assertNotIn('title', zone_properties)
         self.assertIn('Crée un exercice fictif de test.', payload['prompt'])
         self.assertIn('Exemple fictif de crue', payload['prompt'])
         self.assertIn('EXEMPLES STRUCTURELS', payload['prompt'])
+        self.assertIn('objectives (un tableau), jamais dans objective', payload['prompt'])
         self.assertIn('Pour chaque objet de zones', payload['prompt'])
         self.assertIn('name, posture, location, objective', payload['prompt'])
         self.assertIn('jamais dans title', payload['prompt'])
