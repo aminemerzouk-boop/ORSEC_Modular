@@ -104,6 +104,9 @@ class ContractTests(unittest.TestCase):
             model.json.return_value = {'response': json.dumps(generated, ensure_ascii=False)}
             response = self.client.post('/api/scenario/generate', json={
                 'prompt': 'Crée un exercice fictif de test.', 'template': scenario_template(),
+                'examples': [example]})
+            legacy_response = self.client.post('/api/scenario/generate', json={
+                'prompt': 'Crée un exercice fictif de test.', 'template': scenario_template(),
                 'examples': [json.dumps(example, ensure_ascii=False)]})
         payload = client.return_value.__enter__.return_value.post.call_args.kwargs['json']
         self.assertEqual(response.status_code, 200)
@@ -118,6 +121,7 @@ class ContractTests(unittest.TestCase):
         self.assertIn('name, posture, location, objective', payload['prompt'])
         self.assertIn('jamais dans title', payload['prompt'])
         self.assertEqual(payload['options']['num_ctx'], main.SCENARIO_NUM_CTX)
+        self.assertEqual(legacy_response.status_code, 200)
         retrieve.assert_not_called()
         vectors.assert_not_called()
 
@@ -152,7 +156,7 @@ class ContractTests(unittest.TestCase):
         large_json = json.dumps(large_valid_example, separators=(',', ':'))
         self.assertLessEqual(len(large_json.encode('utf-8')), main.MAX_SCENARIO_JSON_BYTES)
         self.assertEqual(self.client.post('/api/scenario/generate', json={
-            'prompt': 'test', 'template': template, 'examples': [large_json] * 13}).status_code, 413)
+            'prompt': 'test', 'template': template, 'examples': [large_valid_example] * 13}).status_code, 413)
 
     def test_scenario_generation_rejects_invalid_model_json_and_reports_ollama_errors(self):
         with patch.object(main.httpx, 'Client') as client:
