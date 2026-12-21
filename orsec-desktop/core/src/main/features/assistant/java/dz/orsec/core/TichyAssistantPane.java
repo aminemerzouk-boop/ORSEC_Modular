@@ -164,7 +164,7 @@ final class TichyAssistantPane extends VBox {
             scenarioPreviewPane,
             text("Après l’enregistrement, ouvrez Simulation → Importer un scénario JSON pour prévisualiser et charger le fichier dans la session DEMO.","hint"));
         TitledPane creator=new TitledPane("Créer un scénario JSON avec l’IA locale",content);
-        creator.setId("assistant-scenario-generator");creator.setExpanded(false);
+        creator.setId("assistant-scenario-generator");creator.setExpanded(true);
         return creator;
     }
 

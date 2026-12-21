@@ -63,7 +63,8 @@ public final class ScenarioGenerationUiTest {
                 stage.show();shell.applyCss();shell.layout();
                 TabPane tabs=(TabPane)pane.lookup("#orsec-assistant-tabs");
                 tabs.getSelectionModel().select(tabs.getTabs().stream().filter(tab->tab.getText().equals("Simulation")).findFirst().orElseThrow());
-                ((TitledPane)pane.lookup("#assistant-scenario-generator")).setExpanded(true);
+                TitledPane creator=(TitledPane)pane.lookup("#assistant-scenario-generator");
+                yes(creator.isExpanded(),"scenario prompt and actions are visible by default in Assistant IA → Simulation");
             });
             run(()->{
                 ((TextArea)node("assistant-scenario-prompt")).setText("Créer un exercice fictif de crue à Constantine, en français.");
