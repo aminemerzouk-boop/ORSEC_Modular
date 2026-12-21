@@ -153,7 +153,7 @@ public final class MissionWorkspace {
  }
  if(teamIds.size()==1&&!teamIds.contains(""))admission.put("teamId",teamIds.iterator().next());
  selectionTouched=true;store(admission,true);rankDestinations();}catch(Exception e){statusLine.setText(e.getMessage());}}
- private void placeAction(OsmData.Feature f){if((moduleCode.equals(ModuleCatalog.HEALTH)||moduleCode.equals(ModuleCatalog.SHELTER))&&operator)newCentre(f.lon(),f.lat(),f.title);}
+ private void placeAction(OsmData.Feature f){if((moduleCode.equals(ModuleCatalog.HEALTH)||moduleCode.equals(ModuleCatalog.SHELTER))&&operator)newCentre(f.lon(),f.lat(),f.title());}
  private void newCentre(double lon,double lat,String title){boolean health=moduleCode.equals(ModuleCatalog.HEALTH);String kind=health?"FACILITY":"SHELTER";Record r=Record.of((health?"HOP-":"CTR-")+UUID.randomUUID().toString().substring(0,8),kind,title,role.name(),health?"OUVERT":"PRÊT","",baseline.location,0,0).put("longitude",lon).put("latitude",lat).put("area",baseline.f("area")).put("module",moduleCode);RecordEditor.show(dialog.getDialogPane().getScene().getWindow(),client,client.getState(),r,true).ifPresent(v->{try{store(v,true);}catch(Exception e){statusLine.setText(e.getMessage());}});}
  private boolean confirm(String text){Alert a=new Alert(Alert.AlertType.CONFIRMATION,text,ButtonType.YES,ButtonType.NO);a.initOwner(dialog.getDialogPane().getScene().getWindow());a.getDialogPane().getStylesheets().add(getClass().getResource("retro.css").toExternalForm());return a.showAndWait().orElse(ButtonType.NO)==ButtonType.YES;}
 }
