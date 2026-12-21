@@ -1,6 +1,6 @@
-# ORSEC document RAG (independent application)
+# ORSEC local AI: document RAG and scenario drafting
 
-Active implementation: backend/app/main.py, hybrid.py, keyword_rank.py, answering.py, common.py. Original application/config/data files and backup versions are preserved byte for byte. Empty rag.py/retrieval.py are placeholders. See ../docs/architecture/RAG_READINESS.md and AI_INTEGRATION_PLAN.md before desktop integration.
+Active implementation: backend/app/main.py, hybrid.py, keyword_rank.py, answering.py, common.py. `POST /api/ask` remains documentary RAG; `POST /api/scenario/generate` uses the local model to draft fictional scenario JSON without retrieval. Original application/config/data files and backup versions are preserved byte for byte. Empty rag.py/retrieval.py are placeholders. See ../docs/architecture/RAG_READINESS.md and AI_INTEGRATION_PLAN.md for the still-local deployment boundaries.
 
 ## Dependencies and execution
 
@@ -13,12 +13,12 @@ docker compose -f compose.yaml -f compose.rag.yaml config --quiet
 docker compose -f compose.yaml -f compose.rag.yaml build api
 # Only after the original models/images/volumes are restored and available:
 docker compose -f compose.yaml -f compose.rag.yaml up -d
-curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:8001/health
 ```
 
 compose.yaml requires locally available orsec-ollama:0.33.3 and qdrant/qdrant:v1.20.3 (pull_policy: never), with named volumes orsec-ai-models and orsec-ai-vectors. API settings: llama3.2:latest; qwen3-embedding:0.6b; orsec_tichy_dev_v3. Exact embedding dimensions are read from the runtime output/existing collection, not declared in this archive. Do not change them without migration. Original document mounts and model/vector data are absent from the archive; /health does not check models/documents or retrieval quality.
 
-API host publication remains 127.0.0.1:8000 with no authentication. Docker-internal 0.0.0.0 is not permission to publish on LAN. Host-mode development requires explicit OLLAMA_URL=http://127.0.0.1:11434, QDRANT_URL=http://127.0.0.1:6333 and COLLECTION=orsec_tichy_dev_v3; common.py otherwise defaults to v1 and Docker service DNS. Set CHAT_MODEL/EMBED_MODEL to the existing values, then `uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000`.
+API host publication defaults to 127.0.0.1:8001 (configurable with ORSEC_API_PORT; container port remains 8000) and has no authentication. Docker-internal 0.0.0.0 is not permission to publish on LAN. Host-mode development requires explicit OLLAMA_URL=http://127.0.0.1:11434, QDRANT_URL=http://127.0.0.1:6333 and COLLECTION=orsec_tichy_dev_v3; common.py otherwise defaults to v1 and Docker service DNS. Set CHAT_MODEL/EMBED_MODEL to the existing values, then `uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8001`.
 
 No ingestion runs during startup. ingest.py writes vectors and defaults to ten chunks; --preview is read-only but still needs the absent DOCX at /data/approved/tichy/ORSEC TICHY 2026.docx. Ingestion is a separate deliberate operator task. Keep original document IDs/hashes, collection names and metadata. Never run volume deletion or synthetic test writes as routine validation.
 
@@ -35,6 +35,6 @@ PowerShell: activate .venv/Scripts/Activate.ps1 and set `$env:PYTHONPATH='backen
 
 ## Intégration JavaFX du jalon courant
 
-Ce répertoire est l'unique backend IA de référence. Assistant IA → RAG documentaire appelle /api/ask et /health via un adaptateur Java asynchrone. L'ancien backend expérimental supprimé n'est pas requis et ne doit pas être restauré. Aucun code Python, modèle, collection ou réglage Compose n'a été modifié pour cette intégration.
+Ce répertoire est l'unique backend IA de référence. Assistant IA → RAG documentaire appelle /api/ask et /health; Assistant IA → Simulation appelle /api/scenario/generate pour une génération locale sans retrieval. Cette route reçoit uniquement le prompt utilisateur et un modèle de départ validé, ne lit aucun dossier ORSEC, et renvoie un brouillon non vérifié. Le desktop applique ensuite `SimulationScenario.parse`; une réponse invalide ne peut pas être enregistrée. L'ancien backend expérimental supprimé n'est pas requis et ne doit pas être restauré.
 
-Voir ../docs/RAG_INTEGRATION_GUIDE.md pour le démarrage local et les limites de /health, et ../docs/architecture/AI_INTEGRATION_PLAN.md pour les protections PC07/LAN restant à réaliser. La publication réseau reste strictement sur localhost.
+Voir ../docs/RAG_INTEGRATION_GUIDE.md pour le démarrage local, les contrats API et leurs limites, et ../docs/architecture/AI_INTEGRATION_PLAN.md pour les protections PC07/LAN restant à réaliser. La publication réseau reste strictement sur localhost.

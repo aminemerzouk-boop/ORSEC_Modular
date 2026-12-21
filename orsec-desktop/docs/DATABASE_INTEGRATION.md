@@ -1,14 +1,14 @@
 # PostgreSQL dans le prototype
 
-## Connexion de PC07
+## Configuration du service partagé
 
-1. Créer une base PostgreSQL 14 ou supérieure vide, par exemple orsec_tichy. Le serveur PostgreSQL doit être démarré.
-2. Copier database.properties.example vers database.properties sur PC07. Saisir l’URL JDBC, l’utilisateur et son mot de passe. Pour Supabase, utiliser les paramètres de connexion PostgreSQL du projet et le paramètre SSL fourni par le service.
-3. Sur une base vide, lancer INIT-POSTGRES-WINDOWS.bat. Sur Linux, lancer ./INIT-POSTGRES-LINUX.sh. Le programme installe le schéma fourni et ses 50 tables avec les contraintes corrigées.
-4. Si le schéma fourni est déjà installé, conserver les données et lancer directement l’application. Un correctif ciblé traite les deux contraintes de personnes facultatives.
-5. Lancer SEED-POSTGRES-WINDOWS.bat pour charger le profil de présentation, puis RUN-PRESENTATION-PC07.bat. Sur Linux, utiliser ./INIT-POSTGRES-LINUX.sh seed puis ./RUN-LINUX.sh PC07 --presentation.
-6. Ouvrir les autres postes avec les lanceurs RUN-PRESENTATION-PC01.bat à PC06, sur le même réseau. Ils continuent à communiquer avec PC07. Seul PC07 a besoin de la connexion PostgreSQL.
-7. PC07 → Serveur indique le moteur de stockage actif. Sans configuration PostgreSQL, le profil de présentation fonctionne dans ses fichiers locaux.
+1. Créer une base PostgreSQL 14 ou supérieure vide, par exemple `orsec_tichy`. Le serveur PostgreSQL doit être démarré.
+2. Sur l’ordinateur qui héberge le service ORSEC, copier `database.properties.example` vers `database.properties` à la racine de `orsec-desktop`. Saisir l’URL JDBC, l’utilisateur et son mot de passe. Pour Supabase, utiliser les paramètres de connexion PostgreSQL du projet et le paramètre SSL fourni par le service. Ne pas placer ce fichier sur les clients ni l’ajouter au dépôt.
+3. Sur une base vide, lancer `INIT-POSTGRES-WINDOWS.bat`. Sur Linux, lancer `./INIT-POSTGRES-LINUX.sh`. Le programme installe le schéma fourni. Exécuter l’initialisation une seule fois pour chaque base.
+4. Si le schéma fourni est déjà installé, conserver les données et ne pas le réinitialiser. Un correctif ciblé traite les deux contraintes de personnes facultatives.
+5. Démarrer le serveur partagé sur l’hôte avec `START-ORSEC-SERVICE.bat` ou `./START-ORSEC-SERVICE-LINUX.sh`. Le service ORSEC est commun aux 14 clients de module; il remplace l’ancien serveur PC07. Pour l’environnement de présentation isolé, utiliser `START-TEACHER-DEMO.bat` et suivre [`TEACHER-DEMO-GUIDE.md`](../TEACHER-DEMO-GUIDE.md).
+6. Ouvrir les clients nécessaires avec les lanceurs `RUN-<MODULE>.bat` ou `./RUN-LINUX.sh <module-slug>` en suivant [`README.md`](../README.md). Les comptes, profils et affectations de modules se gèrent dans le client Secrétariat général. Les clients utilisent le service partagé; seul l’hôte du service a besoin de `database.properties`.
+7. La page **Serveur** du module Secrétariat général indique le moteur de stockage actif. Sans configuration PostgreSQL, le service utilise son stockage local; les clients conservent leurs caches SQLite et leurs files hors ligne.
 
 ## Données et cohérence
 

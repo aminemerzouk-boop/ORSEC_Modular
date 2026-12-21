@@ -244,10 +244,18 @@ final class TerritoryAtlas extends VBox {
             d.getDialogPane().setContent(output(f.attributes,12));d.getDialogPane().setPrefWidth(580);d.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
             d.getDialogPane().getStylesheets().add(getClass().getResource("retro.css").toExternalForm());d.showAndWait();}));
         if(pick!=null&&(!roadsOnly||f.layer.file().contains("routes")))actions.getChildren().add(button("Utiliser cet objet",()->pick.accept(new Place(name(f),key(f),anchorX,anchorY))));
-        else if(client!=null&&ServerEngine.allowed(role,f.layer.file().contains("routes")?"ROAD":NOTE))
+        else if(client!=null&&canCreate(f.layer.file().contains("routes")?"ROAD":NOTE))
             actions.getChildren().addAll(button("Modifier la fiche",()->editFeature(f,false)),button("Corriger un sommet",()->editFeature(f,true)));
         schedule();
     }
+
+    private boolean canCreate(String kind){
+        if(client==null)return false;
+        if(client.localOnly())return client.allowsLocalFixture(kind);
+        Record draft=Record.of("POLICY-CHECK",kind,"Autorisation",role.name(),Catalog.states(kind).get(0),"",territory.getValue(),0,0);
+        return PermissionPolicy.canWrite(client.session(),client.createOperation(draft),client.getState());
+    }
+
     private void editFeature(Feature f,boolean correct){
         Record old=edit(f);boolean road=f.layer.file().contains("routes");
         Record next=old==null?Record.of(key(f),road?"ROAD":NOTE,f.title,role.name(),road?"INCONNUE":"SIGNALÉ","",territory.getValue(),0,0):old.copy();
@@ -276,7 +284,7 @@ final class TerritoryAtlas extends VBox {
                 next.put("latitude",ny).put("longitude",nx);
             }
             if(road)next.put("osmId",f.id).put("alternative",alternate.getText().trim());
-            String error=ServerEngine.validateDraft(client.getState(),role,next,old==null);TichyPlan.check(error.isBlank(),error);
+            String error=ServerEngine.validateDraft(client.getState(),client,next,old==null);TichyPlan.check(error.isBlank(),error);
             save(client,role,next,old,changed);state=client.getState();select(geometry(originals.get(sourceKey(f))),anchorX,anchorY);});
     }
     void refresh(){if(client==null)return;State latest=client.getState();String k=latest.revision+"/"+client.queued();

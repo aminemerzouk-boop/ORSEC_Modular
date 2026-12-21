@@ -109,19 +109,20 @@ final class DemoDataset {
         Record plan=PlanWorkshop.draft("Exercice fictif · concertation inondation","Inondations");
         plan.id="DEMO-SG-TICHY";plan.put("inventoryScope",run.id).put("scope","Commune de Tichy · exercice fictif").put("reason","Examiner une objection du conducteur sanitaire avant la diffusion.").put("due",java.time.LocalDate.now().plusDays(2));s.records.put(plan.id,plan);
         for(Record m:PlanWorkshop.modules(s,plan)){
-            String code=m.f("code");Role post=Role.valueOf(m.f("post"));
-            Record f=PlanWorkshop.message(plan,post,PlanWorkshop.SHEET,code,"PC01",m.detail);
-            f.id="DEMO-FICHE-"+code;
-            f.put("inventory",PlanWorkshop.inventory(s,post,run.id)).put("means","Exercice · moyens de "+post+" soumis à confirmation avant engagement.");
-            for(int i=0;i<3;i++)f.put("lead"+i,"Titulaire M"+code+" (fictif)").put("deputy"+i,"Suppléant M"+code+" (fictif)")
-                .put("contact"+i,"Radio exercice M"+code).put("procedure"+i,plan.f("procedure"+i));
-            if(code.equals("3"))f.put("objection","Le conducteur sanitaire signale un passage inondable sur l’itinéraire A (exercice).")
+            String measureNumber=m.f("code"),module=ModuleCatalog.moduleForMeasure(m);
+            Role actor=ModuleCatalog.executionContext(module);
+            Record f=PlanWorkshop.message(plan,actor,PlanWorkshop.SHEET,module,ModuleCatalog.GENERAL_SECRETARIAT,m.detail);
+            f.id="DEMO-FICHE-"+measureNumber;
+            f.put("inventory",PlanWorkshop.inventory(s,module,run.id)).put("means","Exercice · moyens de "+ModuleCatalog.label(module)+" soumis à confirmation avant engagement.");
+            for(int i=0;i<3;i++)f.put("lead"+i,"Titulaire "+module+" (fictif)").put("deputy"+i,"Suppléant "+module+" (fictif)")
+                .put("contact"+i,"Radio exercice "+module).put("procedure"+i,plan.f("procedure"+i));
+            if(ModuleCatalog.HEALTH.equals(module))f.put("objection","Le conducteur sanitaire signale un passage inondable sur l’itinéraire A (exercice).")
                 .put("alternative","Faire vérifier le trajet B par les travaux publics avant le départ.");
-            var svc=Portal.service(code);int ix=Integer.parseInt(code);
-            Record register=Record.of("DEMO-REG-"+code,ServiceRegister.KIND,"Fiche initiale · "+svc.shortName()+" (exercice)",post.name(),"Déclaré","Déclaration fictive à revoir en réunion.","Tichy",0,0)
-                .put("module",code).put("first",TrainingPlans.property(ix,0)).put("second",TrainingPlans.property(ix,1)).put("source","Atelier pédagogique");
+            var svc=Portal.service(module);int ix=ModuleCatalog.measureIndex(module);
+            Record register=Record.of("DEMO-REG-"+measureNumber,ServiceRegister.KIND,"Fiche initiale · "+svc.shortName()+" (exercice)",actor.name(),"Déclaré","Déclaration fictive à revoir en réunion.","Tichy",0,0)
+                .put("module",module).put("first",TrainingPlans.property(ix,0)).put("second",TrainingPlans.property(ix,1)).put("source","Atelier pédagogique");
             s.records.put(register.id,register);f.put("specific1",register.f("first")).put("specific2",register.f("second"));
-            if(code.equals("3"))f.put("routeA",TerritoryData.load(TerritoryData.TICHY.get(1)).join().get(0).key);
+            if(ModuleCatalog.HEALTH.equals(module))f.put("routeA",TerritoryData.load(TerritoryData.TICHY.get(1)).join().get(0).key);
             s.records.put(f.id,f);
         }
     }

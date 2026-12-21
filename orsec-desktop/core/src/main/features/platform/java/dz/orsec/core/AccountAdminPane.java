@@ -1,6 +1,5 @@
 package dz.orsec.core;
 
-import dz.orsec.core.Domain.Role;
 import javafx.application.Platform;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
@@ -11,7 +10,7 @@ import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
-/** PC07 administrator account provisioning; profile, post and module assignment stay independent. */
+/** Account provisioning by security profile and module assignment, with no PC post selector. */
 final class AccountAdminPane extends BorderPane {
     private final ClientService client;
     private final TableView<AccountService.AccountSummary> table = new TableView<>();
@@ -20,8 +19,8 @@ final class AccountAdminPane extends BorderPane {
     private final PasswordField password = new PasswordField();
     private final PasswordField passwordConfirm = new PasswordField();
     private final ComboBox<SecurityProfile> profile = new ComboBox<>(FXCollections.observableArrayList(SecurityProfile.values()));
-    private final ComboBox<Role> post = new ComboBox<>(FXCollections.observableArrayList(Role.values()));
     private final TextField organization = new TextField();
+    private final ComboBox<String> personnelModule = new ComboBox<>();
     private final ComboBox<AccountService.PersonnelChoice> personnel = new ComboBox<>();
     private final CheckBox active = new CheckBox("Compte actif");
     private final VBox moduleOptions = new VBox(5);
@@ -34,11 +33,11 @@ final class AccountAdminPane extends BorderPane {
     private long personnelLoadGeneration;
 
     AccountAdminPane(ClientService client) {
-        this.client = client;
+        this.client = Objects.requireNonNull(client);
         setPadding(new Insets(14));
-        Label title = new Label("Comptes individuels · PC07");
+        Label title = new Label("Comptes individuels · affectations par module");
         title.getStyleClass().add("page-title");
-        Label explanation = new Label("Le profil Cahier détermine les capacités, le poste PC01–PC07 identifie l’organisme opérationnel, et les modules sont affectés séparément selon le catalogue des postes et profils.");
+        Label explanation = new Label("Le profil de sécurité définit les capacités du compte. Les accès opérationnels se gèrent par affectation aux modules ORSEC; aucun rôle de poste n’est stocké.");
         explanation.setWrapText(true);
         status.getStyleClass().add("insight");
         configureTable();
@@ -62,7 +61,7 @@ final class AccountAdminPane extends BorderPane {
         setCenter(root);
         table.getSelectionModel().selectedItemProperty().addListener((obs, before, row) -> select(row));
         profile.valueProperty().addListener((obs, before, value) -> profileChanged(value));
-        post.valueProperty().addListener((obs, before, value) -> postChanged(value));
+        personnelModule.valueProperty().addListener((obs, before, value) -> loadPersonnelOptions(pendingPersonnelId));
         loadAccounts();
         clearForm();
     }
@@ -72,9 +71,9 @@ final class AccountAdminPane extends BorderPane {
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_ALL_COLUMNS);
         TableColumn<AccountService.AccountSummary, String> user = new TableColumn<>("Utilisateur");
         user.setCellValueFactory(row -> new javafx.beans.property.SimpleStringProperty(row.getValue().username()));
-        TableColumn<AccountService.AccountSummary, String> identity = new TableColumn<>("Identité / poste");
+        TableColumn<AccountService.AccountSummary, String> identity = new TableColumn<>("Identité / modules");
         identity.setCellValueFactory(row -> new javafx.beans.property.SimpleStringProperty(
-            row.getValue().displayName() + " · " + row.getValue().post().name()));
+            row.getValue().displayName() + " · " + row.getValue().modules().size() + " module(s)"));
         TableColumn<AccountService.AccountSummary, String> security = new TableColumn<>("Profil / état");
         security.setCellValueFactory(row -> new javafx.beans.property.SimpleStringProperty(
             row.getValue().profile().label() + " · " + (row.getValue().active() ? "Actif" : "Désactivé")));
@@ -88,15 +87,20 @@ final class AccountAdminPane extends BorderPane {
         password.setPromptText("Au moins 12 caractères");
         passwordConfirm.setPromptText("Confirmer le mot de passe");
         profile.setMaxWidth(Double.MAX_VALUE);
-        post.setMaxWidth(Double.MAX_VALUE);
         organization.setText(AccountService.PARTNER_ORGANIZATION);
         organization.setEditable(false);
         organization.setDisable(true);
-        personnel.setPromptText("Sélectionnez une fiche du PC02 ou PC04");
+        personnelModule.getItems().setAll(ModuleCatalog.RESCUE, ModuleCatalog.HEALTH);
+        personnelModule.setConverter(new javafx.util.StringConverter<>() {
+            @Override public String toString(String code) { return code == null ? "" : ModuleCatalog.label(code); }
+            @Override public String fromString(String value) { return null; }
+        });
+        personnelModule.setMaxWidth(Double.MAX_VALUE);
+        personnel.setPromptText("Sélectionnez une fiche du module choisi");
         personnel.setMaxWidth(Double.MAX_VALUE);
         personnel.setConverter(new javafx.util.StringConverter<>() {
             @Override public String toString(AccountService.PersonnelChoice choice) {
-                return choice == null ? "" : choice.name() + " · " + choice.id() + " · " + choice.post().name();
+                return choice == null ? "" : choice.name() + " · " + choice.id() + " · " + ModuleCatalog.label(choice.module());
             }
             @Override public AccountService.PersonnelChoice fromString(String value) { return null; }
         });
@@ -113,12 +117,12 @@ final class AccountAdminPane extends BorderPane {
             heading("IDENTITÉ INDIVIDUELLE"), labeled("Nom d’utilisateur *", username),
             labeled("Nom affiché *", displayName), labeled("Mot de passe *", password),
             labeled("Confirmation du mot de passe *", passwordConfirm),
-            heading("ATTRIBUTS DISTINCTS"), labeled("Profil de sécurité du Cahier *", profile),
-            labeled("Poste opérationnel PC01–PC07 *", post), labeled("Modules affectés *", moduleOptions),
-            labeled("Fiche personnel vérifiée (Opérateur PC02/PC04)", personnel),
-            labeled("Organisme partenaire", organization),
-            active, save,
-            new Label("Les mots de passe sont hachés côté PC07; un mot de passe vide en modification conserve l’existant. Une modification de compte révoque ses sessions actives."));
+            heading("PROFIL ET MODULES"), labeled("Profil de sécurité *", profile),
+            labeled("Modules affectés *", moduleOptions),
+            labeled("Module de rattachement de la fiche personnel", personnelModule),
+            labeled("Fiche personnel vérifiée (Opérateur)", personnel),
+            labeled("Organisme partenaire", organization), active, save,
+            new Label("Les mots de passe sont hachés côté service. Un mot de passe vide en modification conserve l’existant; toute modification révoque les sessions actives."));
         return box;
     }
 
@@ -129,40 +133,20 @@ final class AccountAdminPane extends BorderPane {
     }
 
     private VBox labeled(String text, javafx.scene.Node field) {
-        VBox wrapper = new VBox(4, new Label(text), field);
-        return wrapper;
+        return new VBox(4, new Label(text), field);
     }
 
     private void profileChanged(SecurityProfile value) {
         if (loadingForm || value == null) return;
-        if (value == SecurityProfile.PARTENAIRE_HUMANITAIRE) {
-            post.setValue(Role.PC06);
-            post.setDisable(true);
-            organization.setDisable(false);
-            organization.setText(AccountService.PARTNER_ORGANIZATION);
-        } else {
-            post.setDisable(false);
-            organization.setText("");
-            organization.setDisable(true);
-        }
-        boolean personnelAllowed = value == SecurityProfile.OPERATEUR && post.getValue() != null
-            && Set.of(Role.PC02, Role.PC04).contains(post.getValue());
+        boolean partner = value == SecurityProfile.PARTENAIRE_HUMANITAIRE;
+        organization.setDisable(!partner);
+        organization.setText(partner ? AccountService.PARTNER_ORGANIZATION : "");
+        boolean personnelAllowed = value == SecurityProfile.OPERATEUR;
         personnel.setDisable(!personnelAllowed);
-        rebuildModules(ModuleCatalog.defaultFor(value, post.getValue()));
+        personnelModule.setDisable(!personnelAllowed);
+        rebuildModules(ModuleCatalog.defaultFor(value));
         if (personnelAllowed) loadPersonnelOptions(pendingPersonnelId);
         else clearPersonnelOptions();
-    }
-
-    private void postChanged(Role value) {
-        if (loadingForm || value == null || profile.getValue() == null) return;
-        rebuildModules(ModuleCatalog.defaultFor(profile.getValue(), value));
-        if (profile.getValue() == SecurityProfile.OPERATEUR && Set.of(Role.PC02, Role.PC04).contains(value)) {
-            personnel.setDisable(false);
-            loadPersonnelOptions(pendingPersonnelId);
-        } else {
-            personnel.setDisable(true);
-            clearPersonnelOptions();
-        }
     }
 
     private void clearPersonnelOptions() {
@@ -173,32 +157,33 @@ final class AccountAdminPane extends BorderPane {
     }
 
     private void loadPersonnelOptions(String selectedId) {
-        Role requestedPost = post.getValue();
-        if (profile.getValue() != SecurityProfile.OPERATEUR || requestedPost == null
-            || !Set.of(Role.PC02, Role.PC04).contains(requestedPost)) {
-            clearPersonnelOptions();
+        SecurityProfile chosenProfile = profile.getValue();
+        String requestedModule = personnelModule.getValue();
+        if (loadingForm || chosenProfile != SecurityProfile.OPERATEUR || requestedModule == null
+            || !selectedModules().contains(requestedModule)) {
+            if (chosenProfile != SecurityProfile.OPERATEUR) clearPersonnelOptions();
+            else { personnel.getItems().clear(); personnel.setValue(null); }
             return;
         }
         pendingPersonnelId = Objects.toString(selectedId, "");
         long requestId = ++personnelLoadGeneration;
         CompletableFuture.supplyAsync(() -> {
-            try { return client.personnelChoices(requestedPost); }
+            try { return client.personnelChoices(requestedModule); }
             catch (IOException error) { throw new RuntimeException(error); }
         }).whenComplete((rows, error) -> Platform.runLater(() -> {
             if (requestId != personnelLoadGeneration || profile.getValue() != SecurityProfile.OPERATEUR
-                || post.getValue() != requestedPost) return;
+                || !Objects.equals(personnelModule.getValue(), requestedModule)) return;
             if (error != null) {
-                personnel.getItems().clear();
-                personnel.setValue(null);
+                personnel.getItems().clear(); personnel.setValue(null);
                 status.setText("Fiches personnel indisponibles · " + message(error));
                 return;
             }
             personnel.getItems().setAll(rows);
-            AccountService.PersonnelChoice selected = rows.stream()
+            AccountService.PersonnelChoice selectedChoice = rows.stream()
                 .filter(choice -> choice.id().equals(pendingPersonnelId)).findFirst().orElse(null);
-            personnel.setValue(selected);
-            if (!pendingPersonnelId.isBlank() && selected == null) {
-                status.setText("La fiche personnel précédemment liée n’est plus disponible; choisissez une fiche valide ou retirez le lien.");
+            personnel.setValue(selectedChoice);
+            if (!pendingPersonnelId.isBlank() && selectedChoice == null) {
+                status.setText("La fiche personnel précédente n’est plus disponible dans ce module; choisissez une fiche valide ou retirez le lien.");
             }
         }));
     }
@@ -207,41 +192,41 @@ final class AccountAdminPane extends BorderPane {
         moduleOptions.getChildren().clear();
         moduleChecks.clear();
         SecurityProfile chosenProfile = profile.getValue();
-        Role chosenPost = post.getValue();
-        if (chosenProfile == null || chosenPost == null) return;
+        if (chosenProfile == null) return;
         Set<String> selected = new HashSet<>(selectedCodes == null ? List.of() : selectedCodes);
-        List<String> codes = ModuleCatalog.allowedFor(chosenProfile, chosenPost).stream().sorted().toList();
-        for (String code : codes) {
-            String label = moduleLabel(code);
-            CheckBox check = new CheckBox(code + " · " + label);
+        for (ModuleCatalog.Module module : ModuleCatalog.modules()) {
+            String code = module.code();
+            if (!ModuleCatalog.allowedFor(chosenProfile).contains(code)) continue;
+            CheckBox check = new CheckBox(module.label());
+            check.setUserData(code);
             check.setSelected(selected.contains(code));
+            check.selectedProperty().addListener((obs, before, value) -> {
+                if (value && moduleOptions.getChildren().size() > 0 &&
+                    (ModuleCatalog.RESCUE.equals(personnelModule.getValue()) || ModuleCatalog.HEALTH.equals(personnelModule.getValue()))) {
+                    loadPersonnelOptions(pendingPersonnelId);
+                }
+            });
             moduleChecks.add(check);
             moduleOptions.getChildren().add(check);
         }
         moduleOptions.setPadding(new Insets(5));
-        moduleOptions.setMaxHeight(240);
+        moduleOptions.setMaxHeight(270);
     }
 
-    private String moduleLabel(String code) {
-        if (code.startsWith("TICHY_MEASURE_")) {
-            try {
-                int measure = Integer.parseInt(code.substring(code.length() - 2));
-                return "Mesure Tichy · " + TichyPlan.baseMeasure(TichyPlan.REFERENCE, measure).title;
-            } catch (RuntimeException ignored) { return "Mesure territoriale"; }
-        }
-        return ModuleCatalog.modules().stream().filter(module -> module.code().equals(code))
-            .map(ModuleCatalog.Module::label).findFirst().orElse("Module ORSEC");
+    private List<String> selectedModules() {
+        return moduleChecks.stream().filter(CheckBox::isSelected)
+            .map(check -> Objects.toString(check.getUserData(), "")).filter(value -> !value.isBlank()).toList();
     }
 
     private void loadAccounts() {
-        status.setText("Chargement des comptes PC07…");
+        status.setText("Chargement des comptes…");
         CompletableFuture.supplyAsync(() -> {
             try { return client.accounts(); }
             catch (IOException error) { throw new RuntimeException(error); }
         }).whenComplete((rows, error) -> Platform.runLater(() -> {
             if (error != null) { status.setText("Impossible de charger les comptes · " + message(error)); return; }
             table.getItems().setAll(rows);
-            status.setText(rows.size() + " compte(s) individuel(s) · aucun mot de passe n’est renvoyé au client.");
+            status.setText(rows.size() + " compte(s) individuel(s) · les modules affectés sont conservés sans rôle de poste.");
         }));
     }
 
@@ -252,19 +237,19 @@ final class AccountAdminPane extends BorderPane {
         username.setText(row.username());
         displayName.setText(row.displayName());
         profile.setValue(row.profile());
-        post.setValue(row.post());
         organization.setText(row.organization());
         pendingPersonnelId = row.personnelId();
         active.setSelected(row.active());
-        password.clear();
-        passwordConfirm.clear();
-        post.setDisable(row.profile() == SecurityProfile.PARTENAIRE_HUMANITAIRE);
+        password.clear(); passwordConfirm.clear();
         organization.setDisable(row.profile() != SecurityProfile.PARTENAIRE_HUMANITAIRE);
-        personnel.setDisable(row.profile() != SecurityProfile.OPERATEUR
-            || !Set.of(Role.PC02, Role.PC04).contains(row.post()));
+        personnel.setDisable(row.profile() != SecurityProfile.OPERATEUR);
+        personnelModule.setDisable(row.profile() != SecurityProfile.OPERATEUR);
         rebuildModules(row.modules());
+        String personModule = row.modules().stream()
+            .filter(code -> Set.of(ModuleCatalog.RESCUE, ModuleCatalog.HEALTH).contains(code)).findFirst().orElse(null);
+        personnelModule.setValue(personModule);
         loadingForm = false;
-        if (row.profile() == SecurityProfile.OPERATEUR && Set.of(Role.PC02, Role.PC04).contains(row.post())) {
+        if (row.profile() == SecurityProfile.OPERATEUR && personModule != null && !row.personnelId().isBlank()) {
             loadPersonnelOptions(row.personnelId());
         } else clearPersonnelOptions();
         save.setText(row.id().equals(client.session().accountId())
@@ -278,27 +263,23 @@ final class AccountAdminPane extends BorderPane {
         table.getSelectionModel().clearSelection();
         username.clear(); displayName.clear(); password.clear(); passwordConfirm.clear();
         profile.setValue(SecurityProfile.RESPONSABLE_CRISE);
-        post.setValue(client.role());
-        organization.clear(); pendingPersonnelId = ""; personnel.getItems().clear(); personnel.setValue(null); active.setSelected(true);
+        organization.clear(); pendingPersonnelId = ""; personnelModule.setValue(null);
+        personnel.getItems().clear(); personnel.setValue(null); active.setSelected(true);
         loadingForm = false;
         profileChanged(profile.getValue());
-        save.setText("Créer le compte");
-        save.setDisable(false);
+        save.setText("Créer le compte"); save.setDisable(false);
     }
 
     private void persist() {
         String secret = password.getText();
         if (!secret.equals(passwordConfirm.getText())) { status.setText("La confirmation du mot de passe ne correspond pas."); return; }
         if (selected == null && secret.isBlank()) { status.setText("Un mot de passe initial est requis pour créer le compte."); return; }
-        List<String> modules = moduleChecks.stream().filter(CheckBox::isSelected)
-            .map(check -> check.getText().substring(0, check.getText().indexOf(" · "))).toList();
         AccountService.ProvisionRequest request = new AccountService.ProvisionRequest(
-            username.getText(), displayName.getText(), secret, profile.getValue(), post.getValue(), modules,
+            username.getText(), displayName.getText(), secret, profile.getValue(), selectedModules(),
             profile.getValue() == SecurityProfile.PARTENAIRE_HUMANITAIRE ? AccountService.PARTNER_ORGANIZATION : "",
             personnel.getValue() == null ? "" : personnel.getValue().id(), active.isSelected());
         AccountService.AccountSummary target = selected;
-        password.clear(); passwordConfirm.clear();
-        save.setDisable(true);
+        password.clear(); passwordConfirm.clear(); save.setDisable(true);
         status.setText(target == null ? "Création sécurisée du compte…" : "Mise à jour du compte et révocation des sessions…");
         CompletableFuture.supplyAsync(() -> {
             try { return target == null ? client.createAccount(request) : client.updateAccount(target.id(), request); }
@@ -306,7 +287,7 @@ final class AccountAdminPane extends BorderPane {
         }).whenComplete((row, error) -> Platform.runLater(() -> {
             save.setDisable(false);
             if (error != null) { status.setText("Enregistrement refusé · " + message(error)); return; }
-            status.setText("Compte enregistré · " + row.username() + " · " + row.profile().label() + " · " + row.post().name()
+            status.setText("Compte enregistré · " + row.username() + " · " + row.profile().label()
                 + " · " + row.modules().size() + " module(s)");
             loadAccounts();
             if (selected == target) { table.getSelectionModel().clearSelection(); selected = null; save.setText("Créer le compte"); }

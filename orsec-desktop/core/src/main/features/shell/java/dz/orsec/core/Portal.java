@@ -25,7 +25,12 @@ final class Portal {
         new Service("Transport","Point de départ","Véhicule et conducteur","Rotations et véhicules","Missions","Ressources","bus"),
         new Service("Expertise et bilan","Secteur expertisé","Rapport de constat","Évaluations et bilans","Missions","Communications","file")
     );
-    static Service service(String code){return SERVICES.get(Integer.parseInt(code)-1);}
+    static Service service(String code){
+        String module=ModuleCatalog.moduleForLegacyMeasure(code);
+        int index=ModuleCatalog.measureIndex(module);
+        if(index<1||index>SERVICES.size())throw new IllegalArgumentException("Module de service inconnu.");
+        return SERVICES.get(index-1);
+    }
     static Node icon(String key,int size){
         String path=switch(key){
             case "shield"->"M3 4 L12 1 L21 4 V11 Q20 18 12 22 Q4 18 3 11 Z M8 11 L11 14 L16 8";

@@ -5,12 +5,12 @@ import javafx.collections.*;import javafx.geometry.*;import javafx.scene.*;impor
 import java.time.*;import java.time.format.*;import java.util.*;import java.util.function.*;
 /** Domain-specific, themed and keyboard accessible forms. */
 public final class RecordEditor {
- private final Record r;private final Role role;private final State state;private final boolean create;
+ private final Record r;private final Role role;private final ClientService client;private final State state;private final boolean create;
  private final Map<String,Supplier<String>> values=new LinkedHashMap<>();
  private final Dialog<Record> dialog=new Dialog<>();private final Label error=new Label();private final TabPane tabs=new TabPane();private final List<Form> forms=new ArrayList<>();private BejaiaMap locationMap;private final Map<String,Consumer<String>> dateSetters=new HashMap<>();
- private ComboBox<String> owner,status;private Form main;
+ private ComboBox<String> owner,status,missionModule;private Form main;
  private final Map<String,CheckBox> reports=new LinkedHashMap<>();
- private RecordEditor(Window window,Role role,State state,Record record,boolean create){this.r=record.copy();this.role=role;this.state=state;this.create=create;
+ private RecordEditor(Window window,ClientService client,State state,Record record,boolean create){this.r=record.copy();this.client=Objects.requireNonNull(client);this.role=client.role();this.state=state;this.create=create;
   dialog.initOwner(window);dialog.setTitle((create?"Créer · ":"Dossier · ")+Catalog.kindName(r.kind));dialog.setHeaderText(Catalog.kindName(r.kind)+"   /   "+r.id);dialog.setResizable(true);
   dialog.getDialogPane().getStylesheets().add(RecordEditor.class.getResource("retro.css").toExternalForm());dialog.getDialogPane().getStyleClass().add("editor");
   UiKit.dialog(dialog,window,Math.min(980,UiKit.screen(window).getWidth()-32),Math.min(820,UiKit.screen(window).getHeight()-60));dialog.getDialogPane().getStyleClass().add("single-sheet-editor");
@@ -21,9 +21,18 @@ public final class RecordEditor {
   if(r.kind.equals("REPORT")&&role==Role.PC07)status.setDisable(true);
   if(r.kind.equals("ALERT"))status.setItems(FXCollections.observableArrayList("ACTIVE","LEVÉE"));
   if(r.kind.equals("MISSION")){var allowed=new ArrayList<String>();for(String s:Catalog.states("MISSION"))if(s.equals(r.status)||(create?Set.of("À AFFECTER","AFFECTÉE").contains(s):Catalog.transition(r.status,s)))allowed.add(s);status.setItems(FXCollections.observableArrayList(allowed));status.setValue(r.status);}
-  List<String> owners=r.kind.equals("MISSION")?List.of("PC02","PC03","PC04","PC05","PC06"):Arrays.stream(Role.values()).map(Enum::name).toList();
-  owner=main.choice("owner","Organisme responsable *",r.owner,owners);owner.setConverter(new StringConverter<>(){public String toString(String s){return s==null?"":s+" · "+Role.parse(s).title;}public String fromString(String s){return s;}});
-  owner.setDisable(sub||role!=Role.PC01||r.kind.equals("REPORT")||r.kind.equals("MESSAGE")||r.kind.equals("PIN"));
+  if(r.kind.equals("MISSION")){
+   List<String> owners=ModuleCatalog.MISSION_OWNER_MODULES.stream().sorted(Comparator.comparing(ModuleCatalog::label)).toList();
+   String initialModule=ModuleCatalog.missionOwner(r);if(initialModule==null)initialModule=ModuleCatalog.RESCUE;
+   missionModule=main.choice("module","Module responsable *",initialModule,owners);
+   missionModule.setConverter(new StringConverter<>(){public String toString(String s){return s==null?"":ModuleCatalog.label(s);}public String fromString(String s){return s;}});
+   missionModule.setDisable(sub||role!=Role.PC01);
+   main.full(UiKit.text("L’affectation utilise le module canonique; le contexte d’exécution historique n’est qu’un adaptateur technique.","hint"));
+  }else{
+   List<String> owners=Arrays.stream(Role.values()).map(Enum::name).toList();
+   owner=main.choice("owner","Organisme responsable *",r.owner,owners);owner.setConverter(new StringConverter<>(){public String toString(String s){return s==null?"":s+" · "+Role.parse(s).title;}public String fromString(String s){return s;}});
+   owner.setDisable(role!=Role.PC01||r.kind.equals("REPORT")||r.kind.equals("MESSAGE")||r.kind.equals("PIN"));
+  }
   if(r.kind.equals("ROAD"))main.text("location",r.f("osmId").isBlank()?"Extrémités (graphe d’exercice)":"Commune",r.location);
   else main.choice("location","Commune *",Catalog.COMMUNES.containsKey(r.location)?r.location:"Béjaïa",new ArrayList<>(Catalog.COMMUNES.keySet())).setDisable(sub);
   main.text("area","Quartier / zone précise",r.f("area")).setDisable(sub);
@@ -45,7 +54,7 @@ public final class RecordEditor {
   error.getStyleClass().add("error");error.setWrapText(true);error.setMinHeight(24);error.managedProperty().bind(error.textProperty().isNotEmpty());error.visibleProperty().bind(error.managedProperty());
   VBox demoChoices=new VBox(6);DemoMode.bind(demoChoices);VBox content=new VBox(8,demoChoices,tabs,error);content.setPadding(new Insets(8));VBox.setVgrow(tabs,Priority.ALWAYS);dialog.getDialogPane().setContent(content);
   ButtonType save=new ButtonType("Enregistrer",ButtonBar.ButtonData.OK_DONE);dialog.getDialogPane().getButtonTypes().addAll(save,new ButtonType("Annuler",ButtonBar.ButtonData.CANCEL_CLOSE));
-  if(!sub&&create){ButtonType demoType=new ButtonType("Préremplir · choisir un exemple",ButtonBar.ButtonData.OTHER);dialog.getDialogPane().getButtonTypes().add(0,demoType);Button demo=(Button)dialog.getDialogPane().lookupButton(demoType);demo.setId("fire-prefill");DemoMode.bind(demo);demo.addEventFilter(javafx.event.ActionEvent.ACTION,e->{e.consume();if(!demoChoices.getChildren().isEmpty()){demoChoices.getChildren().clear();return;}FlowPane options=new FlowPane(7,5);for(FireDemo.Choice choice:FireDemo.choices(r.kind,role)){boolean done=FireDemo.completed(choice,state);Button option=new Button((done?"✓ ":"")+choice.label()+(done?" · enregistré":""));option.setId("demo-choice-"+choice.id());option.setDisable(done);option.setTooltip(new Tooltip(done?"Déjà enregistré, y compris en attente de synchronisation":"Prépare un brouillon; Enregistrer reste nécessaire"));option.setOnAction(a->{try{Record selected=FireDemo.selected(r,choice,role,state);r.id=selected.id;r.owner=selected.owner;owner.setValue(selected.owner);fillFire();demoChoices.getChildren().clear();}catch(Exception ex){error.setText(ex.getMessage());}});options.getChildren().add(option);}demoChoices.getChildren().addAll(new Label(FireDemo.choices(r.kind,role).stream().filter(c->FireDemo.completed(c,state)).count()+" / "+FireDemo.choices(r.kind,role).size()+" déjà enregistrés · choisissez un exemple · Enregistrer reste nécessaire"),options);});}
+  if(!sub&&create){ButtonType demoType=new ButtonType("Préremplir · choisir un exemple",ButtonBar.ButtonData.OTHER);dialog.getDialogPane().getButtonTypes().add(0,demoType);Button demo=(Button)dialog.getDialogPane().lookupButton(demoType);demo.setId("fire-prefill");DemoMode.bind(demo);demo.addEventFilter(javafx.event.ActionEvent.ACTION,e->{e.consume();if(!demoChoices.getChildren().isEmpty()){demoChoices.getChildren().clear();return;}FlowPane options=new FlowPane(7,5);for(FireDemo.Choice choice:FireDemo.choices(r.kind,role)){boolean done=FireDemo.completed(choice,state);Button option=new Button((done?"✓ ":"")+choice.label()+(done?" · enregistré":""));option.setId("demo-choice-"+choice.id());option.setDisable(done);option.setTooltip(new Tooltip(done?"Déjà enregistré, y compris en attente de synchronisation":"Prépare un brouillon; Enregistrer reste nécessaire"));option.setOnAction(a->{try{Record selected=FireDemo.selected(r,choice,role,state);r.id=selected.id;r.owner=selected.owner;if(owner!=null)owner.setValue(selected.owner);String selectedModule=ModuleCatalog.missionOwner(selected);if(missionModule!=null&&selectedModule!=null)missionModule.setValue(selectedModule);fillFire();demoChoices.getChildren().clear();}catch(Exception ex){error.setText(ex.getMessage());}});options.getChildren().add(option);}demoChoices.getChildren().addAll(new Label(FireDemo.choices(r.kind,role).stream().filter(c->FireDemo.completed(c,state)).count()+" / "+FireDemo.choices(r.kind,role).size()+" déjà enregistrés · choisissez un exemple · Enregistrer reste nécessaire"),options);});}
 
   for(Form section:forms){
       VBox fields=new VBox(12);fields.getStyleClass().add("form-section");fields.getChildren().addAll(section.blocks);
@@ -55,13 +64,18 @@ public final class RecordEditor {
   dialog.getDialogPane().lookupButton(save).addEventFilter(javafx.event.ActionEvent.ACTION,e->{try{collect();validate();}catch(Exception ex){error.setText(ex.getMessage());e.consume();}});
   dialog.setResultConverter(b->b==save?r:null);
  }
- public static Optional<Record> show(Window w,Role role,State s,Record r,boolean create){return new RecordEditor(w,role,s,r,create).dialog.showAndWait();}
+ public static Optional<Record> show(Window w,ClientService client,State s,Record r,boolean create){return new RecordEditor(w,client,s,r,create).dialog.showAndWait();}
  private void collect(){values.forEach((k,v)->{String x=v.get();switch(k){case "title"->r.title=x.trim();case "status"->r.status=x;case "owner"->r.owner=x;case "location"->r.location=x;case "detail"->r.detail=x;case "number"->r.number=Integer.parseInt(x);case "capacity"->r.capacity=Integer.parseInt(x);default->r.put(k,x);}});
-  if(r.kind.equals("MISSION")&&role==Role.PC01&&!create){Record original=state.get(r.id);if(original!=null){r.number=original.number;for(String key:List.of("departure","arrival","result","report","reason","progress"))r.put(key,original.f(key));}}
+  if(r.kind.equals("MISSION")){
+   String canonical=ModuleCatalog.canonicalCode(r.f("module"));
+   if(canonical==null||!ModuleCatalog.isMissionOwner(canonical))throw new IllegalArgumentException("Sélectionnez un module responsable de mission.");
+   r.put("module",canonical);r.owner=ModuleCatalog.executionContext(canonical).name();
+   if(role==Role.PC01&&!create){Record original=state.get(r.id);if(original!=null){r.number=original.number;for(String key:List.of("departure","arrival","result","report","reason","progress"))r.put(key,original.f(key));}}
+  }
   if(r.kind.equals("EVENT"))r.put("reports",String.join(",",reports.entrySet().stream().filter(e->e.getValue().isSelected()).map(Map.Entry::getKey).toList()));
  }
  private void validate(){
-  String reason=ServerEngine.validateDraft(state,role,r,create);if(reason!=null&&!reason.isBlank())throw new IllegalArgumentException(reason);
+  String reason=ServerEngine.validateDraft(state,client,r,create);if(reason!=null&&!reason.isBlank())throw new IllegalArgumentException(reason);
   if(r.kind.equals("EVENT")&&!create){Record previous=state.get(r.id);if(previous!=null&&(previous.number!=r.number||!previous.f("severityReason").equals(r.f("severityReason")))&&(r.f("severityReason").isBlank()||previous.number!=r.number&&previous.f("severityReason").equals(r.f("severityReason"))))throw new IllegalArgumentException("Toute validation de gravité doit inclure une justification nouvelle et non vide.");}
   if(r.title.isBlank())throw new IllegalArgumentException("Indiquez un intitulé.");
   if(r.kind.equals("EVENT")&&r.f("orsec").equals("Oui")&&(r.f("authority").isBlank()||r.f("decisionRef").isBlank()||r.f("decisionAt").isBlank()))throw new IllegalArgumentException("Complétez l'autorité, la référence et la date de la décision ORSEC.");
@@ -116,7 +130,7 @@ public final class RecordEditor {
    f.full(locate);
    f.full(map);return;
   }BejaiaMap map=new BejaiaMap();locationMap=map;map.setPrefHeight(160);map.setMinHeight(100);map.render(state,Set.of("EVENT","MISSION","FACILITY","SHELTER"));double[] pos=BejaiaMap.position(r,state);if(pos!=null)map.focus(pos[0],pos[1]);Label hint=new Label("Choisir un lieu proposé ou placer précisément le dossier sur la carte.");Button place=new Button("Placer le dossier");place.setOnAction(e->{hint.setText("Cliquez sur la position souhaitée.");map.placeNext((lon,lat)->{setField("longitude",Double.toString(lon));setField("latitude",Double.toString(lat));r.put("longitude",lon).put("latitude",lat);State preview=state.copy();preview.records.put(r.id,r.copy());map.render(preview,Set.of(r.kind,"EVENT","FACILITY","SHELTER"));hint.setText("GPS sélectionné; enregistrer le dossier pour le partager.");});});place.setTooltip(new Tooltip(hint.getText()));f.full(place);f.full(map);}
- private void fillFire(){try{if(r.kind.equals("MISSION"))r.owner=owner.getValue();Record filled=FireDemo.prefill(r,role,state);if(create&&r.kind.equals("MISSION")&&AppPaths.fire()){String id="DEMO-MIS-"+filled.owner;if(state.get(id)==null)r.id=id;}
+ private void fillFire(){try{if(r.kind.equals("MISSION")){String selected=ModuleCatalog.canonicalCode(missionModule.getValue());if(selected==null)selected=ModuleCatalog.RESCUE;r.put("module",selected);r.owner=ModuleCatalog.executionContext(selected).name();}Record filled=FireDemo.prefill(r,role,state);if(filled.kind.equals("MISSION")){String selected=ModuleCatalog.missionOwner(filled);if(selected==null)selected=ModuleCatalog.canonicalCode(r.f("module"));if(selected==null)selected=ModuleCatalog.RESCUE;filled.put("module",selected);filled.owner=ModuleCatalog.executionContext(selected).name();if(missionModule!=null)missionModule.setValue(selected);}if(create&&r.kind.equals("MISSION")&&AppPaths.fire()){String id="DEMO-MIS-"+filled.owner;if(state.get(id)==null)r.id=id;}
   for(String key:values.keySet()){String value=switch(key){case "title"->filled.title;case "status"->filled.status;case "owner"->filled.owner;case "location"->filled.location;case "detail"->filled.detail;case "number"->Integer.toString(filled.number);case "capacity"->Integer.toString(filled.capacity);default->filled.f(key);};setField(key,value);}
   for(String key:List.of("locationRef"))if(!filled.f(key).isBlank())r.put(key,filled.f(key));r.fields.remove("photo");r.fields.remove("photoName");Set<String> linked=Catalog.ids(filled.f("reports"));reports.forEach((id,cb)->cb.setSelected(linked.contains(id)));if(locationMap!=null)locationMap.focus(FireDemo.LON,FireDemo.LAT);dialog.setHeaderText(Catalog.kindName(r.kind)+" / "+r.id+" · "+(Exercise.current(state)==null?"Exercice incendie":Exercise.current(state).f("scenario")));error.setText("Prérempli pour l’exercice. Vérifiez puis Enregistrer pour transmettre.");}catch(Exception e){error.setText(e.getMessage());}}
  private Form form(String title){Form f=new Form(title);forms.add(f);return f;}

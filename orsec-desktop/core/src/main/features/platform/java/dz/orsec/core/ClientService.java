@@ -24,6 +24,7 @@ public final class ClientService {
     private static final int PORT = 4178;
 
     private final Role role;
+    private final String moduleCode;
     private final AccountSession account;
     private final Path accountDirectory;
     private final HttpClient http;
@@ -42,34 +43,43 @@ public final class ClientService {
     private final AtomicBoolean logoutStarted = new AtomicBoolean();
     private final boolean localOnly;
 
-    /** Production constructor. The session must have been issued online by PC07 over a pinned TLS connection. */
-    public ClientService(AccountSession account, String host, String fingerprint) throws IOException {
-        this.account = validateSession(account);
-        this.role = this.account.post();
+    /** Production constructor: a standalone module may use only its own assignment and cache. */
+    public ClientService(AccountSession account, String moduleCode, String host, String fingerprint) throws IOException {
+        AccountSession validated = validateSession(account);
+        String canonical = ModuleCatalog.canonicalCode(moduleCode);
+        if (canonical == null || !ModuleCatalog.canOpenModule(validated, canonical)) {
+            throw new IOException("Compte non affecté au module demandé.");
+        }
+        this.moduleCode = canonical;
+        this.account = validated.withModuleContext(canonical);
+        this.role = ModuleCatalog.executionContext(canonical);
         this.localOnly = false;
         this.host = TlsPinStore.normalizeHost(host);
         this.pinnedFingerprint = TlsSupport.normalizeFingerprint(fingerprint);
         accountDirectory = AppPaths.data().resolve("accounts").resolve(this.account.accountId());
         Files.createDirectories(accountDirectory);
         restrictPrivateDirectory(accountDirectory);
-        dbFile = accountDirectory.resolve(role.name().toLowerCase(Locale.ROOT) + ".sqlite");
+        dbFile = accountDirectory.resolve(this.moduleCode + ".sqlite");
+        migrateLegacyCache(role);
         http = pinnedHttp(this.host, PORT, pinnedFingerprint);
-        mediaArchive = new MediaArchiveClient(accountDirectory, this.host, PORT, pinnedFingerprint, account.token(), this::authenticationRejected);
+        mediaArchive = new MediaArchiveClient(accountDirectory, this.host, PORT, pinnedFingerprint,
+            this.account.token(), this.moduleCode, this::authenticationRejected);
         resolveExerciseFile();
         load();
-        forcedOffline = Files.exists(offlineFile());
-        if (forcedOffline) last = "Hors ligne · session déjà authentifiée · cache du compte conservé";
+        forcedOffline = Files.exists(offlineFile()) || account != null && Files.exists(legacyRoleOfflineFile());
+        if (forcedOffline) last = "Hors ligne · session déjà authentifiée · cache du module conservé";
     }
 
-    /** Local-only adapter retained for domain/UI fixtures; it can never contact PC07 or authenticate. */
+    /** Local-only adapter retained for domain/UI fixtures; it can never contact the shared service. */
     @Deprecated
     public ClientService(Role role) {
         this.account = null;
         this.role = Objects.requireNonNull(role, "role");
+        this.moduleCode = ModuleCatalog.legacyModuleFor(role);
         this.localOnly = true;
         this.host = "127.0.0.1";
         this.accountDirectory = AppPaths.data().resolve("local-fixtures").resolve(role.name().toLowerCase(Locale.ROOT));
-        this.dbFile = accountDirectory.resolve(role.name().toLowerCase(Locale.ROOT) + ".sqlite");
+        this.dbFile = accountDirectory.resolve(moduleCode + ".sqlite");
         this.http = null;
         this.mediaArchive = null;
         try { Files.createDirectories(accountDirectory); restrictPrivateDirectory(accountDirectory); resolveExerciseFile(); load(); }
@@ -123,9 +133,9 @@ public final class ClientService {
             return JsonParser.parseString(new String(response.body(), StandardCharsets.UTF_8)).getAsJsonObject();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IOException("Connexion PC07 interrompue.", e);
+            throw new IOException("Connexion au service ORSEC interrompue.", e);
         } catch (RuntimeException e) {
-            if (e instanceof IllegalArgumentException) throw new IOException("Réponse PC07 invalide.", e);
+            if (e instanceof IllegalArgumentException) throw new IOException("Réponse du service ORSEC invalide.", e);
             throw e;
         }
     }
@@ -144,7 +154,7 @@ public final class ClientService {
     }
 
     private static IOException responseException(HttpResponse<byte[]> response) {
-        String detail = "Connexion refusée par PC07 (HTTP " + response.statusCode() + ").";
+        String detail = "Connexion refusée par le service ORSEC (HTTP " + response.statusCode() + ").";
         try {
             JsonObject body = JsonParser.parseString(new String(response.body(), StandardCharsets.UTF_8)).getAsJsonObject();
             if (body.has("detail")) detail = body.get("detail").getAsString();
@@ -156,16 +166,30 @@ public final class ClientService {
         if (account == null || account.token() == null || account.token().length() < 32
             || account.token().length() > 256 || account.accountId() == null
             || !account.accountId().matches("[A-Fa-f0-9-]{36}") || account.username() == null
-            || account.profile() == null || account.post() == null || account.expiresAt() <= System.currentTimeMillis()
-            || !ModuleCatalog.assignmentValid(account.profile(), account.post(), account.modules())) {
-            throw new IOException("Session PC07 invalide ou expirée; une connexion en ligne est requise.");
+            || account.profile() == null || account.expiresAt() <= System.currentTimeMillis()
+            || !ModuleCatalog.assignmentValid(account.profile(), account.modules())) {
+            throw new IOException("Session invalide ou expirée; une connexion en ligne est requise.");
         }
         return account;
     }
 
+    /** Internal adapter consumed by legacy domain validators; not an account role. */
     public Role role() { return role; }
+    public String moduleCode() { return moduleCode; }
+    public String moduleLabel() { return ModuleCatalog.label(moduleCode); }
+    public Operation createOperation(Record record) {
+        if (localOnly) return Operation.createLocalFixture(role, record);
+        return Operation.create(moduleCode, record);
+    }
+    public Operation editOperation(Record record, int previousVersion) {
+        if (localOnly) return Operation.editLocalFixture(role, record, previousVersion);
+        return Operation.edit(moduleCode, record, previousVersion);
+    }
     public AccountSession session() { return account; }
     public boolean localOnly() { return localOnly; }
+    public boolean allowsLocalFixture(String kind) {
+        return localOnly && ServerEngine.allowedForLocalFixture(role, kind);
+    }
     public boolean forcedOffline() { return forcedOffline; }
     public boolean connected() { return connected; }
     public boolean authenticationRequired() { return authenticationRequired; }
@@ -191,7 +215,7 @@ public final class ClientService {
             authenticationRequired = true;
             connected = false;
             if (mediaArchive != null) mediaArchive.logout();
-            last = "Session PC07 expirée · reconnectez-vous en ligne; le cache et les opérations déjà en attente restent conservés";
+            last = "Session service ORSEC expirée · reconnectez-vous en ligne; le cache et les opérations déjà en attente restent conservés";
             return true;
         }
         return false;
@@ -201,7 +225,7 @@ public final class ClientService {
         authenticationRequired = true;
         connected = false;
         if (mediaArchive != null) mediaArchive.logout();
-        last = "Session PC07 expirée ou révoquée · reconnectez-vous en ligne; le cache local reste disponible";
+        last = "Session service ORSEC expirée ou révoquée · reconnectez-vous en ligne; le cache local reste disponible";
     }
 
     public synchronized String status() { return last; }
@@ -227,7 +251,7 @@ public final class ClientService {
         if (localOnly && !value) { forcedOffline = false; last = "Local uniquement · aucune authentification réseau"; return; }
         try {
             if (value) { Files.createDirectories(dbFile.getParent()); Files.writeString(offlineFile(), "offline"); }
-            else Files.deleteIfExists(offlineFile());
+            else { Files.deleteIfExists(offlineFile()); if(account!=null)Files.deleteIfExists(legacyRoleOfflineFile()); }
         } catch (IOException e) { throw new IllegalStateException("Impossible de conserver l’état réseau local", e); }
         forcedOffline = value;
         if (value) { connected = false; last = "Hors ligne · session authentifiée · " + pending.size() + " en attente"; }
@@ -235,14 +259,22 @@ public final class ClientService {
 
     public synchronized void perform(Operation operation) {
         if (closed) throw new IllegalStateException("Session locale fermée; reconnectez-vous en ligne.");
-        if (sessionExpired()) throw new IllegalStateException("La session PC07 est expirée ou révoquée; reconnectez-vous en ligne avant toute nouvelle saisie. Le cache et la file existants restent conservés.");
-        if (operation == null || operation.record == null || !Objects.equals(operation.actor, role.name())) {
-            throw new IllegalArgumentException("Poste d’opération invalide.");
-        }
+        if (sessionExpired()) throw new IllegalStateException("La session service ORSEC est expirée ou révoquée; reconnectez-vous en ligne avant toute nouvelle saisie. Le cache et la file existants restent conservés.");
+        if (operation == null || operation.record == null) throw new IllegalArgumentException("Opération de module invalide.");
         if (account == null) {
-            if (!ServerEngine.allowed(role, operation.record.kind)) throw new IllegalArgumentException("Action locale non autorisée pour ce poste.");
-        } else if (!PermissionPolicy.canWrite(account, operation, local)) {
-            throw new IllegalArgumentException("Action non autorisée par le profil, le poste ou les modules affectés.");
+            if (!Objects.equals(operation.actor, role.name())) throw new IllegalArgumentException("Contexte local invalide.");
+            if (!ServerEngine.allowedForLocalFixture(role, operation.record.kind)) throw new IllegalArgumentException("Action locale non autorisée.");
+        } else {
+            // Existing domain editors still construct Role-tagged drafts. Normalize once at the
+            // authenticated boundary so only the module slug is queued or sent over the wire.
+            if (Objects.equals(operation.actor, role.name())) { operation.actor = moduleCode; operation.module = moduleCode; }
+            if (!Objects.equals(operation.actor, moduleCode) || !Objects.equals(operation.module, moduleCode)
+                || !ModuleCatalog.canOpenModule(account, moduleCode)) {
+                throw new IllegalArgumentException("L’opération ne correspond pas au module lancé.");
+            }
+            if (!PermissionPolicy.canWrite(this.account, operation, local)) {
+                throw new IllegalArgumentException("Action non autorisée par le profil ou les modules affectés.");
+            }
         }
         Record shown = local.get(operation.subject);
         if (operation.mode.equals("EDIT") && (shown == null || shown.version != operation.baseVersion)) {
@@ -363,7 +395,7 @@ public final class ClientService {
 
     private String sync(java.util.function.Consumer<String> transferProgress, boolean manualMediaRetry) {
         java.util.function.Consumer<String> report = transferProgress == null ? ignored -> { } : transferProgress;
-        reportProgress(report, "Connexion sécurisée et synchronisation avec PC07…");
+        reportProgress(report, "Connexion sécurisée et synchronisation avec service ORSEC…");
         synchronized (syncLock) {
             if (localOnly) { synchronized (this) { connected = false; return last = "Local uniquement · authentification réseau désactivée"; } }
             if (closed || account == null) { synchronized (this) { connected = false; return last = "Session fermée · reconnectez-vous en ligne"; } }
@@ -382,17 +414,26 @@ public final class ClientService {
                         persist(); dbFile = exerciseFile(run); pending.clear(); remote = new State(); local = new State(); load();
                         Files.createDirectories(pointer().getParent()); Files.writeString(pointer(), run);
                     } else if (run.isBlank() && !Exercise.run(remote).isBlank()) {
-                        persist(); dbFile = accountDirectory.resolve(role.name().toLowerCase(Locale.ROOT) + ".sqlite");
+                        persist(); dbFile = accountDirectory.resolve(moduleCode + ".sqlite");
                         pending.clear(); remote = new State(); local = new State(); load(); Files.deleteIfExists(pointer());
                     }
                     remote = first; rebuild(); persist(); batch = new ArrayList<>(pending); inFlight.clear(); batch.forEach(operation -> inFlight.add(operation.opId));
                     Record exercise = Exercise.current(remote);
-                    if (exercise != null && exercise.status.equals("ACTIVE") && exercise.number == 9
-                        && Set.of(Role.PC02, Role.PC05).contains(role) && !cutApplied.equals(run)
-                        && !Files.exists(dbFile.resolveSibling(role + "-cut-applied"))) {
-                        Files.writeString(dbFile.resolveSibling(role + "-cut-applied"), run); cutApplied = run;
-                        forceOffline(true); connected = false;
-                        return last = "Coupure d’exercice · travail local · reconnecter après le bilan";
+                    if (exercise != null && exercise.status.equals("ACTIVE")) {
+                        if (Exercise.custom(exercise)) {
+                            String cutKey=run+"-"+exercise.number;
+                            Path marker=dbFile.resolveSibling(moduleCode+"-cut-applied-"+exercise.number);
+                            if(Exercise.offlineModules(exercise).contains(moduleCode)&&!forcedOffline
+                                &&!cutApplied.equals(cutKey)&&!Files.exists(marker)){
+                                Files.writeString(marker,cutKey);cutApplied=cutKey;forceOffline(true);connected=false;
+                                return last="Coupure d’exercice pour "+ModuleCatalog.label(moduleCode)+" · opérations gardées dans son cache · reconnecter après l'injection";
+                            }
+                        }else if(exercise.number==9&&Set.of(Role.PC02,Role.PC05).contains(role)
+                            &&!cutApplied.equals(run)&&!Files.exists(dbFile.resolveSibling(role+"-cut-applied"))){
+                            Files.writeString(dbFile.resolveSibling(role+"-cut-applied"),run);cutApplied=run;
+                            forceOffline(true);connected=false;
+                            return last="Coupure d’exercice · travail local · reconnecter après le bilan";
+                        }
                     }
                 }
                 for (Operation operation : batch) {
@@ -423,7 +464,7 @@ public final class ClientService {
                     for (Record message : local.byKind("MESSAGE")) {
                         if (!message.id.startsWith("MODELE-") && Communications.recipients(message).contains(role.name())
                             && !Communications.has(local, message, role, "REÇU")) {
-                            Operation receipt = Operation.create(role, Communications.receipt(message, role, "REÇU"));
+                            Operation receipt = createOperation(Communications.receipt(message, role, "REÇU"));
                             if (account != null && PermissionPolicy.canWrite(account, receipt, local)) perform(receipt);
                         }
                     }
@@ -434,7 +475,7 @@ public final class ClientService {
                 MediaArchiveClient.TransferSummary mediaSummary = queuedMedia == 0 ? null
                     : AppPaths.presentation()
                         ? new MediaArchiveClient.TransferSummary(0, queuedMedia,
-                            "Mode présentation · transfert simulé uniquement, aucune photo envoyée à PC07.")
+                            "Mode présentation · transfert simulé uniquement, aucune photo envoyée à service ORSEC.")
                         : mediaArchive.flushDetailed(received, () -> !closed && !forcedOffline && !authenticationRequired,
                             manualMediaRetry, report);
                 synchronized (this) {
@@ -466,18 +507,34 @@ public final class ClientService {
                 return last = "Session expirée ou révoquée · reconnectez-vous en ligne; le cache local reste disponible";
             }
             if (response.statusCode() == 403) return last = "Accès refusé pendant la " + operation + " · session et cache conservés";
-            return last = "PC07 indisponible pendant la " + operation + " · " + pending.size() + " opération(s) locale(s) conservée(s)";
+            return last = "service ORSEC indisponible pendant la " + operation + " · " + pending.size() + " opération(s) locale(s) conservée(s)";
         }
     }
 
     public String exercise(String action, String scenario) {
-        if (closed || sessionExpired()) return "Session PC07 fermée ou expirée; reconnectez-vous en ligne.";
-        if (localOnly || account == null || role != Role.PC07 || account.profile() != SecurityProfile.ADMINISTRATEUR) return "Commande réservée à un administrateur PC07 authentifié.";
+        return exerciseRequest(action, scenario, false);
+    }
+
+    public String startExercise(SimulationScenario scenario) {
+        try { return exerciseRequest("start-json", Objects.requireNonNull(scenario).toJson(), true); }
+        catch (RuntimeException error) { return "Scénario refusé : " + Objects.toString(error.getMessage(), "validation impossible"); }
+    }
+
+    private String exerciseRequest(String action, String payload, boolean jsonBody) {
+        if (closed || sessionExpired()) return "Session service ORSEC fermée ou expirée; reconnectez-vous en ligne.";
+        if (localOnly || account == null || !moduleCode.equals(ModuleCatalog.EXPERTISE)
+            || account.profile() != SecurityProfile.ADMINISTRATEUR) return "Commande réservée à un administrateur du module Expertise et bilan.";
+        if (jsonBody && payload.getBytes(StandardCharsets.UTF_8).length > SimulationScenario.MAX_JSON_BYTES)
+            return "Scénario refusé : le fichier dépasse la limite de taille.";
         synchronized (syncLock) {
             try {
-                String path = "/api/exercise?action=" + URLEncoder.encode(action, StandardCharsets.UTF_8)
-                    + "&scenario=" + URLEncoder.encode(scenario, StandardCharsets.UTF_8);
-                HttpResponse<byte[]> response = http.send(builder(path).POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofByteArray());
+                String path = "/api/exercise?action=" + URLEncoder.encode(action, StandardCharsets.UTF_8);
+                if (!jsonBody) path += "&scenario=" + URLEncoder.encode(payload, StandardCharsets.UTF_8);
+                HttpRequest.Builder request = builder(path);
+                if (jsonBody) request.header("Content-Type", "application/json; charset=utf-8")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8));
+                else request.POST(HttpRequest.BodyPublishers.noBody());
+                HttpResponse<byte[]> response = http.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
                 if (response.statusCode() == 401) { authenticationRejected(); return last; }
                 if (response.statusCode() != 200) return "Commande refusée : HTTP " + response.statusCode() + " · " + resultDetail(response);
                 return Codec.result(response.body()).detail;
@@ -486,13 +543,14 @@ public final class ClientService {
     }
 
     public synchronized void receipt(Record message, String stage) {
-        Operation operation = Operation.create(role, Communications.receipt(message, role, stage));
+        Operation operation = createOperation(Communications.receipt(message, role, stage));
         if (account == null || PermissionPolicy.canWrite(account, operation, local)) perform(operation);
     }
 
     public String resetServer() {
-        if (closed || sessionExpired()) return "Session PC07 fermée ou expirée; reconnectez-vous en ligne.";
-        if (localOnly || account == null || role != Role.PC07 || account.profile() != SecurityProfile.ADMINISTRATEUR || !AppPaths.fire()) return "Réinitialisation réservée à l’administrateur PC07 en démonstration.";
+        if (closed || sessionExpired()) return "Session service ORSEC fermée ou expirée; reconnectez-vous en ligne.";
+        if (localOnly || account == null || !moduleCode.equals(ModuleCatalog.GENERAL_SECRETARIAT)
+            || account.profile() != SecurityProfile.ADMINISTRATEUR || !AppPaths.fire()) return "Réinitialisation réservée à l’administrateur du service en démonstration.";
         synchronized (syncLock) {
             synchronized (this) { if (!pending.isEmpty()) return "Synchronisez ou abandonnez les opérations locales avant de réinitialiser."; }
             try {
@@ -501,7 +559,7 @@ public final class ClientService {
                 return response.statusCode() == 200 ? "Exercice réinitialisé. Les autres postes doivent synchroniser."
                     : response.statusCode() == 409 ? "Utilisez Simulation : démarrer / recommencer un scénario partagé."
                     : "Action refusée : HTTP " + response.statusCode();
-            } catch (Exception e) { return "Serveur PC07 indisponible."; }
+            } catch (Exception e) { return "Serveur service ORSEC indisponible."; }
         }
     }
 
@@ -510,9 +568,10 @@ public final class ClientService {
         return GSON.fromJson(response, new com.google.gson.reflect.TypeToken<List<AccountService.AccountSummary>>() { }.getType());
     }
 
-    public List<AccountService.PersonnelChoice> personnelChoices(Role post) throws IOException {
-        if (post == null || !Set.of(Role.PC02, Role.PC04).contains(post)) return List.of();
-        JsonElement response = sendAuthenticated("GET", "/api/accounts/personnel?post=" + post.name(), null);
+    public List<AccountService.PersonnelChoice> personnelChoices(String module) throws IOException {
+        String canonical = ModuleCatalog.canonicalCode(module);
+        if (canonical == null || !Set.of(ModuleCatalog.RESCUE, ModuleCatalog.HEALTH).contains(canonical)) return List.of();
+        JsonElement response = sendAuthenticated("GET", "/api/accounts/personnel?module=" + canonical, null);
         return GSON.fromJson(response, new com.google.gson.reflect.TypeToken<List<AccountService.PersonnelChoice>>() { }.getType());
     }
 
@@ -548,7 +607,7 @@ public final class ClientService {
             if (response.statusCode() < 200 || response.statusCode() >= 300) throw responseException(response);
             return JsonParser.parseString(new String(response.body(), StandardCharsets.UTF_8));
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt(); throw new IOException("Requête PC07 interrompue.", e);
+            Thread.currentThread().interrupt(); throw new IOException("Requête service ORSEC interrompue.", e);
         }
     }
 
@@ -570,9 +629,10 @@ public final class ClientService {
     }
 
     private HttpRequest.Builder builder(String path) {
-        if (localOnly || account == null || http == null || closed || sessionExpired()) throw new IllegalStateException("Session PC07 fermée, expirée ou non authentifiée.");
+        if (localOnly || account == null || http == null || closed || sessionExpired()) throw new IllegalStateException("Session service ORSEC fermée, expirée ou non authentifiée.");
         return HttpRequest.newBuilder(endpoint(host, PORT, path)).timeout(Duration.ofSeconds(4))
             .header("Authorization", "Bearer " + account.token())
+            .header("X-ORSEC-MODULE", moduleCode)
             .header("X-ORSEC-RUN", Exercise.run(remote));
     }
 
@@ -583,8 +643,16 @@ public final class ClientService {
     }
 
     private Path pointer() { return accountDirectory.resolve("last-exercise"); }
-    private Path offlineFile() { return dbFile.resolveSibling(role + "-offline"); }
-    private Path exerciseFile(String run) { return accountDirectory.resolve("exercises").resolve(run).resolve(role.name().toLowerCase(Locale.ROOT) + ".sqlite"); }
+    private Path offlineFile() { return dbFile.resolveSibling((account==null?role.name():moduleCode)+"-offline"); }
+    private Path legacyRoleOfflineFile() { return dbFile.resolveSibling(role+"-offline"); }
+    private Path exerciseFile(String run) { return accountDirectory.resolve("exercises").resolve(run).resolve(moduleCode + ".sqlite"); }
+
+    private void migrateLegacyCache(Role actor) throws IOException {
+        // Migrate the former role cache once into that post's primary replacement module.
+        if (!moduleCode.equals(ModuleCatalog.legacyModuleFor(actor))) return;
+        Path legacy = accountDirectory.resolve(actor.name().toLowerCase(Locale.ROOT) + ".sqlite");
+        if (Files.exists(legacy) && !Files.exists(dbFile)) Files.copy(legacy, dbFile, StandardCopyOption.COPY_ATTRIBUTES);
+    }
 
     private void resolveExerciseFile() {
         try {
@@ -599,8 +667,22 @@ public final class ClientService {
     }
 
     private synchronized void load() {
-        try { dz.orsec.platform.cache.SqliteCache.load(dbFile, remote, pending); restrictPrivateFile(dbFile); rebuild(); }
-        catch (Exception e) { throw new IllegalStateException("Cache SQLite indisponible : " + e.getMessage(), e); }
+        try {
+            remote = dz.orsec.platform.cache.SqliteCache.load(dbFile, remote, pending);
+            if (account != null) {
+                boolean normalized = false;
+                for (Operation operation : pending) {
+                    if (Objects.equals(operation.actor, role.name()) || operation.module.isBlank()) {
+                        operation.actor = moduleCode;
+                        operation.module = moduleCode;
+                        normalized = true;
+                    }
+                }
+                if (normalized) persist();
+            }
+            restrictPrivateFile(dbFile);
+            rebuild();
+        } catch (Exception e) { throw new IllegalStateException("Cache SQLite indisponible : " + e.getMessage(), e); }
     }
 
     private synchronized void persist() {

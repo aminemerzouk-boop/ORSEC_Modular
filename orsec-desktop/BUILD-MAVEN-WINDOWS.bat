@@ -6,9 +6,9 @@ if errorlevel 1 exit /b 1
 call mvn -q -pl core dependency:copy-dependencies "-DoutputDirectory=%CD%\lib\windows"
 if errorlevel 1 exit /b 1
 if not exist "build\classes" mkdir "build\classes"
-for %%M in (core pc01 pc02 pc03 pc04 pc05 pc06 pc07) do (
+for %%M in (core module-secours-evacuation module-securite-publique module-sante-salubrite module-information-public module-solidarite-ravitaillement module-energie module-hebergement-provisoire module-travaux-publics module-eau-potable module-equipements-materiels module-liaison-telecommunications module-transport module-expertise-bilan module-secretariat-general) do (
  xcopy "%%M\target\classes" "build\classes" /E /I /Y >nul
  if errorlevel 1 exit /b 1
 )
-echo Built desktop and prepared the existing Windows launchers.
+echo Built shared platform service and 14 standalone module interfaces.
 endlocal

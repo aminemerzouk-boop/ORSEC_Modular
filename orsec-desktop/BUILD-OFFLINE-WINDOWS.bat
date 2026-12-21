@@ -14,7 +14,7 @@ if not exist "build\classes" mkdir "build\classes"
     echo "!src!"
   )
 
-  for %%P in (pc01 pc02 pc03 pc04 pc05 pc06 pc07) do (
+  for %%P in (module-secours-evacuation module-securite-publique module-sante-salubrite module-information-public module-solidarite-ravitaillement module-energie module-hebergement-provisoire module-travaux-publics module-eau-potable module-equipements-materiels module-liaison-telecommunications module-transport module-expertise-bilan module-secretariat-general) do (
     for /r "%%P\src\main\java" %%F in (*.java) do (
       set "src=%%F"
       set "src=!src:\=/!"
@@ -36,6 +36,6 @@ xcopy "core\src\main\resources" "build\classes" /E /I /Y >nul
 
 if errorlevel 1 exit /b 1
 
-echo BUILD OK. Launch RUN-PC07-LOCAL.bat first for Sprint 7.
+echo BUILD OK. Launch START-ORSEC-SERVICE.bat, then the desired RUN-module launcher.
 
 endlocal

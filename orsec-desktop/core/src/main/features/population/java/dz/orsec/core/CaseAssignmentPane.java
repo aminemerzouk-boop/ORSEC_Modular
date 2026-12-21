@@ -71,9 +71,9 @@ final class CaseAssignmentPane extends VBox {
                 Record link=Record.of(CaseAssignments.id(missionId,victim.id),CaseAssignments.KIND,"Affectation · "+victim.id,
                     role.name(),release?"LIBÉRÉ":"AFFECTÉ","","Tichy",0,0)
                     .put("missionId",missionId).put("patientId",victim.id).put("teamId",release?"":team.getValue().id);
-                String error=ServerEngine.validateDraft(s,role,link,old==null);
+                String error=ServerEngine.validateDraft(s,client,link,old==null);
                 TichyPlan.check(error.isBlank(),error);
-                client.perform(old==null?Operation.create(role,link):Operation.edit(role,link,old.version));
+                client.perform(old==null?client.createOperation(link):client.editOperation(link,old.version));
             }
             changed.run();refresh();
         }catch(RuntimeException e){message(window,"Répartition des cas",e.getMessage());}

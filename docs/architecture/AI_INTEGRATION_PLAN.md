@@ -35,12 +35,12 @@ HttpRagClient utilise JDK HttpClient asynchrone et Gson 2.11.0 déjà présent. 
 
 Délais par défaut : connexion 3 s, question 600 s, santé 20 s. Les valeurs sont configurables via propriétés JVM, environnement ou ai.properties. Les requêtes répétées pendant un envoi sont désactivées. L'annulation libère le poste, annule le transport client et ignore les résultats tardifs; elle ne garantit pas l'arrêt de l'inférence serveur. Il n'y a aucune nouvelle tentative POST automatique.
 
-L'historique reste en mémoire pour une session de rôle et survit à un changement de page. Seules la question courante et la région sont envoyées; aucun dossier opérationnel ni historique n'est ajouté implicitement. Une erreur conserve la question et laisse l'application utilisable. Aucune question/réponse n'est journalisée par l'adaptateur.
+L'historique reste en mémoire pour une session de module et survit à un changement de page. Seules la question courante et la région sont envoyées; aucun dossier opérationnel ni historique n'est ajouté implicitement. Une erreur conserve la question et laisse l'application utilisable. Aucune question/réponse n'est journalisée par l'adaptateur.
 
-## Déploiement local et PC07
+## Déploiement local et clients de module
 
-RagConfig n'autorise que localhost, 127.0.0.1 et ::1. Les identifiants dans l'URL, chemins, requêtes et fragments sont refusés; les redirections HTTP sont désactivées. Le Compose reçu garde API/Ollama/Qdrant sur localhost. Aucune identité LAN de démonstration n'est réutilisée comme authentification IA.
+RagConfig n'autorise que localhost, 127.0.0.1 et ::1. Les identifiants dans l'URL, chemins, requêtes et fragments sont refusés; les redirections HTTP sont désactivées. Le Compose reçu garde API/Ollama/Qdrant sur localhost. Aucune identité LAN de démonstration n'est réutilisée comme authentification IA. Le service ORSEC partagé reste distinct; chaque client module ne peut appeler qu'un backend RAG local sur la même machine.
 
-La marche à suivre locale figure dans ../RAG_INTEGRATION_GUIDE.md. Les essais exécutés et non exécutés sont dans ../RAG_INTEGRATION_TEST_REPORT.md. Le plan d'hébergement PC07, les mesures matérielles et les protections d'authentification, autorisation, chiffrement et réseau restantes sont détaillés dans PC07_RAG_DEPLOYMENT.md.
+La marche à suivre locale figure dans ../RAG_INTEGRATION_GUIDE.md. Les essais exécutés et non exécutés sont dans ../RAG_INTEGRATION_TEST_REPORT.md. Les capacités matérielles et les protections nécessaires avant d'autoriser une API RAG distante sont détaillées dans PC07_RAG_DEPLOYMENT.md (document conservé sous son ancien nom de fichier).
 
-L'accès distant reste désactivé tant que ces protections et les tests multi-postes n'ont pas été réalisés. Le backend, ses modèles, embeddings, collections, volumes et algorithmes n'ont pas été modifiés pour cette intégration.
+L'accès distant reste désactivé tant que ces protections et les tests multi-clients n'ont pas été réalisés. Le backend, ses modèles, embeddings, collections, volumes et algorithmes n'ont pas été modifiés pour cette intégration.

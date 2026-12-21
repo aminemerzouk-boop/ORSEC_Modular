@@ -1,6 +1,5 @@
 package dz.orsec.core;
 
-import dz.orsec.core.Domain.Operation;
 import dz.orsec.core.Domain.Record;
 import dz.orsec.core.Domain.Role;
 import dz.orsec.core.Domain.State;
@@ -160,7 +159,7 @@ final class HumanitarianWorkspace extends VBox {
             .put("taskCategory", category.getText().trim()).put("area", area.getText().trim())
             .put("dueAt", due.getText().trim()).put("assignedBy", account.accountId());
         try {
-            client.perform(Operation.create(post, task));
+            client.perform(client.createOperation( task));
             changed.run();
             status.setText("Tâche attribuée localement; la transmission attend la connexion PC07 si nécessaire.");
         } catch (RuntimeException e) { status.setText(e.getMessage()); }
@@ -172,7 +171,7 @@ final class HumanitarianWorkspace extends VBox {
         Record updated = current.copy();
         updated.status = state;
         try {
-            client.perform(Operation.edit(post, updated, current.version));
+            client.perform(client.editOperation( updated, current.version));
             changed.run();
         } catch (RuntimeException e) { status.setText(e.getMessage()); }
     }
@@ -209,7 +208,7 @@ final class HumanitarianWorkspace extends VBox {
                 .put("stockName", stockName.getText().trim()).put("stockQuantity", stockCount)
                 .put("stockUnit", stockUnit.getText().trim()).put("distributedQuantity", distributionCount)
                 .put("reportedByAccount", account.accountId()).put("reportingPeriod", title.getText().trim());
-            client.perform(Operation.create(post, update));
+            client.perform(client.createOperation( update));
             changed.run();
         } catch (RuntimeException e) { status.setText(e.getMessage()); }
     }

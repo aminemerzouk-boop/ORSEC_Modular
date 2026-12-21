@@ -2,45 +2,43 @@
 
 ```text
 ORSEC_Modular/
-  AGENTS.md
-  docs/                         shared navigation, architecture and evidence
+  docs/                         shared navigation, architecture and test evidence
   orsec-desktop/
-    pom.xml                     existing core + pc01–pc07 reactor
-    architecture.json           compatibility source ownership
-    core/src/main/features/     11 feature source roots, dz.orsec.core retained
-    core/src/main/java/dz/orsec/ extracted platform and documentary RAG packages
-    core/src/main/resources/    unchanged classpath assets
-    pc01/ ... pc07/             unchanged public launchers
-    ai.properties.example       local RAG URL and deadline configuration
-    tests/ scripts/ database/   regression checks and operational tooling
+    pom.xml                     core + 14 standalone module projects
+    architecture.json           feature roots, module launchers and shared backend ownership
+    core/src/main/features/     11 compatibility feature roots; dz.orsec.core retained
+    core/src/main/java/dz/orsec/ shared service entrypoint, module API and extracted infrastructure
+    module-*/                   one thin Launcher.java per authoritative module slug
+    scripts/                    module-aware build, launch and architecture checks
+    tests/                      regression tests and test runner
   orsec-ai/
-    backend/app/                independent RAG implementation and backups
+    backend/app/                optional independent documentary RAG service
     tests/                      offline contract tests
-    data/ocr/setif/              three preserved OCR samples
-    compose*.yaml               original localhost services
+    compose*.yaml               optional local services
 ```
 
 ```mermaid
 flowchart TB
- subgraph Desktop["JavaFX desktop: existing core Maven module"]
-  PCs["PC01–PC07"] --> Shell["Shell and editors"]
-  Shell --> Business["Plan, revision, missions, population, alerts, registry, simulation"]
-  Shell --> Maps["GIS and local rules assistant"]
-  Business --> Platform["Domain, client, server, persistence"]
-  Maps --> Platform
-  Platform --> Business
-  Platform --> Maps
-  Platform --> Extracted["Profile, UDP, SQLite packages"]
+ subgraph Desktop["Shared ORSEC desktop platform"]
+  Modules["14 account-assigned module launchers"] --> Shell["Authenticated DesktopApp shell"]
+  Shell --> Backend["Shared module backend registry/API"]
+  Shell --> Features["Plan, revision, missions, population, alerts, registry, simulation, GIS"]
+  Backend --> Client["ClientService · account + module context"]
+  Features --> Client
+  Client --> Service["HTTPS service · TLS pin · module authorization"]
+  Service --> Policy["PermissionPolicy · profile × module × record"]
+  Policy --> Engine["ServerEngine · authoritative business validation"]
+  Engine --> Store["PostgreSQL or atomic binary state"]
+  Client --> Cache["Per-account/per-module SQLite cache and queue"]
  end
- subgraph RAG["Independent RAG application"]
+ subgraph RAG["Optional documentary RAG application"]
   API["FastAPI /api/ask"] --> Retrieval["Exact fiche and hybrid retrieval"]
   Retrieval --> Qdrant["Qdrant"]
-  Retrieval --> Ollama["Ollama embeddings"]
-  API --> Ollama
+  Retrieval --> Ollama["Ollama embeddings / generation"]
  end
  Shell -->|"HTTP asynchrone local"| API
 ```
 
-Solid reciprocal arrows reflect existing coupling; feature source roots are not package isolation. Extracted SQLite depends on Domain/Codec; pure profile/network packages use JDK APIs; the RAG adapter uses JDK HttpClient and the existing Gson dependency. No new Maven feature artifacts or operational protocols were introduced.
+The 14 standalone launchers share one JavaFX shell, service, account model, `ModuleCatalog`, authorization policy, module backend API, cache/sync, media, audit, and persistence layer. Account assignments are canonical module slugs; compatibility migration maps historical PC/post assignments to modules and drops the old post field. Historical operation records and exercise fixtures can still contain PC labels as domain values; those labels are not account identity. Feature source roots remain in the compatibility package and are ownership/navigation boundaries, not isolated Java packages.
 
-The desktop local rules/excerpts assistant remains intact. Its Assistant IA workspace now also hosts the independent documentary RAG pane. OrsecAiClient delegates to the typed HttpRagClient; the deleted Python backend is not restored. All Java/Python API communication is local and asynchronous; neither RAG nor its UI can write operational records. See the current integration report for verified scope and remaining PC07/LAN protections.
+The extracted SQLite adapter has the explicit `Domain`/`Codec` contract; pure profile/network packages use JDK APIs. The shared module API intentionally depends on the shared core. The RAG adapter uses JDK `HttpClient` and existing Gson. Neither the RAG service nor its UI writes operational records. The local rules/excerpts assistant remains intact; `OrsecAiClient` delegates to the typed `HttpRagClient`. See the current module manifest and test reports for what has been checked; the initial assessment and older PC-based validation records remain historical evidence only.

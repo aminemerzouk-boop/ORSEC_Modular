@@ -1,23 +1,45 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
-post=${1:-PC07}
-post=${post,,}
-if [[ ! "$post" =~ ^pc0[1-7]$ ]]; then
-  printf '%s\n' 'Usage: ./RUN-LINUX.sh [PC01..PC07] [--demo|--presentation]' >&2
+
+if (( $# > 2 )); then
+  printf '%s\n' 'Usage: ./RUN-LINUX.sh <module-slug> [--demo|--presentation]' >&2
   exit 2
 fi
+module=${1:-information-public}
+mode=${2:-}
+case "$module" in
+  secours-evacuation) package=secoursetevacuation ;;
+  securite-publique) package=securitepublique ;;
+  sante-salubrite) package=santesalubrite ;;
+  information-public) package=informationpublic ;;
+  solidarite-ravitaillement) package=solidariteravitaillement ;;
+  energie) package=energie ;;
+  hebergement-provisoire) package=hebergementprovisoire ;;
+  travaux-publics) package=travauxpublics ;;
+  eau-potable) package=eaupotable ;;
+  equipements-materiels) package=equipementsmateriels ;;
+  liaison-telecommunications) package=liaisontelecommunications ;;
+  transport) package=transport ;;
+  expertise-bilan) package=expertisebilan ;;
+  secretariat-general) package=secretariatgeneral ;;
+  *)
+    printf '%s\n' 'Usage: ./RUN-LINUX.sh <module-slug> [--demo|--presentation]' >&2
+    exit 2
+    ;;
+esac
+
 options=()
-if [[ "${2:-}" == "--demo" ]]; then
-  options+=("-Dorsec.demo=true")
+case "$mode" in
+  '') ;;
+  --demo) options+=(-Dorsec.demo=true) ;;
+  --presentation) options+=(-Dorsec.dataset=true) ;;
+  *) printf '%s\n' 'Mode must be --demo or --presentation.' >&2; exit 2 ;;
+esac
+
+launcher="build/classes/dz/orsec/modules/$package/Launcher.class"
+if [[ ! -f "$launcher" || ! -f build/classes/dz/orsec/core/DesktopApp.class ]]; then
+  ./BUILD-MAVEN-LINUX.sh
 fi
-if [[ "${2:-}" == "--presentation" ]]; then
-  options+=("-Dorsec.dataset=true")
-fi
-app_cp='build/classes:build/orsec-sprint7.jar:core/src/main/resources:lib/linux/*:lib/shared/*:lib/windows/sqlite-jdbc-3.46.1.0.jar:lib/windows/slf4j-api-1.7.36.jar:lib/windows/slf4j-nop-1.7.36.jar'
-if [[ ! -f build/orsec-sprint7.jar && ! -f build/classes/dz/orsec/core/DesktopApp.class ]]; then
-  mkdir -p build/classes
-  find core/src/main/java core/src/main/features pc0[1-7]/src/main/java -name '*.java' > build/sources.txt
-  javac -encoding UTF-8 --release 17 -cp "$app_cp" -d build/classes @build/sources.txt
-fi
-exec java "${options[@]}" -cp "$app_cp" "dz.orsec.$post.Launcher"
+app_cp='build/classes:core/src/main/resources:lib/linux/*:lib/shared/*'
+exec java "${options[@]}" -cp "$app_cp" "dz.orsec.modules.$package.Launcher"

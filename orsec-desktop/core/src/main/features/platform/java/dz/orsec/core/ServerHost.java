@@ -18,7 +18,7 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** PC07 HTTPS server. Every operational endpoint requires an individual-account session. */
+/** Shared ORSEC HTTPS service. Every operational endpoint requires an individual-account session. */
 public final class ServerHost {
     private static final int MAX_JSON_BYTES = 256 * 1024;
     private static final int MAX_OPERATION_BYTES = 150_000;
@@ -38,9 +38,9 @@ public final class ServerHost {
     public ServerHost(Path data) {
         stateFile = Objects.requireNonNull(data, "data").toAbsolutePath();
         serverDirectory = stateFile.getParent();
-        if (serverDirectory == null) throw new IllegalArgumentException("Le chemin du serveur PC07 doit avoir un dossier parent.");
+        if (serverDirectory == null) throw new IllegalArgumentException("Le chemin du service ORSEC doit avoir un dossier parent.");
         try { Files.createDirectories(serverDirectory); restrictPrivateDirectory(serverDirectory); }
-        catch (IOException error) { throw new IllegalStateException("Dossier de données PC07 indisponible.", error); }
+        catch (IOException error) { throw new IllegalStateException("Dossier de données du service ORSEC indisponible.", error); }
         engine = new ServerEngine(stateFile);
         accounts = new AccountService(serverDirectory);
         media = new MediaArchive(serverDirectory.resolve("media"));
@@ -89,7 +89,7 @@ public final class ServerHost {
         next.createContext("/api/media/", this::mediaItem);
         next.createContext("/api/media", this::mediaList);
         executor = Executors.newFixedThreadPool(12, task -> {
-            Thread thread = new Thread(task, "orsec-pc07-https");
+            Thread thread = new Thread(task, "orsec-shared-https");
             thread.setDaemon(true);
             return thread;
         });
@@ -141,7 +141,7 @@ public final class ServerHost {
 
     private void health(HttpExchange exchange) throws IOException {
         if (!method(exchange, "GET")) return;
-        json(exchange, 200, Map.of("service", "PC07", "tls", true,
+        json(exchange, 200, Map.of("service", "ORSEC", "tls", true,
             "bootstrapRequired", accounts.bootstrapRequired()));
     }
 
@@ -149,8 +149,9 @@ public final class ServerHost {
         if (!method(exchange, "GET")) return;
         AccountSession actor = authenticate(exchange);
         if (actor == null) return;
-        State visible = engine.snapshotFor(actor.post());
+        State visible = engine.snapshotWithExerciseProgress();
         State filtered = PermissionPolicy.filterSnapshot(actor, visible);
+        PermissionPolicy.redactVictimDetails(actor, filtered);
         if (PermissionPolicy.canReadVictims(actor) && filtered.byKind("PATIENT").size() > 0) {
             accounts.recordAuditRead(actor, "VICTIM_DATA_READ", remote(exchange));
         }
@@ -166,10 +167,15 @@ public final class ServerHost {
         catch (IOException e) { binary(exchange, 413, Codec.result(new Result("INVALID", "Opération trop volumineuse", 0, 0))); return; }
         try {
             Operation operation = Codec.operation(body);
-            if (!actor.post().name().equals(operation.actor)) {
-                binary(exchange, 200, Codec.result(new Result("FORBIDDEN", "Poste du compte incohérent", 0, 0)));
+            String requestedModule = ModuleCatalog.canonicalCode(operation.module);
+            if (requestedModule == null || !requestedModule.equals(actor.activeModule())
+                || !requestedModule.equals(operation.actor)
+                || !ModuleCatalog.canOpenModule(actor, requestedModule)) {
+                binary(exchange, 200, Codec.result(new Result("FORBIDDEN", "Module de l’opération incohérent ou non affecté", 0, 0)));
                 return;
             }
+            operation.module = requestedModule;
+            operation.actor = actor.domainActor().name();
             String run = Exercise.run(engine.snapshot());
             if (!run.equals(Objects.toString(exchange.getRequestHeaders().getFirst("X-ORSEC-RUN"), ""))) {
                 binary(exchange, 409, Codec.result(new Result("CONFLICT", "Exercice différent; synchronisez", engine.snapshot().revision, 0)));
@@ -187,8 +193,9 @@ public final class ServerHost {
         if (!method(exchange, "POST")) return;
         AccountSession actor = authenticate(exchange);
         if (actor == null) return;
-        if (actor.post() != Role.PC07 || actor.profile() != SecurityProfile.ADMINISTRATEUR || !AppPaths.fire()) {
-            jsonError(exchange, 403, "La réinitialisation est réservée à l’administrateur en mode démonstration PC07.");
+        if (!actor.activeModule().equals(ModuleCatalog.GENERAL_SECRETARIAT)
+            || actor.profile() != SecurityProfile.ADMINISTRATEUR || !AppPaths.fire()) {
+            jsonError(exchange, 403, "La réinitialisation est réservée à l’administrateur du service en mode démonstration.");
             return;
         }
         if (Exercise.current(engine.snapshot()) != null) { jsonError(exchange, 409, "Utilisez la simulation pour recommencer un scénario."); return; }
@@ -200,22 +207,34 @@ public final class ServerHost {
         if (!method(exchange, "POST")) return;
         AccountSession actor = authenticate(exchange);
         if (actor == null) return;
-        if (actor.post() != Role.PC07 || actor.profile() != SecurityProfile.ADMINISTRATEUR || !AppPaths.fire()) {
-            jsonError(exchange, 403, "Commande de simulation réservée à l’administrateur PC07 en mode démonstration.");
+        if (!actor.activeModule().equals(ModuleCatalog.EXPERTISE)
+            || actor.profile() != SecurityProfile.ADMINISTRATEUR || !AppPaths.fire()) {
+            jsonError(exchange, 403, "Commande de simulation réservée à l’administrateur du module Expertise et bilan en mode démonstration.");
             return;
         }
         Map<String, String> query = query(exchange.getRequestURI().getRawQuery());
+        String action=query.getOrDefault("action", "");
         String expectedRun = Objects.toString(exchange.getRequestHeaders().getFirst("X-ORSEC-RUN"), "");
-        Result result = engine.exercise(query.getOrDefault("action", ""), query.getOrDefault("scenario", ""), expectedRun);
+        String scenario=query.getOrDefault("scenario", "");
+        if(action.equals("start-json")){
+            try { scenario=new String(readLimited(exchange,SimulationScenario.MAX_JSON_BYTES),StandardCharsets.UTF_8); }
+            catch(IOException tooLarge){jsonError(exchange,413,"Le fichier de scénario dépasse la limite de taille autorisée.");return;}
+        }
+        Result result = engine.exercise(action,scenario,expectedRun);
         binary(exchange, result.code.equals("OK") ? 200 : 409, Codec.result(result));
     }
 
     private void accountManagement(HttpExchange exchange) throws IOException {
         AccountSession actor = authenticate(exchange);
         if (actor == null) return;
+        if (!requireModuleContext(exchange, actor, ModuleCatalog.GENERAL_SECRETARIAT,
+            "La gestion des comptes est réservée au module Secrétariat général.")) return;
         String path = exchange.getRequestURI().getPath();
         try {
             if (path.equals("/api/accounts") || path.equals("/api/accounts/")) {
+                if (!actor.activeModule().equals(ModuleCatalog.GENERAL_SECRETARIAT)) {
+                    jsonError(exchange, 403, "La gestion des comptes est réservée au module Secrétariat général."); return;
+                }
                 if (exchange.getRequestMethod().equals("GET")) {
                     List<AccountService.AccountSummary> rows = accounts.listAccounts(actor);
                     accounts.recordAuditReadStrict(actor, "ACCOUNT_DIRECTORY_READ", remote(exchange));
@@ -230,11 +249,11 @@ public final class ServerHost {
             }
             if (path.equals("/api/accounts/personnel")) {
                 if (!exchange.getRequestMethod().equals("GET")) { methodNotAllowed(exchange); return; }
-                String value = query(exchange.getRequestURI().getRawQuery()).getOrDefault("post", "");
-                try {
-                    Role post = Role.valueOf(value);
-                    json(exchange, 200, accounts.listPersonnel(actor, engine.snapshot(), post, remote(exchange)));
-                } catch (IllegalArgumentException error) { jsonError(exchange, 400, "Poste PC02 ou PC04 requis pour le lien de fiche personnel."); }
+                if (!actor.activeModule().equals(ModuleCatalog.GENERAL_SECRETARIAT)) {
+                    jsonError(exchange, 403, "La gestion des comptes est réservée au module Secrétariat général."); return;
+                }
+                String module = query(exchange.getRequestURI().getRawQuery()).getOrDefault("module", "");
+                json(exchange, 200, accounts.listPersonnel(actor, engine.snapshot(), module, remote(exchange)));
                 return;
             }
             if (path.startsWith("/api/accounts/")) {
@@ -258,6 +277,8 @@ public final class ServerHost {
         if (!method(exchange, "GET")) return;
         AccountSession actor = authenticate(exchange);
         if (actor == null) return;
+        if (!requireModuleContext(exchange, actor, ModuleCatalog.EXPERTISE,
+            "La consultation de l’audit est réservée au module Expertise et bilan.")) return;
         try {
             List<AccountService.AuditEvent> rows = accounts.readAudit(actor);
             accounts.recordAuditReadStrict(actor, "SECURITY_AUDIT_READ", remote(exchange));
@@ -272,6 +293,8 @@ public final class ServerHost {
         if (!method(exchange, "GET")) return;
         AccountSession actor = authenticate(exchange);
         if (actor == null) return;
+        if (!requireModuleContext(exchange, actor, ModuleCatalog.PUBLIC_INFORMATION,
+            "L’archive incident est réservée au module Information du public.")) return;
         Map<String, String> query = query(exchange.getRequestURI().getRawQuery());
         try { json(exchange, 200, media.list(query.get("incident"), engine.snapshot(), actor)); }
         catch (SecurityException error) { jsonError(exchange, 403, error.getMessage()); }
@@ -282,6 +305,8 @@ public final class ServerHost {
         if (!method(exchange, "GET")) return;
         AccountSession actor = authenticate(exchange);
         if (actor == null) return;
+        if (!requireModuleContext(exchange, actor, ModuleCatalog.EXPERTISE,
+            "L’audit média est réservé au module Expertise et bilan.")) return;
         try {
             List<MediaArchive.AuditEvent> rows = media.audit(actor);
             accounts.recordAuditReadStrict(actor, "MEDIA_AUDIT_READ", remote(exchange));
@@ -296,6 +321,8 @@ public final class ServerHost {
         if (!method(exchange, "POST")) return;
         AccountSession actor = authenticate(exchange);
         if (actor == null) return;
+        if (!requireModuleContext(exchange, actor, ModuleCatalog.PUBLIC_INFORMATION,
+            "L’archive incident est réservée au module Information du public.")) return;
         byte[] body;
         try { body = readLimited(exchange, MAX_MEDIA_BYTES); }
         catch (IOException e) { jsonError(exchange, 413, "Image supérieure à la limite de 5 Mo."); return; }
@@ -313,6 +340,8 @@ public final class ServerHost {
     private void mediaItem(HttpExchange exchange) throws IOException {
         AccountSession actor = authenticate(exchange);
         if (actor == null) return;
+        if (!requireModuleContext(exchange, actor, ModuleCatalog.PUBLIC_INFORMATION,
+            "L’archive incident est réservée au module Information du public.")) return;
         String path = exchange.getRequestURI().getPath();
         if (!path.startsWith("/api/media/") || path.equals("/api/media/upload")) { jsonError(exchange, 404, "Ressource média introuvable."); return; }
         String id = path.substring("/api/media/".length());
@@ -331,18 +360,32 @@ public final class ServerHost {
     private void validatePersonnelLink(AccountService.ProvisionRequest request) {
         if (request == null || request.profile() != SecurityProfile.OPERATEUR
             || request.personnelId() == null || request.personnelId().isBlank()) return;
-        if (request.post() == null || !Set.of(Role.PC02, Role.PC04).contains(request.post())) {
-            throw new AccountService.AuthFailure(400, "Le lien personnel n’est pris en charge que pour les Opérateurs PC02/PC04.");
-        }
         Record person = engine.snapshot().get(request.personnelId().trim());
-        if (person == null || !person.kind.equals("PERSON") || !person.owner.equals(request.post().name())) {
-            throw new AccountService.AuthFailure(400, "Sélectionnez une fiche personnel existante du même poste opérationnel.");
+        String personModule = person == null ? "" : ModuleCatalog.moduleOwner(person.owner);
+        if (person == null || !person.kind.equals("PERSON")
+            || !Set.of(ModuleCatalog.RESCUE, ModuleCatalog.HEALTH).contains(personModule)
+            || request.modules() == null || !request.modules().contains(personModule)) {
+            throw new AccountService.AuthFailure(400, "Sélectionnez une fiche personnel existante dans un module affecté au compte.");
         }
     }
 
+    private static boolean requireModuleContext(HttpExchange exchange, AccountSession actor,
+                                                String expectedModule, String message) throws IOException {
+        if (actor != null && expectedModule.equals(actor.activeModule())) return true;
+        jsonError(exchange, 403, message);
+        return false;
+    }
+
     private AccountSession authenticate(HttpExchange exchange) throws IOException {
-        try { return accounts.resolve(bearer(exchange)); }
-        catch (AccountService.AuthFailure error) { jsonError(exchange, error.status(), error.getMessage()); return null; }
+        try {
+            AccountSession session = accounts.resolve(bearer(exchange));
+            String requested = ModuleCatalog.canonicalCode(exchange.getRequestHeaders().getFirst("X-ORSEC-MODULE"));
+            if (requested == null || !ModuleCatalog.canOpenModule(session, requested)) {
+                jsonError(exchange, 403, "Module non affecté au compte.");
+                return null;
+            }
+            return session.withModuleContext(requested);
+        } catch (AccountService.AuthFailure error) { jsonError(exchange, error.status(), error.getMessage()); return null; }
     }
 
     private static String bearer(HttpExchange exchange) {

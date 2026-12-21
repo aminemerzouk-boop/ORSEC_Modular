@@ -1,6 +1,5 @@
 package dz.orsec.core;
 
-import dz.orsec.core.Domain.Operation;
 import dz.orsec.core.Domain.Record;
 import dz.orsec.core.Domain.Role;
 
@@ -60,7 +59,7 @@ final class TichyUi {
     static Tab tab(String title,Node view) {Tab tab=new Tab(title,view);tab.setClosable(false);return tab;}
 
     static void save(ClientService client,Role role,Record r,Record old,Runnable refresh) {
-        client.perform(old==null?Operation.create(role,r):Operation.edit(role,r,old.version));
+        client.perform(old==null?client.createOperation(r):client.editOperation(r,old.version));
         refresh.run();
     }
 
@@ -132,7 +131,7 @@ final class TichyUi {
             if(resource)r.put("confirmedStock",actual.getText().trim()).put("plannedStock",planned.getText().trim())
                 .put("supplier",supplier.getText().trim()).put("unavailableReason",reason.getText().trim());
             else if(!team)r.put("usableCapacity",actual.getText().trim()).put("authorized",authorized.getValue());
-            String error=ServerEngine.validateDraft(client.getState(),role,r,false);
+            String error=ServerEngine.validateDraft(client.getState(),client,r,false);
             TichyPlan.check(error.isBlank(),error);
             save(client,role,r,old,refresh);
         });

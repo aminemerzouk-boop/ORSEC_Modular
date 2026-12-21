@@ -42,6 +42,7 @@ public final class MediaArchiveClient {
     private final Path fileCache;
     private final String host;
     private final int port;
+    private final String moduleCode;
     private volatile String token;
     private final HttpClient http;
     private final Runnable authenticationFailure;
@@ -52,11 +53,16 @@ public final class MediaArchiveClient {
     public record TransferSummary(int transferred, int pending, String detail) { }
 
     public MediaArchiveClient(Path accountDirectory, String host, int port, String fingerprint, String token) throws IOException {
-        this(accountDirectory, host, port, fingerprint, token, () -> { });
+        this(accountDirectory, host, port, fingerprint, token, ModuleCatalog.PUBLIC_INFORMATION, () -> { });
     }
 
     public MediaArchiveClient(Path accountDirectory, String host, int port, String fingerprint, String token,
                               Runnable authenticationFailure) throws IOException {
+        this(accountDirectory, host, port, fingerprint, token, ModuleCatalog.PUBLIC_INFORMATION, authenticationFailure);
+    }
+
+    public MediaArchiveClient(Path accountDirectory, String host, int port, String fingerprint, String token,
+                              String moduleCode, Runnable authenticationFailure) throws IOException {
         root = accountDirectory.resolve("media");
         pendingDirectory = root.resolve("pending");
         metadataDirectory = root.resolve("metadata");
@@ -67,6 +73,7 @@ public final class MediaArchiveClient {
         restrict(root); restrict(pendingDirectory); restrict(metadataDirectory); restrict(fileCache);
         this.host = TlsPinStore.normalizeHost(host);
         this.port = port;
+        this.moduleCode = ModuleCatalog.require(moduleCode).code();
         this.token = Objects.requireNonNull(token, "authenticated token");
         this.authenticationFailure = Objects.requireNonNull(authenticationFailure, "authenticationFailure");
         this.http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
@@ -196,6 +203,7 @@ public final class MediaArchiveClient {
                 if (body.contentLength() != fileLength) throw new IOException("Taille de fichier instable pendant le transfert.");
                 HttpRequest request = HttpRequest.newBuilder(uri("/api/media/upload"))
                     .timeout(Duration.ofSeconds(30)).header("Authorization", "Bearer " + token)
+                    .header("X-ORSEC-MODULE", moduleCode)
                     .header("X-ORSEC-INCIDENT", local.incidentId())
                     .header("X-ORSEC-FILENAME", URLEncoder.encode(local.filename(), StandardCharsets.UTF_8))
                     .header("X-ORSEC-SHA256", local.sha256())
@@ -313,7 +321,8 @@ public final class MediaArchiveClient {
         if (!sessionActive) rows = loadCache(incidentId);
         else try {
             HttpRequest request = HttpRequest.newBuilder(uri("/api/media?incident=" + encoded))
-                .timeout(Duration.ofSeconds(8)).header("Authorization", "Bearer " + token).GET().build();
+                .timeout(Duration.ofSeconds(8)).header("Authorization", "Bearer " + token)
+                .header("X-ORSEC-MODULE", moduleCode).GET().build();
             HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() == 401) rejectAuthentication();
             if (response.statusCode() != 200) throw new IOException(responseError(response));
@@ -368,7 +377,8 @@ public final class MediaArchiveClient {
         }
         if (!sessionActive) throw new IOException("Session PC07 fermée ou expirée; seules les photos déjà en cache restent consultables.");
         HttpRequest request = HttpRequest.newBuilder(uri("/api/media/" + metadata.id()))
-            .timeout(Duration.ofSeconds(15)).header("Authorization", "Bearer " + token).GET().build();
+            .timeout(Duration.ofSeconds(15)).header("Authorization", "Bearer " + token)
+            .header("X-ORSEC-MODULE", moduleCode).GET().build();
         try {
             HttpResponse<byte[]> response = http.send(request, HttpResponse.BodyHandlers.ofByteArray());
             if (response.statusCode() == 401) rejectAuthentication();

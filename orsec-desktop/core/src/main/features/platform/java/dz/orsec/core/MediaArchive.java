@@ -17,7 +17,7 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.security.MessageDigest;
 import java.util.*;
 
-/** Shared PC07 incident media store. Blobs and metadata stay outside operational record files. */
+/** Shared ORSEC incident media store. Blobs and metadata stay outside operational record files. */
 public final class MediaArchive {
     public static final int MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
     private static final String GENESIS = "GENESIS";
@@ -129,7 +129,8 @@ public final class MediaArchive {
     }
 
     public synchronized List<AuditEvent> audit(AccountSession actor) {
-        if (actor == null || !ModuleCatalog.hasModule(actor, "M13")
+        if (actor == null || !ModuleCatalog.hasModule(actor, ModuleCatalog.EXPERTISE)
+            || !actor.activeModule().isBlank() && !actor.activeModule().equals(ModuleCatalog.EXPERTISE)
             || !Set.of(SecurityProfile.ADMINISTRATEUR, SecurityProfile.DIRECTEUR,
             SecurityProfile.AUDITEUR).contains(actor.profile())) throw new SecurityException("Consultation de l’audit média non autorisée.");
         return List.copyOf(audit.subList(Math.max(0, audit.size() - 10_000), audit.size()));
@@ -139,7 +140,7 @@ public final class MediaArchive {
         if (incidentId == null || !incidentId.matches("[A-Za-z0-9_-]{1,80}")) throw new IllegalArgumentException("Référence d’incident invalide.");
         Record incident = state == null ? null : state.get(incidentId);
         if (incident == null || !Set.of("REPORT", "EVENT").contains(incident.kind)
-            || !PermissionPolicy.canRead(actor, incident)) throw new SecurityException("Consultation de cet incident non autorisée.");
+            || !PermissionPolicy.canReadMedia(actor, incident)) throw new SecurityException("Consultation de cet incident non autorisée.");
         return incident;
     }
 

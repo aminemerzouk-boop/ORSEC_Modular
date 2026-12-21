@@ -19,7 +19,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** PC07 account directory, password verifier, revocable sessions and security audit. */
+/** Shared authenticated account directory, password verifier, revocable sessions and security audit. */
 public final class AccountService {
     public static final String PARTNER_ORGANIZATION = "CROISSANT_ROUGE_ALGERIEN";
     private static final int PBKDF2_ITERATIONS = 210_000;
@@ -31,7 +31,26 @@ public final class AccountService {
     private static final String GENESIS = "GENESIS";
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
-    private static final Type ACCOUNT_LIST = new TypeToken<List<Account>>() { }.getType();
+    private static final Type LEGACY_ACCOUNT_LIST = new TypeToken<List<LegacyAccount>>() { }.getType();
+
+    /** Read-only compatibility shape for upgrading stored accounts that still contain a PC post field. */
+    private static final class LegacyAccount {
+        public String id = UUID.randomUUID().toString();
+        public String username = "";
+        public String displayName = "";
+        public SecurityProfile profile = SecurityProfile.OBSERVATEUR;
+        public Role post;
+        public List<String> modules = new ArrayList<>();
+        public String organization = "";
+        public String personnelId = "";
+        public boolean active = true;
+        public String passwordSalt = "";
+        public String passwordVerifier = "";
+        public int failedAttempts;
+        public long lockedUntil;
+        public long sessionVersion = 1;
+        public long createdAt = System.currentTimeMillis();
+    }
     private static final byte[] DUMMY_SALT = randomBytes(16);
     private static final byte[] DUMMY_HASH = derive("ORSEC-invalid-login-timing".toCharArray(), DUMMY_SALT);
 
@@ -40,7 +59,6 @@ public final class AccountService {
         public String username = "";
         public String displayName = "";
         public SecurityProfile profile = SecurityProfile.OBSERVATEUR;
-        public Role post = Role.PC07;
         public List<String> modules = new ArrayList<>();
         public String organization = "";
         public String personnelId = "";
@@ -56,7 +74,7 @@ public final class AccountService {
 
     public record AccountSummary(
         String id, String username, String displayName, SecurityProfile profile,
-        Role post, List<String> modules, String organization, String personnelId,
+        List<String> modules, String organization, String personnelId,
         boolean active, long updatedAt
     ) {
         public AccountSummary {
@@ -71,11 +89,11 @@ public final class AccountService {
         String targetId, String outcome, String remoteAddress, String previousHash, String hash
     ) { }
 
-    public record PersonnelChoice(String id, String name, Role post) { }
+    public record PersonnelChoice(String id, String name, String module) { }
 
     public record ProvisionRequest(
         String username, String displayName, String password, SecurityProfile profile,
-        Role post, List<String> modules, String organization, String personnelId, Boolean active
+        List<String> modules, String organization, String personnelId, Boolean active
     ) { }
 
     public static final class AuthFailure extends RuntimeException {
@@ -112,12 +130,12 @@ public final class AccountService {
         return accounts.isEmpty();
     }
 
-    /** The first administrator can only be created from the PC07 machine itself. */
+    /** The first administrator can only be created from the shared service machine itself. */
     public synchronized AccountSession bootstrap(String username, String displayName, char[] password, InetAddress remote) {
-        if (remote == null || !remote.isLoopbackAddress()) throw new AuthFailure(403, "La création initiale est réservée à PC07.");
+        if (remote == null || !remote.isLoopbackAddress()) throw new AuthFailure(403, "La création initiale doit être effectuée localement sur le service.");
         if (!bootstrapRequired() || !accounts.isEmpty()) throw new AuthFailure(409, "L’initialisation des comptes est déjà terminée.");
         Account account = newAccount(username, displayName, password, SecurityProfile.ADMINISTRATEUR,
-            Role.PC07, ModuleCatalog.defaultFor(SecurityProfile.ADMINISTRATEUR, Role.PC07), "", "");
+            ModuleCatalog.defaultFor(SecurityProfile.ADMINISTRATEUR), "", "");
         accounts.put(account.id, account);
         try {
             saveAccounts();
@@ -214,22 +232,24 @@ public final class AccountService {
             .map(AccountService::summary).toList();
     }
 
-    public synchronized List<PersonnelChoice> listPersonnel(AccountSession actor, Domain.State state, Role post, InetAddress remote) {
+    public synchronized List<PersonnelChoice> listPersonnel(AccountSession actor, Domain.State state, String module, InetAddress remote) {
         requireAdministrator(actor);
-        if (state == null || !Set.of(Role.PC02, Role.PC04).contains(post)) return List.of();
-        appendAudit(actor.accountId(), actor.username(), "PERSONNEL_LINK_DIRECTORY_READ", post.name(), "OK", remote);
-        return state.byKind("PERSON").stream().filter(person -> person.owner.equals(post.name()))
+        String canonical = ModuleCatalog.canonicalCode(module);
+        if (state == null || canonical == null
+            || !Set.of(ModuleCatalog.RESCUE, ModuleCatalog.HEALTH).contains(canonical)) return List.of();
+        appendAudit(actor.accountId(), actor.username(), "PERSONNEL_LINK_DIRECTORY_READ", canonical, "OK", remote);
+        return state.byKind("PERSON").stream()
+            .filter(person -> ModuleCatalog.moduleOwner(person.owner).equals(canonical))
             .sorted(Comparator.comparing(person -> person.title, String.CASE_INSENSITIVE_ORDER))
-            .map(person -> new PersonnelChoice(person.id, person.title, post)).toList();
+            .map(person -> new PersonnelChoice(person.id, person.title, canonical)).toList();
     }
 
     public synchronized AccountSummary createAccount(AccountSession actor, ProvisionRequest request, InetAddress remote) {
         requireAdministrator(actor);
         if (request == null) throw new AuthFailure(400, "Données de compte manquantes.");
         SecurityProfile profile = Objects.requireNonNull(request.profile(), "Profil requis");
-        Role post = Objects.requireNonNull(request.post(), "Poste requis");
         Account account = newAccount(request.username(), request.displayName(),
-            Objects.toString(request.password(), "").toCharArray(), profile, post,
+            Objects.toString(request.password(), "").toCharArray(), profile,
             request.modules(), request.organization(), request.personnelId());
         if (accounts.values().stream().anyMatch(existing -> existing.username.equals(account.username))) {
             throw new AuthFailure(409, "Ce nom d’utilisateur existe déjà.");
@@ -261,9 +281,8 @@ public final class AccountService {
             throw new AuthFailure(409, "Ce nom d’utilisateur existe déjà.");
         }
         SecurityProfile profile = Objects.requireNonNull(request.profile(), "Profil requis");
-        Role post = Objects.requireNonNull(request.post(), "Poste requis");
         List<String> modules = normalizeModules(request.modules());
-        validateAccount(profile, post, modules, request.organization(), request.personnelId());
+        validateAccount(profile, modules, request.organization(), request.personnelId());
         boolean active = request.active() == null || request.active();
         long activeAdministrators = accounts.values().stream()
             .filter(account -> account.active && account.profile == SecurityProfile.ADMINISTRATEUR).count();
@@ -276,7 +295,6 @@ public final class AccountService {
         old.username = username;
         old.displayName = cleanDisplayName(request.displayName());
         old.profile = profile;
-        old.post = post;
         old.modules = modules;
         old.organization = profile == SecurityProfile.PARTENAIRE_HUMANITAIRE ? PARTNER_ORGANIZATION : "";
         old.personnelId = cleanOptional(request.personnelId(), 80);
@@ -301,7 +319,8 @@ public final class AccountService {
 
     public synchronized List<AuditEvent> readAudit(AccountSession actor) {
         SecurityProfile profile = actor == null ? null : actor.profile();
-        if (actor == null || !ModuleCatalog.hasModule(actor, "M13")
+        if (actor == null || !ModuleCatalog.hasModule(actor, ModuleCatalog.EXPERTISE)
+            || !actor.activeModule().isBlank() && !actor.activeModule().equals(ModuleCatalog.EXPERTISE)
             || !Set.of(SecurityProfile.ADMINISTRATEUR, SecurityProfile.DIRECTEUR, SecurityProfile.AUDITEUR).contains(profile)) {
             throw new AuthFailure(403, "Consultation de l’audit de sécurité non autorisée.");
         }
@@ -348,20 +367,18 @@ public final class AccountService {
 
     private static AccountSession sessionView(Account account, String token, long expiresAt) {
         return new AccountSession(token, account.id, account.username, account.displayName,
-            account.profile, account.post, account.modules, account.organization,
-            account.personnelId, expiresAt);
+            account.profile, account.modules, account.organization, account.personnelId, expiresAt);
     }
 
     private Account newAccount(String username, String displayName, char[] password,
-                               SecurityProfile profile, Role post, Collection<String> modules,
+                               SecurityProfile profile, Collection<String> modules,
                                String organization, String personnelId) {
         Account account = new Account();
         account.username = normalizeUsername(username);
         account.displayName = cleanDisplayName(displayName);
         account.profile = Objects.requireNonNull(profile, "Profil requis");
-        account.post = Objects.requireNonNull(post, "Poste requis");
         account.modules = normalizeModules(modules);
-        validateAccount(account.profile, account.post, account.modules, organization, personnelId);
+        validateAccount(account.profile, account.modules, organization, personnelId);
         setPassword(account, password == null ? new char[0] : password.clone());
         account.organization = account.profile == SecurityProfile.PARTENAIRE_HUMANITAIRE ? PARTNER_ORGANIZATION : "";
         account.personnelId = cleanOptional(personnelId, 80);
@@ -369,22 +386,23 @@ public final class AccountService {
         return account;
     }
 
-    private static void validateAccount(SecurityProfile profile, Role post, List<String> modules,
+    private static void validateAccount(SecurityProfile profile, List<String> modules,
                                         String organization, String personnelId) {
         if (profile == SecurityProfile.PARTENAIRE_HUMANITAIRE) {
-            if (post != Role.PC06 || !PARTNER_ORGANIZATION.equals(Objects.toString(organization, PARTNER_ORGANIZATION))) {
-                throw new AuthFailure(400, "Le profil partenaire est réservé au Croissant-Rouge, rattaché au PC06.");
+            if (!PARTNER_ORGANIZATION.equals(Objects.toString(organization, PARTNER_ORGANIZATION))
+                || !modules.equals(List.of(ModuleCatalog.SOLIDARITY))) {
+                throw new AuthFailure(400, "Le profil partenaire est réservé au Croissant-Rouge et au module Solidarité et ravitaillement.");
             }
         } else if (organization != null && !organization.isBlank()) {
             throw new AuthFailure(400, "Le champ organisme est réservé au profil partenaire humanitaire.");
         }
-        if (!ModuleCatalog.assignmentValid(profile, post, modules)) {
-            throw new AuthFailure(400, "Affectation de modules invalide pour ce profil et ce poste.");
+        if (!ModuleCatalog.assignmentValid(profile, modules)) {
+            throw new AuthFailure(400, "Affectation de modules invalide pour ce profil.");
         }
         String personnel = cleanOptional(personnelId, 80);
         if (!personnel.isEmpty() && (profile != SecurityProfile.OPERATEUR
-            || !Set.of(Role.PC02, Role.PC04).contains(post))) {
-            throw new AuthFailure(400, "Le lien vers une fiche personnel est réservé à un Opérateur PC02/PC04.");
+            || Collections.disjoint(modules, Set.of(ModuleCatalog.RESCUE, ModuleCatalog.HEALTH)))) {
+            throw new AuthFailure(400, "Le lien vers une fiche personnel est réservé à un Opérateur affecté à Secours et évacuation ou Santé et salubrité.");
         }
     }
 
@@ -392,8 +410,9 @@ public final class AccountService {
         if (modules == null) throw new AuthFailure(400, "Affectez au moins un module.");
         LinkedHashSet<String> result = new LinkedHashSet<>();
         for (String module : modules) {
-            if (module == null || module.isBlank() || module.length() > 40) throw new AuthFailure(400, "Code de module invalide.");
-            result.add(module);
+            if (module == null || module.isBlank() || module.length() > 80) throw new AuthFailure(400, "Code de module invalide.");
+            String canonical = ModuleCatalog.canonicalCode(module);
+            if (canonical == null || !result.add(canonical)) throw new AuthFailure(400, "Code de module inconnu ou dupliqué.");
         }
         if (result.isEmpty()) throw new AuthFailure(400, "Affectez au moins un module.");
         return List.copyOf(result);
@@ -430,39 +449,38 @@ public final class AccountService {
         accounts.clear();
         if (!Files.exists(accountFile)) return;
         String json = Files.readString(accountFile, StandardCharsets.UTF_8);
-        List<Account> loaded = GSON.fromJson(json, ACCOUNT_LIST);
+        List<LegacyAccount> loaded = GSON.fromJson(json, LEGACY_ACCOUNT_LIST);
         if (loaded == null) throw new IOException("Registre de comptes vide ou invalide");
-        boolean migratedHumanitarianAssignments = false;
-        for (Account account : loaded) {
-            if (account == null || account.id == null || account.username == null || account.profile == null || account.post == null
-                || account.passwordSalt == null || account.passwordVerifier == null) throw new IOException("Compte corrompu");
+        boolean migrated = false;
+        for (LegacyAccount stored : loaded) {
+            if (stored == null || stored.id == null || stored.username == null || stored.profile == null
+                || stored.passwordSalt == null || stored.passwordVerifier == null) throw new IOException("Compte corrompu");
+            Account account = copyLegacyAccount(stored);
+            List<String> oldModules = account.modules == null ? List.of() : List.copyOf(account.modules);
             account.username = normalizeUsername(account.username);
+            account.modules = ModuleCatalog.migrateLegacyAssignments(account.profile, stored.post, oldModules);
             account.modules = normalizeModules(account.modules);
-            migratedHumanitarianAssignments |= migrateLegacyHumanitarianAssignment(account);
-            validateAccount(account.profile, account.post, account.modules, account.organization, account.personnelId);
+            account.organization = Objects.toString(account.organization, "");
+            account.personnelId = Objects.toString(account.personnelId, "");
+            validateAccount(account.profile, account.modules, account.organization, account.personnelId);
+            boolean accountMigrated = stored.post != null || !oldModules.equals(account.modules);
+            if (accountMigrated) account.sessionVersion++;
+            migrated |= accountMigrated;
             if (accounts.putIfAbsent(account.id, account) != null) throw new IOException("Identifiant de compte dupliqué");
         }
-        if (migratedHumanitarianAssignments) saveAccounts();
+        if (migrated) saveAccounts();
     }
 
-    /** Keep legacy Measure 05 assignments usable without treating them as the humanitarian module. */
-    private static boolean migrateLegacyHumanitarianAssignment(Account account) {
-        final String legacyMeasure = ModuleCatalog.measureCode(5);
-        if (!account.modules.contains(legacyMeasure)) return false;
-        if (account.profile == SecurityProfile.PARTENAIRE_HUMANITAIRE) {
-            if (account.post != Role.PC06 || !new LinkedHashSet<>(account.modules).equals(Set.of(legacyMeasure))) return false;
-            account.modules = List.of(ModuleCatalog.HUMANITARIAN_MODULE);
-            return true;
-        }
-        if (account.profile == SecurityProfile.RESPONSABLE_CRISE
-            && Set.of(Role.PC01, Role.PC06).contains(account.post)
-            && !account.modules.contains(ModuleCatalog.HUMANITARIAN_MODULE)) {
-            LinkedHashSet<String> modules = new LinkedHashSet<>(account.modules);
-            modules.add(ModuleCatalog.HUMANITARIAN_MODULE);
-            account.modules = List.copyOf(modules);
-            return true;
-        }
-        return false;
+    private static Account copyLegacyAccount(LegacyAccount legacy) {
+        Account account = new Account();
+        account.id = legacy.id; account.username = legacy.username; account.displayName = legacy.displayName;
+        account.profile = legacy.profile; account.modules = legacy.modules == null ? new ArrayList<>() : new ArrayList<>(legacy.modules);
+        account.organization = legacy.organization; account.personnelId = legacy.personnelId; account.active = legacy.active;
+        account.passwordSalt = legacy.passwordSalt; account.passwordVerifier = legacy.passwordVerifier;
+        account.failedAttempts = legacy.failedAttempts; account.lockedUntil = legacy.lockedUntil;
+        account.sessionVersion = legacy.sessionVersion;
+        account.createdAt = legacy.createdAt; account.updatedAt = System.currentTimeMillis();
+        return account;
     }
 
     private synchronized void loadAudit() throws IOException {
@@ -549,7 +567,7 @@ public final class AccountService {
 
     private static AccountSummary summary(Account account) {
         return new AccountSummary(account.id, account.username, account.displayName, account.profile,
-            account.post, account.modules, account.organization, account.personnelId, account.active, account.updatedAt);
+            account.modules, account.organization, account.personnelId, account.active, account.updatedAt);
     }
 
     private static String normalizeUsername(String username) {

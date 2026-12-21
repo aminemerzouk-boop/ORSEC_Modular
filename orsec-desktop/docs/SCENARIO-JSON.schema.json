@@ -1,0 +1,247 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ORSEC DEMO Simulation Scenario",
+  "description": "Data-only exercise script. Application-level validation additionally checks canonical module membership and all cross-references.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "id", "title", "exerciseOnly", "hazardType", "description", "area",
+    "durationMinutes", "weather", "modules", "objectives", "zones", "populationGroups",
+    "teams", "resources", "facilities", "shelters", "reports", "events", "missions",
+    "timeline", "successCriteria"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "id": { "$ref": "#/$defs/scenarioId" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+    "language": { "type": "string", "maxLength": 20 },
+    "source": { "type": "string", "maxLength": 240 },
+    "exerciseOnly": { "const": true },
+    "hazardType": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "description": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "area": { "type": "string", "minLength": 1, "maxLength": 240 },
+    "durationMinutes": { "type": "integer", "minimum": 1, "maximum": 10080 },
+    "safetyNotice": { "type": "string", "maxLength": 1200 },
+    "weather": { "$ref": "#/$defs/weather" },
+    "modules": { "type": "array", "minItems": 1, "maxItems": 14, "items": { "$ref": "#/$defs/moduleParticipation" } },
+    "objectives": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "type": "string", "minLength": 1, "maxLength": 500 } },
+    "zones": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/zone" } },
+    "populationGroups": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/populationGroup" } },
+    "teams": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/team" } },
+    "resources": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/resource" } },
+    "facilities": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/facility" } },
+    "shelters": { "type": "array", "maxItems": 40, "items": { "$ref": "#/$defs/shelter" } },
+    "reports": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/report" } },
+    "events": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/event" } },
+    "missions": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/mission" } },
+    "timeline": { "type": "array", "minItems": 2, "maxItems": 60, "items": { "$ref": "#/$defs/timelineStep" } },
+    "successCriteria": { "$ref": "#/$defs/textListRequired" },
+    "debriefQuestions": { "$ref": "#/$defs/textListOptional" },
+    "facilitatorNotes": { "$ref": "#/$defs/notesList" }
+  },
+  "$defs": {
+    "scenarioId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{2,29}$" },
+    "entityId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,31}$" },
+    "moduleCode": {
+      "type": "string",
+      "enum": [
+        "secours-evacuation", "securite-publique", "sante-salubrite", "information-public",
+        "solidarite-ravitaillement", "energie", "hebergement-provisoire", "travaux-publics",
+        "eau-potable", "equipements-materiels", "liaison-telecommunications", "transport",
+        "expertise-bilan", "secretariat-general"
+      ]
+    },
+    "moduleList": { "type": "array", "maxItems": 14, "uniqueItems": true, "items": { "$ref": "#/$defs/moduleCode" } },
+    "textListRequired": { "type": "array", "minItems": 1, "maxItems": 40, "items": { "type": "string", "minLength": 1, "maxLength": 500 } },
+    "textListOptional": { "type": "array", "maxItems": 40, "items": { "type": "string", "minLength": 1, "maxLength": 500 } },
+    "notesList": { "type": "array", "maxItems": 40, "items": { "type": "string", "minLength": 1, "maxLength": 1000 } },
+    "weather": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "summary": { "type": "string", "maxLength": 800 },
+        "wind": { "type": "string", "maxLength": 500 },
+        "temperature": { "type": "string", "maxLength": 300 },
+        "conditions": { "type": "string", "maxLength": 800 }
+      }
+    },
+    "moduleParticipation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["code", "required", "responsibility"],
+      "properties": {
+        "code": { "$ref": "#/$defs/moduleCode" },
+        "required": { "type": "boolean" },
+        "responsibility": { "type": "string", "minLength": 1, "maxLength": 600 }
+      }
+    },
+    "zone": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "posture", "location", "objective"],
+      "properties": {
+        "id": { "$ref": "#/$defs/entityId" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "posture": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "location": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "objective": { "type": "string", "minLength": 1, "maxLength": 700 },
+        "notes": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "populationGroup": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "label", "count"],
+      "properties": {
+        "id": { "$ref": "#/$defs/entityId" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "kind": { "enum": ["casualty", "fatality", "evacuees", "exposed", "other"] },
+        "count": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "triage": { "enum": ["Rouge", "Jaune", "Vert", "Noir", "Non évalué"] },
+        "needs": { "type": "string", "maxLength": 240 },
+        "injuryProfile": { "type": "string", "maxLength": 800 },
+        "missionRef": { "$ref": "#/$defs/entityId" },
+        "notes": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "team": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "module"],
+      "properties": {
+        "id": { "$ref": "#/$defs/entityId" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "module": { "$ref": "#/$defs/moduleCode" },
+        "people": { "type": ["integer", "null"], "minimum": 0, "maximum": 500 },
+        "specialty": { "type": "string", "maxLength": 200 },
+        "notes": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "resource": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "module", "category"],
+      "properties": {
+        "id": { "$ref": "#/$defs/entityId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "module": { "$ref": "#/$defs/moduleCode" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "quantity": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+        "unit": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "facility": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "$ref": "#/$defs/entityId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "module": { "enum": ["sante-salubrite", "eau-potable", "energie"] },
+        "capacity": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+        "occupied": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+        "notes": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "shelter": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title"],
+      "properties": {
+        "id": { "$ref": "#/$defs/entityId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "module": { "enum": ["hebergement-provisoire", "solidarite-ravitaillement"] },
+        "capacity": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+        "occupied": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+        "notes": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "report": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "detail"],
+      "properties": {
+        "id": { "$ref": "#/$defs/entityId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "source": { "type": "string", "maxLength": 100 },
+        "minutesFromStart": { "type": "integer", "minimum": 0, "maximum": 10080 },
+        "area": { "type": "string", "maxLength": 240 },
+        "detail": { "type": "string", "minLength": 1, "maxLength": 2400 },
+        "reliability": { "type": "string", "maxLength": 500 },
+        "personsAtRisk": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "injured": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+        "injuryProfile": { "type": "string", "maxLength": 800 },
+        "eventRef": { "$ref": "#/$defs/entityId" }
+      }
+    },
+    "event": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "type", "detail", "severity"],
+      "properties": {
+        "id": { "$ref": "#/$defs/entityId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "type": { "enum": ["Inondation", "Incendie", "Séisme", "Glissement de terrain", "Accident industriel", "Accident routier majeur", "Explosion", "Pollution", "Épidémie", "Rupture d'infrastructure", "Catastrophe climatique", "Incident maritime", "Incident ferroviaire", "Incident aérien", "Autre événement majeur"] },
+        "phase": { "enum": ["Prévention", "Préparation", "Alerte", "Intervention", "Planification", "Stabilisation", "Retour à la normale", "Retour d'expérience"] },
+        "area": { "type": "string", "maxLength": 240 },
+        "detail": { "type": "string", "minLength": 1, "maxLength": 3000 },
+        "severity": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "reportRefs": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/entityId" } },
+        "activationPlans": { "type": "array", "maxItems": 12, "items": { "type": "string", "minLength": 1, "maxLength": 180 } },
+        "activationAuthority": { "type": "string", "maxLength": 180 },
+        "decisionReference": { "type": "string", "maxLength": 120 },
+        "decisionReason": { "type": "string", "maxLength": 1200 }
+      }
+    },
+    "missionModule": {
+      "enum": ["secours-evacuation", "securite-publique", "sante-salubrite", "solidarite-ravitaillement", "hebergement-provisoire", "travaux-publics", "equipements-materiels", "transport"]
+    },
+    "mission": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "module", "eventRef", "objective"],
+      "properties": {
+        "id": { "$ref": "#/$defs/entityId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "module": { "$ref": "#/$defs/missionModule" },
+        "eventRef": { "$ref": "#/$defs/entityId" },
+        "objective": { "type": "string", "minLength": 1, "maxLength": 3000 },
+        "priority": { "enum": ["Normale", "Prioritaire", "Urgente", "Critique"] },
+        "peopleRequired": { "type": ["integer", "null"], "minimum": 0, "maximum": 1000000 },
+        "zoneRefs": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/entityId" } },
+        "supportModules": { "$ref": "#/$defs/moduleList" },
+        "teamRefs": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/entityId" } },
+        "resourceRefs": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/entityId" } },
+        "resourceRequirements": { "type": "string", "maxLength": 1200 },
+        "expectedOutcome": { "type": "string", "maxLength": 1200 }
+      }
+    },
+    "completionCriterion": {
+      "type": "object", "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["manual", "participants-ready", "record-count", "record-status-count", "field-match-count", "event-activated", "missions-complete", "evacuation-count", "admission-count", "orsec-lifted", "all", "any"] },
+        "kind": { "enum": ["REPORT", "EVENT", "MISSION", "PATIENT", "ADMISSION", "EVACUATION", "ROAD", "MESSAGE", "RESOURCE", "TEAM", "FACILITY", "SHELTER"] },
+        "minimum": { "type": "integer", "minimum": 1, "maximum": 1000000 },
+        "status": { "type": "string", "maxLength": 80 },
+        "module": { "$ref": "#/$defs/moduleCode" },
+        "field": { "type": "string", "maxLength": 80 },
+        "equals": { "type": "string", "maxLength": 200 },
+        "rules": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "#/$defs/completionCriterion" } }
+      },
+      "oneOf": [
+        { "properties": { "type": { "enum": ["all", "any"] } }, "required": ["rules"] },
+        { "properties": { "type": { "not": { "enum": ["all", "any"] } } } }
+      ]
+    },
+    "timelineStep": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "minutesFromStart", "briefing", "instruction", "participantModules", "expectedActions", "completion"],
+      "properties": {
+        "id": { "$ref": "#/$defs/entityId" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "minutesFromStart": { "type": "integer", "minimum": 0, "maximum": 10080 },
+        "durationMinutes": { "type": "integer", "minimum": 0, "maximum": 10080 },
+        "briefing": { "type": "string", "minLength": 1, "maxLength": 1600 },
+        "instruction": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "participantModules": { "$ref": "#/$defs/moduleList" },
+        "expectedActions": { "type": "array", "minItems": 1, "maxItems": 20, "items": { "type": "string", "minLength": 1, "maxLength": 500 } },
+        "reportRefs": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/entityId" } },
+        "eventRefs": { "type": "array", "maxItems": 20, "items": { "$ref": "#/$defs/entityId" } },
+        "missionRefs": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/entityId" } },
+        "simulatedOfflineModules": { "$ref": "#/$defs/moduleList" },
+        "completion": { "$ref": "#/$defs/completionCriterion" }
+      }
+    }
+  }
+}

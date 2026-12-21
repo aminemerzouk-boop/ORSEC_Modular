@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/** Assignment, routing, authorization and compatibility checks for humanitarian module M19. */
+/** Module assignment, authorization, and migration checks for shared humanitarian workflows. */
 public final class HumanitarianModuleTest {
     private static int checks;
 
@@ -23,9 +23,9 @@ public final class HumanitarianModuleTest {
         System.out.println("PASS " + (++checks) + ": " + message);
     }
 
-    private static AccountSession session(SecurityProfile profile, Role post, List<String> modules, String organization) {
+    private static AccountSession session(SecurityProfile profile, List<String> modules, String organization) {
         return new AccountSession("t".repeat(48), UUID.randomUUID().toString(), "demo.user", "Demo User",
-            profile, post, modules, organization, "", System.currentTimeMillis() + 60_000);
+            profile, modules, organization, "", System.currentTimeMillis() + 60_000);
     }
 
     private static Record task(String id) {
@@ -44,48 +44,38 @@ public final class HumanitarianModuleTest {
     }
 
     public static void main(String[] args) throws Exception {
-        ModuleCatalog.Module humanitarian = ModuleCatalog.modules().stream()
-            .filter(module -> module.code().equals(ModuleCatalog.HUMANITARIAN_MODULE)).findFirst()
-            .orElseThrow(() -> new AssertionError("Humanitarian module M19 is missing"));
-        yes(humanitarian.label().equals("Coordination humanitaire")
-            && humanitarian.pages().contains("Espace humanitaire"), "M19 is a named, routable standalone module");
-        yes(ModuleCatalog.allowedFor(Role.PC01).contains(ModuleCatalog.HUMANITARIAN_MODULE)
-            && ModuleCatalog.allowedFor(Role.PC06).contains(ModuleCatalog.HUMANITARIAN_MODULE)
-            && !ModuleCatalog.allowedFor(Role.PC02).contains(ModuleCatalog.HUMANITARIAN_MODULE),
-            "M19 appears only in PC01/PC06 module assignment choices");
-        yes(ModuleCatalog.routeModule("Espace humanitaire").equals(ModuleCatalog.HUMANITARIAN_MODULE),
-            "Humanitarian route resolves to M19");
-        yes(ModuleCatalog.defaultFor(SecurityProfile.PARTENAIRE_HUMANITAIRE, Role.PC06)
-                .equals(Set.of(ModuleCatalog.HUMANITARIAN_MODULE))
-            && ModuleCatalog.assignmentValid(SecurityProfile.PARTENAIRE_HUMANITAIRE, Role.PC06,
-                List.of(ModuleCatalog.HUMANITARIAN_MODULE))
-            && !ModuleCatalog.assignmentValid(SecurityProfile.PARTENAIRE_HUMANITAIRE, Role.PC06,
-                List.of("TICHY_MEASURE_05"))
-            && !ModuleCatalog.assignmentValid(SecurityProfile.PARTENAIRE_HUMANITAIRE, Role.PC01,
-                List.of(ModuleCatalog.HUMANITARIAN_MODULE))
-            && ModuleCatalog.allowedFor(SecurityProfile.RESPONSABLE_CRISE, Role.PC01)
-                .contains(ModuleCatalog.HUMANITARIAN_MODULE)
-            && !ModuleCatalog.allowedFor(SecurityProfile.OPERATEUR, Role.PC06)
-                .contains(ModuleCatalog.HUMANITARIAN_MODULE),
-            "Account administration assigns M19 to crisis command and humanitarian partners, not Measure 05");
+        ModuleCatalog.Module solidarity = ModuleCatalog.modules().stream()
+            .filter(module -> module.code().equals(ModuleCatalog.SOLIDARITY)).findFirst()
+            .orElseThrow(() -> new AssertionError("Solidarity module is missing"));
+        yes(ModuleCatalog.modules().size() == 14 && solidarity.label().equals("Solidarité et ravitaillement")
+            && solidarity.pages().contains("Espace humanitaire"),
+            "Humanitarian coordination is routed through one of the 14 authoritative standalone modules");
+        yes(ModuleCatalog.allowedFor(SecurityProfile.RESPONSABLE_CRISE).contains(ModuleCatalog.SOLIDARITY)
+            && ModuleCatalog.allowedFor(SecurityProfile.PARTENAIRE_HUMANITAIRE).equals(Set.of(ModuleCatalog.SOLIDARITY))
+            && !ModuleCatalog.assignmentValid(SecurityProfile.PARTENAIRE_HUMANITAIRE, List.of(ModuleCatalog.EXPERTISE)),
+            "Partner assignments are restricted to the Solidarity module");
+        yes(ModuleCatalog.routeModule("Espace humanitaire").equals(ModuleCatalog.SOLIDARITY),
+            "The humanitarian route resolves to the Solidarity module");
+        yes(ModuleCatalog.defaultFor(SecurityProfile.PARTENAIRE_HUMANITAIRE).equals(Set.of(ModuleCatalog.SOLIDARITY))
+            && ModuleCatalog.assignmentValid(SecurityProfile.PARTENAIRE_HUMANITAIRE, List.of(ModuleCatalog.SOLIDARITY))
+            && !ModuleCatalog.assignmentValid(SecurityProfile.PARTENAIRE_HUMANITAIRE, List.of("TICHY_MEASURE_05")),
+            "Account assignment stores module codes only and excludes legacy measure identifiers");
 
-        AccountSession partner = session(SecurityProfile.PARTENAIRE_HUMANITAIRE, Role.PC06,
+        AccountSession partner = session(SecurityProfile.PARTENAIRE_HUMANITAIRE,
             List.of(ModuleCatalog.HUMANITARIAN_MODULE), AccountService.PARTNER_ORGANIZATION);
-        AccountSession misplacedPartner = session(SecurityProfile.PARTENAIRE_HUMANITAIRE, Role.PC01,
-            List.of(ModuleCatalog.HUMANITARIAN_MODULE), AccountService.PARTNER_ORGANIZATION);
-        AccountSession command = session(SecurityProfile.RESPONSABLE_CRISE, Role.PC01,
+        AccountSession misplacedPartner = session(SecurityProfile.PARTENAIRE_HUMANITAIRE,
+            List.of(ModuleCatalog.EXPERTISE), AccountService.PARTNER_ORGANIZATION);
+        AccountSession command = session(SecurityProfile.RESPONSABLE_CRISE,
             List.of(ModuleCatalog.HUMANITARIAN_MODULE), "");
-        AccountSession legacyMeasureOnly = session(SecurityProfile.RESPONSABLE_CRISE, Role.PC01,
+        AccountSession legacyMeasureOnly = session(SecurityProfile.RESPONSABLE_CRISE,
             List.of("TICHY_MEASURE_05"), "");
-        AccountSession unrelatedProfile = session(SecurityProfile.OPERATEUR, Role.PC06,
+        AccountSession unrelatedProfile = session(SecurityProfile.OPERATEUR,
             List.of(ModuleCatalog.HUMANITARIAN_MODULE), "");
         AccountService.Account commandAccount = new AccountService.Account();
         commandAccount.profile = SecurityProfile.RESPONSABLE_CRISE;
-        commandAccount.post = Role.PC01;
         commandAccount.modules = List.of(ModuleCatalog.HUMANITARIAN_MODULE);
         AccountService.Account partnerAccount = new AccountService.Account();
         partnerAccount.profile = SecurityProfile.PARTENAIRE_HUMANITAIRE;
-        partnerAccount.post = Role.PC06;
         partnerAccount.modules = List.of(ModuleCatalog.HUMANITARIAN_MODULE);
         yes(ModuleCatalog.canOpenPage(partner, "Espace humanitaire")
             && ModuleCatalog.canOpenPage(command, "Espace humanitaire")
@@ -94,7 +84,7 @@ public final class HumanitarianModuleTest {
             && !ModuleCatalog.canOpenPage(misplacedPartner, "Espace humanitaire")
             && !ModuleCatalog.canOpenPage(legacyMeasureOnly, "Espace humanitaire")
             && !ModuleCatalog.canOpenPage(unrelatedProfile, "Espace humanitaire"),
-            "Humanitarian routing requires M19 and the permitted profile/post");
+            "Humanitarian routing requires the assigned module and permitted account profile");
 
         State state = new State();
         Record assigned = task("HUM-TASK-TEST").put("measureCode", "05");
@@ -102,15 +92,13 @@ public final class HumanitarianModuleTest {
         yes(ModuleCatalog.moduleForRecord(assigned).equals(ModuleCatalog.HUMANITARIAN_MODULE)
             && PermissionPolicy.canRead(command, assigned) && PermissionPolicy.canRead(partner, assigned)
             && !PermissionPolicy.canRead(legacyMeasureOnly, assigned),
-            "Task visibility is governed by M19 rather than Measure 05");
-        Operation create = Operation.create(Role.PC01, task("HUM-TASK-NEW"));
-        yes(PermissionPolicy.canWrite(command, create, state), "PC01 can assign tasks with M19 without a measureCode field");
-        AccountSession wrongPostCommand = session(SecurityProfile.RESPONSABLE_CRISE, Role.PC02,
-            List.of(ModuleCatalog.HUMANITARIAN_MODULE), "");
-        yes(!PermissionPolicy.canWrite(wrongPostCommand,
-            Operation.create(Role.PC02, task("HUM-TASK-WRONG-POST")), state),
-            "M19 task writes are denied to command accounts outside PC01/PC06");
-        HumanitarianModule.validate(state, Role.PC01, create.record, null, command);
+            "Task visibility is governed by the Solidarity module rather than a legacy Tichy measure");
+        Operation create = Operation.create(ModuleCatalog.SOLIDARITY, task("HUM-TASK-NEW"));
+        yes(PermissionPolicy.canWrite(command, create, state), "The assigned Solidarity module can create humanitarian tasks");
+        yes(!PermissionPolicy.canWrite(command,
+            Operation.create(ModuleCatalog.RESCUE, task("HUM-TASK-WRONG-MODULE")), state),
+            "A task cannot be submitted under a different module identity");
+        HumanitarianModule.validate(state, Role.PC06, create.record, null, command);
 
         Record update = Record.of("HUM-UPD-TEST", HumanitarianModule.UPDATE_KIND,
             "Disponibilité · journée", Role.PC06.name(), "ENREGISTRÉ", "Compte rendu fictif", "Tichy", 0, 0)
@@ -119,13 +107,13 @@ public final class HumanitarianModuleTest {
             .put("stockName", "").put("stockQuantity", 0).put("stockUnit", "unité")
             .put("distributedQuantity", 0).put("reportedByAccount", partner.accountId());
         yes(HumanitarianModule.validPartnerUpdate(update, state, partner.organization(), partner.accountId())
-            && PermissionPolicy.canWrite(partner, Operation.create(Role.PC06, update), state),
+            && PermissionPolicy.canWrite(partner, Operation.create(ModuleCatalog.SOLIDARITY, update), state),
             "Partner reports validate and save without a Measure 05 field");
         Record accepted = assigned.copy();
         accepted.status = "ACCEPTÉE";
-        yes(PermissionPolicy.canWrite(partner, Operation.edit(Role.PC06, accepted, assigned.version), state)
+        yes(PermissionPolicy.canWrite(partner, Operation.edit(ModuleCatalog.SOLIDARITY, accepted, assigned.version), state)
             && accepted.f("measureCode").equals("05"),
-            "M19 partner can transition a historical Measure 05 task without rewriting its legacy field");
+            "Solidarity partner can transition a historical task without rewriting its legacy field");
 
         Path directory = Files.createTempDirectory("orsec-humanitarian-module-");
         try {
@@ -140,16 +128,21 @@ public final class HumanitarianModuleTest {
             JsonArray accounts = JsonParser.parseString(Files.readString(accountFile)).getAsJsonArray();
             JsonArray partnerModules = accounts.get(0).getAsJsonObject().getAsJsonArray("modules");
             JsonArray commandModules = accounts.get(1).getAsJsonObject().getAsJsonArray("modules");
-            yes(partnerModules.size() == 1 && partnerModules.get(0).getAsString().equals(ModuleCatalog.HUMANITARIAN_MODULE),
-                "Existing partner Measure 05 assignment migrates to M19 and is persisted");
-            yes(commandModules.toString().contains("TICHY_MEASURE_05")
-                && commandModules.toString().contains(ModuleCatalog.HUMANITARIAN_MODULE),
-                "Existing PC01 measure assignment is preserved while M19 restores humanitarian access");
+            yes(partnerModules.size() == 1 && partnerModules.get(0).getAsString().equals(ModuleCatalog.HUMANITARIAN_MODULE)
+                && accounts.get(0).getAsJsonObject().get("sessionVersion").getAsInt() == 2,
+                "Existing partner Measure 05 assignment migrates to Solidarity, revokes old sessions, and is persisted");
+            yes(commandModules.contains(ModuleCatalog.GENERAL_SECRETARIAT)
+                && commandModules.contains(ModuleCatalog.EXPERTISE)
+                && commandModules.contains(ModuleCatalog.SOLIDARITY)
+                && !commandModules.toString().contains("TICHY_MEASURE_05")
+                && !accounts.get(1).getAsJsonObject().has("post")
+                && accounts.get(1).getAsJsonObject().get("sessionVersion").getAsInt() == 2,
+                "Legacy command assignments migrate to canonical modules, preserve humanitarian access, revoke old sessions, and discard the post field");
         } finally {
             try (var paths = Files.walk(directory)) {
                 for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
             }
         }
-        System.out.println("ALL " + checks + " HUMANITARIAN MODULE CHECKS PASSED");
+        System.out.println("ALL " + checks + " MODULE MIGRATION CHECKS PASSED");
     }
 }

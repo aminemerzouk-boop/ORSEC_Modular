@@ -32,7 +32,7 @@ final class TichyAlertPane extends VBox {
         ack=button("Accuser réception",()->receipt("ACCUSÉ"));
         depart=button("Confirmer le départ",()->receipt("PARTI"));
         arrive=button("Confirmer l’arrivée",()->receipt("ARRIVÉ"));
-        FlowPane actions=role==Role.PC01?row(button("Créer un brouillon",()->edit(null)),edit,send,contact,lift)
+        FlowPane actions=isCommandModule()?row(button("Créer un brouillon",()->edit(null)),edit,send,contact,lift)
             :row(open,ack,depart,arrive);
         getChildren().add(page("Alertes et mobilisation · Tichy",
             "Suivre la réception applicative, la lecture, l’accusé de réception, le départ et l’arrivée.",
@@ -45,7 +45,7 @@ final class TichyAlertPane extends VBox {
     void refresh(){
         State s=client.getState();
         options(alerts,s.byKind("ALERT").stream().filter(TichyAlerts::tracked).filter(r->
-            role==Role.PC01||(!r.status.equals(TichyAlerts.DRAFT)&&Communications.recipients(r).contains(role.name()))).toList(),true);
+            isCommandModule()||(!r.status.equals(TichyAlerts.DRAFT)&&Communications.recipients(r).contains(role.name()))).toList(),true);
         display();
     }
 
@@ -66,9 +66,9 @@ final class TichyAlertPane extends VBox {
         info.setText(a.status+" · "+a.f("eventId")+" · "+a.f("priority")+" · Relance après "+a.f("remindMinutes")+" min"
             +(TichyPlan.scope(a).isBlank()?"":" · EXERCICE"));
         List<String> lines=TichyAlerts.tracking(s,a);
-        if(role!=Role.PC01)lines=lines.stream().filter(line->line.contains(" · "+role.name()+" · ")).toList();
+        if(!isCommandModule())lines=lines.stream().filter(line->line.contains(" · "+role.name()+" · ")).toList();
         tracking.setText(String.join("\n",lines));
-        String content=role==Role.PC01||addressed&&Communications.has(s,m,role,"LU")?a.detail:"Ouvrez la consigne pour commencer le suivi.";
+        String content=isCommandModule()||addressed&&Communications.has(s,m,role,"LU")?a.detail:"Ouvrez la consigne pour commencer le suivi.";
         if(!content.equals(detail.getText()))detail.setText(content);
     }
 
@@ -143,9 +143,11 @@ final class TichyAlertPane extends VBox {
             });
     }
 
+    private boolean isCommandModule(){return client.moduleCode().equals(ModuleCatalog.GENERAL_SECRETARIAT);}
+
     private void commit(Record r,Record old){
         TichyPlan.check(!r.title.isBlank(),"Indiquez un objet.");
-        String error=ServerEngine.validateDraft(client.getState(),role,r,old==null);
+        String error=ServerEngine.validateDraft(client.getState(),client,r,old==null);
         TichyPlan.check(error.isBlank(),error);
         save(client,role,r,old,changed);
     }
