@@ -197,12 +197,16 @@ final class TichyPlanReview {
             "Préparez une version complète avant l’export.");
         StringBuilder body=new StringBuilder();
         if(draft){paragraph(body,"BROUILLON DE TRAVAIL • NON APPROUVÉ",32,true);paragraph(body,"Les données déclarées restent à confirmer. Contrôles en attente",24,true);for(String gap:review.missing())paragraph(body,"À confirmer · "+gap,20,false);}
-        paragraph(body,"Dossier ORSEC communal de Tichy",36,true);
-        paragraph(body,plan.title+" · "+plan.f("edition"),27,true);
-        paragraph(body,"ID "+plan.id+" · État "+plan.status,22,false);
-        paragraph(body,"Source du plan · "+plan.f("source"),22,false);
-        paragraph(body,"Dossier interne destiné aux autorités compétentes. Les visas ci-dessous consignent les décisions externes.",20,false);
-        paragraph(body,"Circuit de validation",28,true);
+        paragraph(body,"DOSSIER ORSEC · TICHY",16,true);
+        paragraph(body,plan.title+" · "+plan.f("edition"),34,true);
+        paragraph(body,"Version du dossier · v"+plan.version+" · "+plan.id,21,false);
+        paragraph(body,"État administratif · "+plan.status,21,true);
+        paragraph(body,statusMeaning(plan.status),20,false);
+        paragraph(body,"Territoire · "+plan.location+" · Aléa · "+shown(plan.f("hazard")),20,false);
+        paragraph(body,"Source déclarée du plan · "+shown(plan.f("source")),20,false);
+        paragraph(body,"Document de travail destiné au circuit ORSEC local. Les contrôles de préparation et toute assistance IA restent distincts des visas et ne constituent pas une approbation administrative.",18,false);
+        paragraph(body,"Empreinte du contenu exporté · "+review.digest(),16,false);
+        paragraph(body,"Circuit de validation administrative",28,true);
         for(String prefix:List.of("apc","daira")){
             String authority=prefix.equals("apc")?"APC":"Chef de daïra";
             if(plan.f(prefix+"ref").isBlank())paragraph(body,authority+" · Décision, référence, date et signature à renseigner.",22,false);
@@ -226,8 +230,13 @@ final class TichyPlanReview {
         for(Record measure:TichyPlan.measures(state,plan)){
             paragraph(body,measure.f("code")+" · "+measure.title+" · "+measure.status,24,true);
             String module=ModuleCatalog.moduleForMeasure(measure);
-            String editorial=PlanWorkshop.moduleFieldValue(plan,"editorial",module);
-            if(!editorial.isBlank())paragraph(body,"Rédaction du secrétariat général · "+editorial,22,false);
+            for(EditorialPlanContext.Section section:EditorialPlanContext.SECTIONS){
+                String editorial=EditorialPlanContext.content(plan,section.id(),module);
+                if(!editorial.isBlank()){
+                    paragraph(body,"Rédaction du secrétariat général · "+section.label(),22,true);
+                    paragraph(body,editorial,21,false);
+                }
+            }
             paragraph(body,"Module · "+ModuleCatalog.label(module)
                 +" | Contexte historique · "+shown(measure.f("post"))+" | "+measure.f("organisation")+" · "+measure.detail,22,false);
             paragraph(body,"Source · "+shown(measure.f("source"))+" | Cartes · "+shown(measure.f("maps")),20,false);
@@ -263,26 +272,112 @@ final class TichyPlanReview {
                     <Default Extension="png" ContentType="image/png"/>
                     <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
                     <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+                    <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+                    <Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>
+                    <Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>
+                    <Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>
+                    <Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>
                     </Types>""");
                 item(zip,"_rels/.rels","""
                     <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
                     <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+                    <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/>
+                    <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/>
                     </Relationships>""");
-                if(inset!=null){zip.putNextEntry(new ZipEntry("word/media/troncons.png"));zip.write(inset);zip.closeEntry();
-                    item(zip,"word/_rels/document.xml.rels","""
-                    <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rMap" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/troncons.png"/></Relationships>""");}
-                item(zip,"word/document.xml","<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>"
-                    +body+"<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1134\" w:bottom=\"1134\" w:left=\"1134\" w:right=\"1134\" w:header=\"560\" w:footer=\"560\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>");
+                item(zip,"word/styles.xml",stylesXml());
+                item(zip,"word/header1.xml",headerXml(plan));
+                item(zip,"word/footer1.xml",footerXml(plan));
+                item(zip,"word/_rels/document.xml.rels",documentRelationships(inset!=null));
+                item(zip,"docProps/core.xml",coreProperties(plan));
+                item(zip,"docProps/app.xml","""
+                    <Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"
+                     xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes">
+                    <Application>ORSEC Modular</Application><AppVersion>7.0</AppVersion></Properties>""");
+                if(inset!=null){zip.putNextEntry(new ZipEntry("word/media/troncons.png"));zip.write(inset);zip.closeEntry();}
+                item(zip,"word/document.xml",documentXml(body.toString()));
             }
             try {Files.move(temp,target,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}
             catch(AtomicMoveNotSupportedException e){Files.move(temp,target,StandardCopyOption.REPLACE_EXISTING);}
         } finally {Files.deleteIfExists(temp);}
     }
 
+    private static String documentXml(String body){
+        return "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" "
+            +"xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>"
+            +body+"<w:sectPr><w:headerReference w:type=\"default\" r:id=\"rHeader\"/>"
+            +"<w:footerReference w:type=\"default\" r:id=\"rFooter\"/>"
+            +"<w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1134\" w:bottom=\"1134\" "
+            +"w:left=\"1134\" w:right=\"1134\" w:header=\"560\" w:footer=\"560\" w:gutter=\"0\"/>"
+            +"<w:cols w:space=\"425\"/><w:docGrid w:linePitch=\"360\"/></w:sectPr></w:body></w:document>";
+    }
+
+    private static String documentRelationships(boolean map){
+        return "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+            +"<Relationship Id=\"rStyles\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>"
+            +"<Relationship Id=\"rHeader\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/>"
+            +"<Relationship Id=\"rFooter\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/>"
+            +(map?"<Relationship Id=\"rMap\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"media/troncons.png\"/>":"")
+            +"</Relationships>";
+    }
+
+    private static String stylesXml(){
+        return """
+            <w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+             <w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Aptos" w:hAnsi="Aptos"/><w:lang w:val="fr-DZ"/></w:rPr></w:rPrDefault>
+             <w:pPrDefault><w:pPr><w:spacing w:after="110" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+             <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>
+             <w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:qFormat/>
+              <w:pPr><w:spacing w:before="220" w:after="180"/><w:keepNext/></w:pPr>
+              <w:rPr><w:b/><w:color w:val="123A4A"/><w:sz w:val="34"/></w:rPr></w:style>
+             <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:qFormat/>
+              <w:pPr><w:spacing w:before="280" w:after="140"/><w:keepNext/><w:outlineLvl w:val="0"/></w:pPr>
+              <w:rPr><w:b/><w:color w:val="174959"/><w:sz w:val="28"/></w:rPr></w:style>
+             <w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:qFormat/>
+              <w:pPr><w:spacing w:before="180" w:after="90"/><w:keepNext/><w:outlineLvl w:val="1"/></w:pPr>
+              <w:rPr><w:b/><w:color w:val="24576B"/><w:sz w:val="22"/></w:rPr></w:style>
+            </w:styles>""";
+    }
+
+    private static String headerXml(Record plan){
+        return "<w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p>"
+            +"<w:pPr><w:jc w:val=\"right\"/><w:pBdr><w:bottom w:val=\"single\" w:sz=\"4\" w:space=\"5\" w:color=\"C7D7DD\"/></w:pBdr></w:pPr>"
+            +"<w:r><w:rPr><w:color w:val=\"54717E\"/><w:sz w:val=\"16\"/></w:rPr><w:t>ORSEC · "
+            +xml(plan.title)+" · "+xml(plan.f("edition"))+"</w:t></w:r></w:p></w:hdr>";
+    }
+
+    private static String footerXml(Record plan){
+        return "<w:ftr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p>"
+            +"<w:pPr><w:jc w:val=\"center\"/><w:pBdr><w:top w:val=\"single\" w:sz=\"4\" w:space=\"5\" w:color=\"C7D7DD\"/></w:pBdr></w:pPr>"
+            +"<w:r><w:rPr><w:color w:val=\"54717E\"/><w:sz w:val=\"16\"/></w:rPr><w:t>Version v"+plan.version
+            +" · "+xml(plan.id)+" · Page </w:t></w:r><w:fldSimple w:instr=\"PAGE\"><w:r><w:t>1</w:t></w:r></w:fldSimple>"
+            +"</w:p></w:ftr>";
+    }
+
+    private static String coreProperties(Record plan){
+        String now=java.time.Instant.now().toString();
+        return "<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" "
+            +"xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" "
+            +"xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"><dc:title>"+xml(plan.title+" · "+plan.f("edition"))
+            +"</dc:title><dc:creator>ORSEC Modular</dc:creator><cp:lastModifiedBy>ORSEC Modular</cp:lastModifiedBy>"
+            +"<dcterms:created xsi:type=\"dcterms:W3CDTF\">"+xml(now)+"</dcterms:created>"
+            +"<dcterms:modified xsi:type=\"dcterms:W3CDTF\">"+xml(now)+"</dcterms:modified></cp:coreProperties>";
+    }
+
+    private static String statusMeaning(String status){
+        return switch(status){
+            case TichyPlan.DRAFT->"Brouillon non soumis · aucun visa administratif consigné.";
+            case TichyPlan.READY->"Préparé pour visa APC · aucune approbation administrative consignée.";
+            case TichyPlan.APC->"Visa APC consigné · visa de la daïra encore requis.";
+            case TichyPlan.APPROVED->"Visas APC et daïra consignés selon les références ci-dessous.";
+            default->"État administratif à vérifier dans le dossier source.";
+        };
+    }
+
     private static String shown(String value){return value.isBlank()?"À renseigner":value;}
 
     private static void paragraph(StringBuilder out,String text,int size,boolean bold) {
-        out.append("<w:p><w:pPr><w:spacing w:after=\"110\"/>");
+        String style=size>=32?"Title":bold&&size>=26?"Heading1":bold?"Heading2":"Normal";
+        out.append("<w:p><w:pPr><w:pStyle w:val=\"").append(style).append("\"/><w:spacing w:after=\"110\"/>");
         if(bold)out.append("<w:keepNext/>");
         out.append("</w:pPr>");
         for(String line:text.split("\\R",-1)){

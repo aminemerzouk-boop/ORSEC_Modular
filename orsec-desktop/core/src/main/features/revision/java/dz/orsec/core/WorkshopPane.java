@@ -3,6 +3,7 @@ package dz.orsec.core;
 import dz.orsec.core.Domain.Record;
 import dz.orsec.core.Domain.Role;
 import dz.orsec.core.Domain.State;
+import com.google.gson.JsonObject;
 import javafx.scene.Node;
 import javafx.scene.control.*;
 import javafx.scene.layout.*;
@@ -206,19 +207,23 @@ final class WorkshopPane extends VBox {
     private Bureau bureau;
     Runnable exitOffice=()->{};
     private final class Bureau extends BorderPane {
-        final String[] menu={"Tableau de bord","Révision & versions","Contributions","Équipes & moyens","Rédaction des modules","Dépendances","Carte & observations","Réunions & PV","Vérification","Documents & diffusion","Simulations"};
-        final int[] screens={-1,0,1,2,4,5,12,6,8,9,11};
-        final String[] headings={"Révision & versions","Contributions","Équipes & suppléants","Moyens & disponibilités","Rédaction des modules","Dépendances interservices","Préparer la réunion","Décisions et procès-verbal","Vérification et preuves","Documents & diffusion","Approbations & diffusion","Simulation et révision","Carte & observations","Mes demandes","Historique et provenance","Centre d’actions"};
+        final String[] menu={"Tableau de bord","Révision & versions","Contributions","Équipes & moyens","Rédaction des modules","Dépendances","Carte & observations","Réunions & PV","Vérification","Documents & revue","Simulations","Laboratoire IA · copies isolées"};
+        final int[] screens={-1,0,1,2,4,5,12,6,8,9,11,17};
+        final String[] headings={"Révision & versions","Contributions","Équipes & suppléants","Moyens & disponibilités","Rédaction des modules","Dépendances interservices","Préparer la réunion","Décisions et procès-verbal","Vérification et preuves","Documents & revue","Approbations & diffusion","Simulation et révision","Carte & observations","Mes demandes","Historique et provenance","Centre d’actions","Parcours de rédaction","Laboratoire IA · évaluation isolée"};
         final VBox rail=new VBox(2),main=new VBox(12),left=new VBox(9),right=new VBox(9);
-        final Label context=text("","bureau-context"),stageLabel=text("","bureau-badge");
+        final Label context=text("","bureau-context"),stageLabel=text("","bureau-badge"),syncState=text("","bureau-sync");
         final List<Button> links=new ArrayList<>();final ScrollPane scroll=new ScrollPane(main);
+        final EditorialWorkspaceStore editorialStore=new EditorialWorkspaceStore();
+        EditorialAiClient editorialAi;String activeAnalysisId="",labId="",aiNotice="",labStatus="";
+        String pendingEditorialModule="",pendingEditorialSection="",pendingEditorialText="";
         int view=-1;String drawn="",module=ModuleCatalog.HEALTH,editorialNoticeKey="",editorialNotice="";Record p;State state;List<Record> h,mods;List<String> gaps;
         BooleanSupplier editorCheckpoint=()->true;
         final javafx.event.EventHandler<javafx.stage.WindowEvent> closeHandler=this::beforeWindowClose;
         Bureau(){
             if(window!=null)window.addEventFilter(javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST,closeHandler);
             getStyleClass().add("bureau");Region space=new Region();HBox.setHgrow(space,Priority.ALWAYS);
-            HBox top=new HBox(12,text("ORSEC  /  Bureau de coordination","bureau-brand"),space,versions,button("Quitter la rédaction",()->leaveOffice()));top.getStyleClass().add("bureau-top");top.setAlignment(javafx.geometry.Pos.CENTER_LEFT);setTop(top);
+            syncState.getStyleClass().add("bureau-sync");syncState.setWrapText(true);syncState.setMaxWidth(300);
+            HBox top=new HBox(12,text("ORSEC  /  Bureau de coordination","bureau-brand"),space,syncState,versions,button("Quitter la rédaction",()->leaveOffice()));top.getStyleClass().add("bureau-top");top.setAlignment(javafx.geometry.Pos.CENTER_LEFT);setTop(top);
             rail.getStyleClass().add("bureau-rail");rail.getChildren().add(text("ESPACE DE TRAVAIL","rail-heading"));
             for(int i=0;i<menu.length;i++){int v=screens[i];Button b=button(menu[i],()->show(v));b.setMaxWidth(Double.MAX_VALUE);b.setWrapText(true);b.getStyleClass().add("rail-link");links.add(b);rail.getChildren().add(b);}
             rail.getChildren().add(text("Secrétaire général","rail-heading"));ScrollPane side=new ScrollPane(rail);side.setFitToWidth(true);side.setFitToHeight(true);side.setPrefWidth(209);side.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);side.getStyleClass().add("bureau-side");setLeft(side);
@@ -255,7 +260,10 @@ final class WorkshopPane extends VBox {
         void render(){
             if(!checkpointEditor())return;
             Record selected=versions.getValue();State latest=client.getState();
-            String key=(selected==null?"":selected.id+"/"+selected.version)+"/"+latest.revision+"/"+client.queued()+"/"+view+"/"+module;
+            String key=(selected==null?"":selected.id+"/"+selected.version)+"/"+latest.revision+"/"+client.queued()+"/"+client.status()+"/"+client.connected()+"/"+view+"/"+module;
+            String network=client.localOnly()?"Local · aucune synchronisation réseau":client.connected()?"En ligne · "+client.queued()+" opération(s) en attente":client.status();
+            syncState.setText(network.length()>100?network.substring(0,100)+"…":network);
+            syncState.setTooltip(new Tooltip(client.status()+" · File locale : "+client.queued()+" opération(s). Enregistrer localement ne confirme pas la réception par le serveur."));
             if(key.equals(drawn)){p=selected;state=latest;return;}
             // Keep both the editor buffer and its original optimistic version while the operator is typing.
             if(p!=null&&selected!=null&&p.id.equals(selected.id)&&p.version==selected.version
@@ -298,101 +306,583 @@ final class WorkshopPane extends VBox {
                     Runnable details=()->{Record sel=table.getSelectionModel().getSelectedItem();if(sel==null)return;Record x=sheet(sel);right.getChildren().clear();
                         if(!teams&&!stock&&draft){requestForm(sel);return;}
                         VBox c=card(teams?"Actions requises":stock?"Disponibilité du moyen":"Ma contribution",text(sel.title,"section-title"),text(x==null?"Fiche attendue":teams?phaseSummary(x):stock?value(x.f("inventory")):x.detail,"hint"));if(x!=null)c.getChildren().add(button("Voir la contribution",()->read(x)));right.getChildren().add(c);};details.run();table.getSelectionModel().selectedItemProperty().addListener((o,a,b)->details.run());}
-                case 4->{var select=modulesBox(mods);select.setValue(m);select.setOnAction(e->{if(select.getValue()!=null){module=ModuleCatalog.moduleForMeasure(select.getValue());show(4);}});
-                    String[] q={"Déclenchement","Qui contacter","Équipe / suppléant","Rassemblement","Moyens / parcours","Dépendances","Compte rendu","Vérification"};
-                    String[] keys={"trigger","call","team","assembly","means","alternative","destination","evidence"};
-                    ListView<String> questions=new ListView<>();questions.getItems().setAll(q);questions.setPrefWidth(145);questions.setPrefHeight(260);
-                    Label answer=text("","hint"),title=text("","section-title");Runnable selectQ=()->{int i=questions.getSelectionModel().getSelectedIndex();if(i>=0){title.setText(q[i]);answer.setText(f==null?"Contribution attendue":value(f.f(keys[i])));}};questions.getSelectionModel().selectedIndexProperty().addListener(o->selectQ.run());questions.getSelectionModel().selectFirst();
-                    VBox field=card("Module • "+m.title,title,answer);HBox.setHgrow(field,Priority.ALWAYS);left.getChildren().add(card("Questionnaire",select,new HBox(9,questions,field)));
-                    String planId=p.id,moduleId=module,ownerKey=client.session()==null?"local-fixture:"+activeModule():client.session().accountId();
-                    String committed=PlanWorkshop.moduleFieldValue(p,"editorial",moduleId);
-                    EditorialDraftStore draftStore=new EditorialDraftStore(AppPaths.data().resolve("editorial-drafts"));
-                    EditorialDraftStore.Draft recovered=null;String recoveryError="";
-                    try{recovered=draftStore.load(ownerKey,planId,moduleId).orElse(null);}
-                    catch(IOException error){recoveryError=Objects.toString(error.getMessage(),"Lecture impossible.");}
-                    if(recovered!=null&&recovered.content().equals(committed)){
-                        try{draftStore.clear(ownerKey,planId,moduleId);recovered=null;}
-                        catch(IOException error){recoveryError="Brouillon identique au plan, mais impossible à nettoyer.";recovered=null;}
-                    }
-                    int draftBaseVersion=recovered==null?p.version:recovered.baseVersion();
-                    String initialText=recovered==null?committed:recovered.content();
-                    String statusText=recoveryError.isBlank()?"Texte actuellement présent dans le plan. Les nouvelles modifications seront conservées localement jusqu’à leur enregistrement explicite.":"Brouillon local non récupéré : "+recoveryError;
-                    String statusStyle=recoveryError.isBlank()?"hint":"warning";
-                    if(recovered==null&&recoveryError.isBlank()&&editorialNoticeKey.equals(planId+"/"+moduleId))
-                        statusText=editorialNotice+" File du module : "+client.queued()+" opération(s) en attente. Consultez Synchronisation pour vérifier le partage.";
-                    if(recovered!=null){
-                        String when=java.time.Instant.ofEpochMilli(recovered.savedAtEpochMillis()).atZone(java.time.ZoneId.systemDefault())
-                            .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
-                        statusText=recovered.baseVersion()==p.version
-                            ?"Brouillon local récupéré · v"+recovered.baseVersion()+" · "+when+" · non intégré au plan."
-                            :"Brouillon local récupéré depuis v"+recovered.baseVersion()+" · la version courante est v"+p.version+". Comparez avant de l’enregistrer.";
-                        statusStyle=recovered.baseVersion()==p.version?"hint":"warning";
-                    }
-                    if(initialText.length()>EditorialDraftStore.MAX_CONTENT_CHARS){
-                        statusText+=" Le texte dépasse la limite de récupération locale ("+EditorialDraftStore.MAX_CONTENT_CHARS+" caractères); réduisez-le avant de poursuivre.";
-                        statusStyle="warning";
-                    }
-                    TextArea wording=area(initialText,10);wording.setMinHeight(250);
-                    wording.setAccessibleText("Texte éditorial du module "+m.title);
-                    wording.setTooltip(new Tooltip("Texte sauvegardé en local, non soumis avant l’action explicite. Limite de récupération : "+EditorialDraftStore.MAX_CONTENT_CHARS+" caractères."));
-                    wording.setTextFormatter(new TextFormatter<String>(change->change.getControlNewText().length()<=EditorialDraftStore.MAX_CONTENT_CHARS?change:null));
-                    Label editorialStatus=text(statusText,statusStyle);
-                    if(draft){
-                        boolean[] localDirty={false};
-                        javafx.animation.PauseTransition autosave=new javafx.animation.PauseTransition(javafx.util.Duration.millis(700));
-                        Runnable saveLocalDraft=()->{
-                            if(!localDirty[0])return;
-                            try{
-                                if(wording.getText().equals(committed))draftStore.clear(ownerKey,planId,moduleId);
-                                else draftStore.save(ownerKey,planId,moduleId,draftBaseVersion,wording.getText());
-                                localDirty[0]=false;
-                                editorialStatus.setText(draftBaseVersion==p.version
-                                    ?"Brouillon local enregistré · non intégré au plan et non synchronisé."
-                                    :"Brouillon local enregistré depuis v"+draftBaseVersion+" · non intégré au plan et non synchronisé. Version courante v"+p.version+"; comparez avant réapplication.");
-                            }catch(IOException|RuntimeException error){
-                                editorialStatus.setText("Échec de la sauvegarde locale : "+Objects.toString(error.getMessage(),"erreur inconnue")+". Vos modifications restent dans l’éditeur.");
-                            }
-                        };
-                        autosave.setOnFinished(event->saveLocalDraft.run());
-                        editorCheckpoint=()->{
-                            if(!localDirty[0])return true;
-                            autosave.stop();saveLocalDraft.run();return !localDirty[0];
-                        };
-                        wording.textProperty().addListener((observable,oldValue,newValue)->{
-                            localDirty[0]=true;editorialStatus.setText("Modifications non enregistrées · sauvegarde locale en attente…");autosave.playFromStart();
-                        });
-                        left.getChildren().add(card("Rédaction de la section",wording,editorialStatus,action("Enregistrer la section",()->{
-                            if(!checkpointEditor())return;
-                            if(draftBaseVersion!=p.version&&!confirmStaleDraft(draftBaseVersion,p.version))return;
-                            persist(p.copy().put(PlanWorkshop.moduleField("editorial",moduleId),wording.getText()),p);
-                            try{
-                                draftStore.clear(ownerKey,planId,moduleId);
-                                editorialNotice="Section enregistrée dans le plan local.";
-                            }catch(IOException error){editorialNotice="Section enregistrée dans le plan local, mais le fichier de récupération reste présent : "+error.getMessage();}
-                            editorialNoticeKey=planId+"/"+moduleId;drawn="";render();
-                        })));
-                        if(recovered!=null&&recovered.baseVersion()!=p.version)
-                            left.getChildren().add(card("Contenu actuellement enregistré dans la version courante",output(committed,4)));
-                    }else{
-                        editorCheckpoint=()->true;wording.setEditable(false);
-                        editorialStatus.setText("Cette version n’est plus modifiable. Créez une nouvelle révision pour poursuivre la rédaction. "+statusText);
-                        left.getChildren().add(card("Rédaction de la section · lecture seule",wording,editorialStatus));
-                    }
-                    VBox help=card("Aide contextuelle",text(f==null||f.f("assembly").isBlank()?"Où l’équipe doit-elle se rassembler ?":"Point de rassemblement déclaré · "+f.f("assembly"),"hint"),button("Voir le brouillon",()->show(9)));if(f!=null){help.getChildren().add(button("Consulter la fiche source",()->read(f)));if(draft)help.getChildren().add(button("Proposer une formulation",()->wording.setText(f.detail+"\nMoyens déclarés · "+value(f.f("means"))+"\nRassemblement · "+value(f.f("assembly"))+"\nSource · "+f.id)));}right.getChildren().add(help);}
+                case 4->{renderEditorialEditor(p,m,f,mods);}
                 case 5->{VBox c=card("Chaîne de dépendances");for(Record r:h)if(r.f("workType").equals(RevisionFlow.SUPPORT)){Record a=RevisionFlow.linked(h,RevisionFlow.ACCEPT,r.id,"");c.getChildren().add(text(Portal.service(r.f("module")).shortName()+" → "+Portal.service(r.f("provider")).shortName()+"\n"+r.detail+" · "+(a==null?"Accord attendu":a.f("result")),"hint"));}if(c.getChildren().size()==1)c.getChildren().add(text("Aucune demande d’appui dans cette révision.","muted"));left.getChildren().add(c);right.getChildren().add(card("Contradictions à résoudre",text(String.join("\n",RevisionFlow.gaps(state,p)),"hint")));if(draft)right.getChildren().add(action("Demander un appui",()->support(p,mods)));}
                 case 6,7->{left.getChildren().add(card(view==6?"Points proposés automatiquement":"Point à traiter",output(agenda(state,p),8)));right.getChildren().add(card(view==6?"Ordre du jour validé":"Décision et action de suivi",text(view==6?(meet==null?"Convocation à préparer":meet.detail):(pv==null?"Procès-verbal à établir":pv.detail),"hint")));if(draft){if(view==6){TextArea items=area(agenda(state,p),5);DatePicker day=new DatePicker(LocalDate.now().plusDays(1));TextField hour=field("09:00");right.getChildren().add(card("Préparer la convocation",group("Points et participants",items),group("Date",day),group("Heure",hour),action("Valider et convoquer",()->{TichyPlan.check(day.getValue()!=null,"Indiquez la date.");LocalDateTime at=day.getValue().atTime(LocalTime.parse(hour.getText()));persist(PlanWorkshop.message(p,role,MEETING,"",ALL,items.getText()).put("date",at),null);})));}else right.getChildren().add(action("Consigner les décisions",()->minutes(p)));}if(pv!=null)right.getChildren().add(button("Lire le PV",()->read(pv)));}
                 case 8->{VBox c=card("Preuves demandées");for(String module:RevisionFlow.ROUTE_PROOF_MODULES){Record v=pv==null?null:RevisionFlow.linked(h,RevisionFlow.PROOF,pv.id,module);c.getChildren().add(text(Portal.service(module).shortName()+"\n"+(v==null?"Aucun constat déposé":RevisionFlow.evidenceText(v)),"hint"));}left.getChildren().add(c);right.getChildren().add(card("Prêt à publier ?",text(gaps.isEmpty()?"Concertation complète":String.join("\n",gaps),"hint")));if(pv!=null&&!pv.f("routeB").isBlank()){right.getChildren().add(button("Voir le tronçon B",()->TerritoryAtlas.inspectRoad(window,role,state,pv.f("routeB"))));if(draft)right.getChildren().add(action("Arrêter le trajet et le repli",()->finalRoute(p,pv,h)));}}
-                case 9->{ListView<String> toc=new ListView<>();toc.getItems().add("Généralités");mods.forEach(r->toc.getItems().add(r.title));toc.getItems().add("Cartes et décisions");toc.setPrefWidth(160);toc.setPrefHeight(345);TextArea extract=output("",12);HBox.setHgrow(extract,Priority.ALWAYS);toc.getSelectionModel().selectedIndexProperty().addListener((o,a,b)->{int n=b.intValue();if(n==0)extract.setText(p.detail+"\n"+p.f("source")+"\n"+p.f("pcf")+"\n"+p.f("pco"));else if(n>0&&n<=mods.size()){Record x=sheet(mods.get(n-1));extract.setText(x==null?"À confirmer":x.detail+"\n"+phaseSummary(x)+"\n"+x.f("means")+"\n"+PlanWorkshop.moduleFieldValue(p,"editorial",ModuleCatalog.moduleForMeasure(mods.get(n-1))));}else if(n>0)extract.setText(pv==null?"PV attendu":RevisionFlow.evidenceText(pv));});toc.getSelectionModel().selectFirst();left.getChildren().add(card("Sommaire et aperçu",new HBox(8,toc,extract)));var review=TichyPlanReview.inspect(state,p);right.getChildren().add(findingCard(review));if(draft){right.getChildren().add(action("Exporter Word (brouillon)",this::exportWord));right.getChildren().add(button("Intégrer les contributions",()->persist(p.copy().put("compiled",signature(state,p)),p)));Button ready=action("Préparer pour visa APC",()->{Record r=p.copy();r.status=TichyPlan.READY;persist(r.put("reviewDigest",review.digest()),p);});ready.setDisable(!review.findings().isEmpty());right.getChildren().add(ready);}else right.getChildren().add(action("Exporter le Word contrôlé",this::exportWord));}
+                case 9->{renderDocumentReview(pv,draft);}
                 case 10->{left.getChildren().add(card("Circuit d’approbation",text("1   APC   ·   "+value(p.f("apcref")),"section-title"),text("2   Daïra   ·   "+value(p.f("dairaref")),"section-title")));if(Set.of(TichyPlan.READY,TichyPlan.APC).contains(p.status))left.getChildren().add(action("Consigner le visa",this::visa));right.getChildren().add(card("Diffusion contrôlée",text(p.status,"insight")));if(p.status.equals(TichyPlan.APPROVED))right.getChildren().add(action("Diffuser la version",()->post(p,RevisionFlow.DISTRIBUTE,"","Version "+p.id+" à consulter.")));for(Record r:h)if(r.f("workType").equals(RevisionFlow.DISTRIBUTE))right.getChildren().add(text(r.id+" · "+Communications.missing(state,r).size()+" accusés attendus","hint"));}
                 case 11->{left.getChildren().add(card("Exercice / scénario",text(p.f("edition")+" · "+p.status,"hint")));if(p.status.equals(TichyPlan.APPROVED))left.getChildren().add(action("Lancer l’exercice",()->exercise(p,mods,null)));right.getChildren().add(card("Retour d’expérience",text("Actions liées à cette version","hint")));for(Record r:h)if(r.f("workType").equals(RevisionFlow.RUN)){left.getChildren().add(text(r.detail,"hint"));right.getChildren().add(button("Consigner un écart · "+r.id,()->exercise(p,mods,r)));}else if(r.f("workType").equals(RevisionFlow.GAP))right.getChildren().add(text(r.detail,"hint"));}
                 case 12->{TerritoryAtlas atlas=new TerritoryAtlas(window,role,state,client,changed,null);atlas.setPrefHeight(425);main.getChildren().remove(grid);main.getChildren().add(atlas);VBox obs=card("Observations liées à la version");for(Record x:h)if(!x.f("routeA").isBlank()||!x.f("routeB").isBlank())obs.getChildren().add(text(x.id+" · "+value(x.f("routeA"))+" → "+value(x.f("routeB")),"hint"));main.getChildren().add(obs);}
                 case 14->{left.getChildren().add(card("Fiche de la donnée",text(p.f("source"),"hint"),text("Version d’origine · "+p.f("base"),"hint")));VBox log=card("Historique de la fiche");for(Record x:h)log.getChildren().add(text(x.f("workType")+" · "+x.owner+" · "+x.id,"hint"));right.getChildren().add(log);}
                 case 16->{VBox prep=card("Préparation et rédaction"),suivi=card("Concertation et publication");for(int i=0;i<12;i++){int target=i;Button jump=button(String.format("%02d   %s",i+1,RevisionFlow.STEPS[i]),()->show(target));jump.setWrapText(true);(i<6?prep:suivi).getChildren().add(jump);}left.getChildren().add(prep);right.getChildren().add(suivi);}
+                case 17->{renderEvaluationLab();}
                 case 15->{left.getChildren().add(card("Centre d’actions",text(gaps.isEmpty()?"Aucun point de concertation ouvert":String.join("\n",gaps),"hint")));right.getChildren().add(card("Responsabilité",button("Voir les contributions",()->show(1)),button("Ouvrir la vérification",()->show(8))));}
             }
             FlowPane foot=row();if(view>=0&&view<12){foot.getChildren().add(button("Précédente",()->show(view-1)));if(view<11)foot.getChildren().add(button("Étape suivante",()->show(view+1)));}
             foot.getChildren().addAll(button("Mes demandes",()->show(13)),button("Historique",()->show(14)),button("Centre d’actions",()->show(15)));main.getChildren().add(foot);
         }
+        private String ownerKey(){return client.session()==null?"local-fixture:"+activeModule():client.session().accountId();}
+        private EditorialAiClient editorialClient(){if(editorialAi==null)editorialAi=new EditorialAiClient();return editorialAi;}
+        private void renderEditorialEditor(Record plan,Record selectedMeasure,Record selectedSheet,List<Record> measures){
+            String moduleId=ModuleCatalog.moduleForMeasure(selectedMeasure);if(moduleId==null)throw new IllegalArgumentException("Module ORSEC absent.");
+            ComboBox<Record> select=modulesBox(measures);select.getItems().stream().filter(x->ModuleCatalog.moduleForMeasure(x).equals(moduleId)).findFirst().ifPresent(select::setValue);
+            select.setOnAction(event->{Record chosen=select.getValue();if(chosen!=null){module=ModuleCatalog.moduleForMeasure(chosen);show(4);}});
+            Record contribution=PlanWorkshop.last(h,PlanWorkshop.SHEET,moduleId);
+            String[] questionLabels={"Déclenchement","Qui contacter","Équipe / suppléant","Rassemblement","Moyens / parcours","Dépendances","Compte rendu","Vérification"};
+            String[] questionKeys={"trigger","call","team","assembly","means","alternative","destination","evidence"};
+            ListView<String> questions=new ListView<>();questions.getItems().setAll(questionLabels);questions.setPrefWidth(155);questions.setPrefHeight(210);
+            Label answer=text("","hint"),questionTitle=text("","section-title");
+            Runnable selectQuestion=()->{int i=questions.getSelectionModel().getSelectedIndex();if(i>=0){questionTitle.setText(questionLabels[i]);answer.setText(contribution==null?"Aucune réponse transmise pour cette rubrique.":value(contribution.f(questionKeys[i])));}};
+            questions.getSelectionModel().selectedIndexProperty().addListener(observable->selectQuestion.run());questions.getSelectionModel().selectFirst();
+            left.getChildren().add(card("Contexte · "+Portal.service(moduleId).shortName(),group("Mesure ORSEC",select),
+                new HBox(8,questions,card("Contribution réelle du service",questionTitle,answer))));
+
+            Map<String,String> committed=new LinkedHashMap<>();for(EditorialPlanContext.Section section:EditorialPlanContext.SECTIONS)
+                committed.put(section.id(),EditorialPlanContext.content(plan,section.id(),moduleId));
+            Map<String,String> buffer=new LinkedHashMap<>(committed);
+            String planId=plan.id,accountKey=ownerKey();EditorialDraftStore draftStore=new EditorialDraftStore(AppPaths.data().resolve("editorial-drafts"));
+            EditorialDraftStore.Draft recovered=null;String recoveryError="";
+            try{recovered=draftStore.load(accountKey,planId,moduleId).orElse(null);}
+            catch(IOException error){recoveryError=Objects.toString(error.getMessage(),"Lecture impossible.");}
+            if(recovered!=null){
+                Map<String,String> recoveredContents=EditorialPlanContext.draftContents(recovered.content(),committed);
+                if(recoveredContents.equals(committed)){
+                    try{draftStore.clear(accountKey,planId,moduleId);recovered=null;}
+                    catch(IOException error){recoveryError="Brouillon identique au plan, mais impossible à nettoyer.";recovered=null;}
+                }else buffer=recoveredContents;
+            }
+            int draftBaseVersion=recovered==null?plan.version:recovered.baseVersion();
+            String currentSection=EditorialPlanContext.SECTIONS.get(0).id();
+            if(!pendingEditorialModule.isBlank()&&pendingEditorialModule.equals(moduleId)&&!pendingEditorialSection.isBlank()){
+                currentSection=EditorialPlanContext.section(pendingEditorialSection).id();Map<String,String> candidate=new LinkedHashMap<>(buffer);
+                candidate.put(currentSection,pendingEditorialText);
+                if(EditorialPlanContext.withinPlanFieldLimits(candidate))buffer.put(currentSection,pendingEditorialText);
+                else aiNotice="La correction proposée dépasse la limite du champ de plan; réduisez le texte avant de l’insérer.";
+                pendingEditorialModule="";pendingEditorialSection="";pendingEditorialText="";
+            }
+            boolean insertedProposal=!buffer.equals(committed);
+            String initialStatus=recoveryError.isBlank()
+                ?"Les brouillons sont conservés en local jusqu’à l’enregistrement explicite dans le plan."
+                :"Brouillon local non récupéré · "+recoveryError;
+            String statusStyle=recoveryError.isBlank()?"hint":"warning";
+            if(recovered!=null){
+                String when=java.time.Instant.ofEpochMilli(recovered.savedAtEpochMillis()).atZone(java.time.ZoneId.systemDefault())
+                    .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
+                initialStatus=recovered.baseVersion()==plan.version
+                    ?"Brouillon local récupéré · v"+recovered.baseVersion()+" · "+when+" · non intégré au plan."
+                    :"Brouillon local récupéré depuis v"+recovered.baseVersion()+" · plan courant v"+plan.version+". Comparez avant réapplication.";
+                statusStyle=recovered.baseVersion()==plan.version?"hint":"warning";
+            }else if(editorialNoticeKey.equals(planId+"/"+moduleId))
+                initialStatus=editorialNotice+" File locale · "+client.queued()+" opération(s) en attente. Le serveur n’a pas confirmé la réception.";
+            if(insertedProposal){initialStatus="Proposition ou brouillon local dans l’éditeur · non intégré au plan. Enregistrez explicitement après relecture.";statusStyle="warning";}
+            if(!EditorialPlanContext.withinPlanFieldLimits(buffer)){
+                initialStatus+=" Limite de taille du champ de plan dépassée; réduisez ce brouillon avant l’enregistrement.";statusStyle="warning";
+            }
+            Label editorialStatus=text(initialStatus,statusStyle);
+            ListView<EditorialPlanContext.Section> sectionList=new ListView<>();sectionList.getItems().setAll(EditorialPlanContext.SECTIONS);
+            sectionList.setPrefWidth(215);sectionList.setPrefHeight(340);sectionList.setAccessibleText("Sections éditoriales structurées du module");
+            final String[] activeSection={currentSection};final boolean[] loading={true},localDirty={false};
+            TextArea editor=area(buffer.getOrDefault(currentSection,""),12);editor.setMinHeight(320);editor.setWrapText(true);
+            editor.setAccessibleText("Texte de la section "+EditorialPlanContext.section(currentSection).label()+" · "+Portal.service(moduleId).shortName());
+            editor.setTooltip(new Tooltip("Brouillon local jusqu’à l’enregistrement explicite. Limites compatibles avec les champs existants du plan : "+EditorialPlanContext.MAX_OVERVIEW_CHARS
+                +" caractères pour la présentation; "+EditorialPlanContext.MAX_STRUCTURED_BUNDLE_CHARS+" caractères JSON combinés pour les autres sections du module."));
+            editor.setTextFormatter(new TextFormatter<String>(change->{Map<String,String> candidate=new LinkedHashMap<>(buffer);candidate.put(activeSection[0],change.getControlNewText());
+                return EditorialPlanContext.canEditWithinPlanFieldLimits(buffer,candidate)?change:null;}));
+            sectionList.setCellFactory(list->new ListCell<>(){
+                @Override protected void updateItem(EditorialPlanContext.Section section,boolean empty){
+                    super.updateItem(section,empty);setWrapText(true);
+                    if(empty||section==null){setText(null);return;}
+                    String data=buffer.getOrDefault(section.id(),"");setText((data.isBlank()?"○ ":"● ")+section.label());
+                }
+            });
+            ProgressBar sectionProgress=new ProgressBar();sectionProgress.setMaxWidth(Double.MAX_VALUE);
+            Label sectionProgressLabel=text("","hint");
+            Runnable refreshSectionProgress=()->{
+                sectionList.refresh();long done=buffer.values().stream().filter(value->!value.isBlank()).count();
+                long all=EditorialPlanContext.SECTIONS.size();
+                sectionProgress.setProgress((double)done/all);sectionProgressLabel.setText(done+" / "+all+" sections renseignées pour ce module · contenu éditorial, hors visa administratif.");
+            };
+            Runnable updateLocalDraft=()->{
+                if(!localDirty[0])return;
+                try{
+                    String serialized=EditorialPlanContext.draftJson(buffer),committedSerialized=EditorialPlanContext.draftJson(committed);
+                    if(serialized.equals(committedSerialized))draftStore.clear(accountKey,planId,moduleId);
+                    else draftStore.save(accountKey,planId,moduleId,draftBaseVersion,serialized);
+                    localDirty[0]=false;
+                    editorialStatus.setText(draftBaseVersion==plan.version
+                        ?"Brouillon local enregistré · non intégré au plan et non synchronisé."
+                        :"Brouillon local enregistré depuis v"+draftBaseVersion+" · version courante v"+plan.version+"; comparaison requise.");
+                    editorialStatus.getStyleClass().setAll(draftBaseVersion==plan.version?"hint":"warning");
+                }catch(IOException|RuntimeException error){
+                    editorialStatus.setText("Échec de la sauvegarde locale · "+Objects.toString(error.getMessage(),"erreur inconnue")+". Le texte reste dans l’éditeur.");
+                    editorialStatus.getStyleClass().setAll("warning");
+                }
+            };
+            javafx.animation.PauseTransition autosave=new javafx.animation.PauseTransition(javafx.util.Duration.millis(700));
+            autosave.setOnFinished(event->updateLocalDraft.run());
+            editor.textProperty().addListener((observable,oldValue,newValue)->{
+                if(loading[0])return;buffer.put(activeSection[0],newValue);localDirty[0]=true;
+                editorialStatus.setText("Modifications locales en attente de sauvegarde…");editorialStatus.getStyleClass().setAll("warning");
+                autosave.playFromStart();refreshSectionProgress.run();
+            });
+            sectionList.getSelectionModel().selectedItemProperty().addListener((observable,oldValue,chosen)->{
+                if(chosen==null||chosen.id().equals(activeSection[0]))return;
+                if(!loading[0])buffer.put(activeSection[0],editor.getText());activeSection[0]=chosen.id();loading[0]=true;
+                editor.setText(buffer.getOrDefault(chosen.id(),""));editor.setAccessibleText("Texte de la section "+chosen.label()+" · "+Portal.service(moduleId).shortName());loading[0]=false;
+            });
+            loading[0]=true;sectionList.getSelectionModel().select(EditorialPlanContext.section(currentSection));
+            editor.setText(buffer.getOrDefault(currentSection,""));loading[0]=false;refreshSectionProgress.run();
+            editorCheckpoint=()->{
+                if(!loading[0])buffer.put(activeSection[0],editor.getText());
+                if(!localDirty[0])return true;autosave.stop();updateLocalDraft.run();return !localDirty[0];
+            };
+            if(insertedProposal&&plan.status.equals(TichyPlan.DRAFT)){
+                localDirty[0]=true;updateLocalDraft.run();
+            }
+            if(!plan.status.equals(TichyPlan.DRAFT))editor.setEditable(false);
+
+            TextArea proposalView=output("",6);proposalView.setPrefRowCount(6);proposalView.setWrapText(true);proposalView.setMinHeight(145);
+            Label proposalEvidence=text("La proposition n’est pas vérifiée. Références locales non confirmées comme pièces officielles.","warning");
+            Button insertProposal=button("Insérer la proposition dans l’éditeur",()->{
+                if(!plan.status.equals(TichyPlan.DRAFT))return;
+                Map<String,String> candidate=new LinkedHashMap<>(buffer);candidate.put(activeSection[0],proposalView.getText());
+                if(!EditorialPlanContext.withinPlanFieldLimits(candidate)){
+                    TichyUi.message(window,"Limite du champ de plan","Réduisez le texte ou la proposition avant de l’insérer dans cette section.");return;
+                }
+                sectionList.getSelectionModel().select(EditorialPlanContext.section(activeSection[0]));
+                editor.setText(proposalView.getText());editor.requestFocus();
+                editorialStatus.setText("Proposition IA insérée comme brouillon local · relisez, corrigez et enregistrez explicitement.");
+                editorialStatus.getStyleClass().setAll("warning");
+            });insertProposal.setDisable(true);
+            TextArea aiRequest=area("Clarifier la formulation sans ajouter de fait; signaler explicitement les informations manquantes.",2);
+            Button[] requestButton={null};requestButton[0]=action("Demander une proposition au modèle local",()->{
+                if(!plan.status.equals(TichyPlan.DRAFT)||!checkpointEditor())return;
+                String targetSection=activeSection[0],targetRef="module."+moduleId+".editorial."+targetSection;
+                JsonObject snapshot=EditorialPlanContext.snapshot(state,plan);
+                for(EditorialPlanContext.Section section:EditorialPlanContext.SECTIONS)
+                    EditorialPlanContext.setSnapshotEditorialContent(snapshot,moduleId,section.id(),buffer.getOrDefault(section.id(),""));
+                String contextDigest=EditorialPlanContext.digest(snapshot);long revisionAtRequest=state.revision;
+                requestButton[0].setDisable(true);insertProposal.setDisable(true);proposalEvidence.setText("Analyse locale en cours · aucune donnée envoyée au RAG documentaire.");proposalView.clear();
+                try{
+                    editorialClient().suggest(snapshot,targetRef,aiRequest.getText()).whenComplete((proposal,error)->javafx.application.Platform.runLater(()->{
+                        requestButton[0].setDisable(false);
+                        if(error!=null){proposalEvidence.setText("Assistance indisponible · "+cause(error)+". Aucun texte de remplacement n’a été créé.");return;}
+                        if(view!=4||!planId.equals(p.id)||!moduleId.equals(module)){aiNotice="Une proposition IA est arrivée après un changement de section; rouvrez la demande avec le même plan et module.";return;}
+                        proposalView.setText(proposal.text());
+                        State newest=client.getState();Record latest=newest.get(planId);
+                        boolean stale=latest==null||latest.version!=plan.version||newest.revision!=revisionAtRequest;
+                        String evidence=proposal.evidence().isEmpty()?"Aucune preuve référencée par le modèle.":proposal.evidence().stream()
+                            .map(item->item.label()+" · "+item.excerpt()).collect(java.util.stream.Collectors.joining("\n"));
+                        String missing=proposal.missingInformation().isEmpty()?"":"\nÀ confirmer · "+String.join("; ",proposal.missingInformation());
+                        proposalEvidence.setText("Proposition non vérifiée · "+proposal.model()+" · "+(stale?"contexte potentiellement ancien; relancez avant insertion":"contexte local courant")
+                            +"\nIncertitude · "+proposal.uncertainty()+"\nDonnées référencées · "+evidence+missing
+                            +"\nEmpreinte du contexte · "+contextDigest.substring(0,12)+" · non approuvé, non intégré.");
+                        insertProposal.setDisable(stale||!plan.status.equals(TichyPlan.DRAFT));
+                    }));
+                }catch(RuntimeException error){requestButton[0].setDisable(false);proposalEvidence.setText("Configuration locale indisponible · "+cause(error));}
+            });
+            Button requestAi=requestButton[0];requestAi.setDisable(!plan.status.equals(TichyPlan.DRAFT));
+            HBox writing=new HBox(10,sectionList,editor);HBox.setHgrow(editor,Priority.ALWAYS);
+            VBox authoring=card(plan.status.equals(TichyPlan.DRAFT)?"Rédaction structurée · brouillon":"Rédaction structurée · lecture seule",
+                text("Les propositions et brouillons locaux ne modifient pas la version officielle avant l’action Enregistrer.","insight"),
+                writing,sectionProgress,sectionProgressLabel,editorialStatus);
+            if(plan.status.equals(TichyPlan.DRAFT))authoring.getChildren().add(action("Enregistrer la rédaction dans la version de travail",()->{
+                if(!checkpointEditor())return;
+                if(!EditorialPlanContext.withinPlanFieldLimits(buffer)){
+                    TichyUi.message(window,"Limite du champ de plan","Réduisez la présentation ou les sections structurées avant l’enregistrement. Le brouillon de récupération local est conservé.");return;
+                }
+                if(draftBaseVersion!=plan.version&&!confirmStaleDraft(draftBaseVersion,plan.version))return;
+                try{
+                    Record updated=plan.copy();EditorialPlanContext.putContents(updated,moduleId,buffer);
+                    if(updated.fields.size()>100){
+                        TichyUi.message(window,"Limite du dossier","Le dossier utilise déjà trop de champs pour cette sauvegarde. Le brouillon local est conservé; aucune écriture au plan n’a été envoyée.");return;
+                    }
+                    persist(updated,plan);
+                    try{draftStore.clear(accountKey,planId,moduleId);editorialNotice="Texte éditorial enregistré dans la version locale.";}
+                    catch(IOException error){editorialNotice="Texte enregistré dans le plan local; brouillon de récupération conservé · "+error.getMessage();}
+                    editorialNoticeKey=planId+"/"+moduleId;drawn="";render();
+                }catch(RuntimeException error){TichyUi.message(window,"Enregistrement éditorial",cause(error)+"\nLe brouillon local reste disponible. Vérifiez le plan et la file de synchronisation avant de réessayer.");}
+            }));
+            if(recovered!=null&&recovered.baseVersion()!=plan.version)
+                authoring.getChildren().add(card("Version actuellement enregistrée · comparez avant remplacement",output(formatEditorial(committed),6)));
+            left.getChildren().add(authoring);
+            if(plan.status.equals(TichyPlan.DRAFT))left.getChildren().add(card("Aide rédactionnelle IA · modèle local",group("Demande",aiRequest),requestAi,proposalView,proposalEvidence,insertProposal));
+            else left.getChildren().add(card("Version figée",text("Créez une nouvelle révision pour poursuivre. Les propositions IA restent désactivées pour cette version.","hint")));
+
+            VBox phases=card("Responsabilités et procédures déclarées · "+selectedMeasure.title);
+            Record data=contribution==null?selectedMeasure:contribution;
+            for(int i=0;i<TichyPlan.PHASES.size();i++){
+                String phase=TichyPlan.PHASES.get(i);
+                phases.getChildren().add(text(phase+"\nTitulaire · "+value(data.f("lead"+i))+"\nSuppléant · "+value(data.f("deputy"+i))
+                    +"\nContact · "+value(data.f("contact"+i))+"\nProcédure · "+value(data.f("procedure"+i))+"\nMoyens déclarés · "+value(data.f("needs"+i)),"hint"));
+            }
+            right.getChildren().add(phases);
+            right.getChildren().add(card("Moyens et contribution du service",
+                text("Moyens retenus · "+value(contribution==null?selectedMeasure.f("means"):contribution.f("means")),"hint"),
+                text("Inventaire déclaré · "+value(contribution==null?selectedMeasure.f("inventory"):contribution.f("inventory")),"hint"),
+                text("État de vérification · "+(contribution==null?"Aucune contribution reçue":contribution.f("checkDate").isBlank()?"Déclaré, à confirmer":"Date déclarée · "+contribution.f("checkDate")),"hint")));
+            LinkedHashSet<String> sourceRefs=new LinkedHashSet<>();for(String source:List.of(plan.f("source"),selectedMeasure.f("source"),contribution==null?"":contribution.f("source")))if(!source.isBlank())sourceRefs.add(source);
+            VBox sourceCard=card("Sources et preuves consultables",text("Références déclarées · le contenu des documents n’est pas indexé dans ce panneau.","muted"));
+            if(sourceRefs.isEmpty())sourceCard.getChildren().add(text("Aucune référence déclarée pour cet élément.","warning"));
+            for(String source:sourceRefs)sourceCard.getChildren().add(button("Insérer la référence · "+source,()->{
+                String current=editor.getText(),next=current+(current.isBlank()?"":"\n\n")+"Source déclarée : "+source;
+                Map<String,String> candidate=new LinkedHashMap<>(buffer);candidate.put(activeSection[0],next);
+                if(!EditorialPlanContext.withinPlanFieldLimits(candidate))TichyUi.message(window,"Limite du champ de plan","La référence ne peut pas être insérée sans dépasser la limite de cette section.");
+                else editor.setText(next);
+            }));
+            Path localSource=declaredSource(plan.f("source"));
+            if(localSource!=null)sourceCard.getChildren().add(button("Consulter le document source · "+localSource.getFileName(),()->openSource(localSource)));
+            else sourceCard.getChildren().add(text("Le document original n’est pas présent dans les emplacements locaux connus; seule sa référence déclarée est affichée.","muted"));
+            if(contribution!=null)sourceCard.getChildren().add(button("Consulter la fiche transmise · "+contribution.id,()->read(contribution)));
+            right.getChildren().add(sourceCard);
+            right.getChildren().add(card("Questionnaire du module",button("Voir l’aperçu de la version",()->show(9)),
+                text("Révision · v"+plan.version+" · "+plan.status+"\nModule · "+ModuleCatalog.label(moduleId)+"\nSource de contribution · "+(contribution==null?"aucune fiche reçue":contribution.id),"hint")));
+            if(!aiNotice.isBlank()){right.getChildren().add(card("Suite à la revue",text(aiNotice,"warning")));aiNotice="";}
+        }
+
+        private Path declaredSource(String reference){
+            return EditorialPlanContext.localDeclaredSource(reference,Path.of(System.getProperty("user.dir","")));
+        }
+        private void openSource(Path source){
+            try{
+                if(!EditorialPlanContext.isSafeRegularFile(source))throw new IOException("La source locale n’est plus disponible ou son chemin n’est pas sûr.");
+                if(!java.awt.Desktop.isDesktopSupported())throw new IOException("Aucune application de bureau ne peut ouvrir le document sur ce poste.");
+                java.awt.Desktop.getDesktop().open(source.toFile());
+            }catch(IOException|UnsupportedOperationException|SecurityException error){TichyUi.message(window,"Document source",Objects.toString(error.getMessage(),"Ouverture impossible."));}
+        }
+        private String formatEditorial(Map<String,String> contents){
+            StringBuilder out=new StringBuilder();for(EditorialPlanContext.Section section:EditorialPlanContext.SECTIONS){
+                String value=contents.getOrDefault(section.id(),"");if(!value.isBlank())out.append(section.label()).append("\n").append(value).append("\n\n");
+            }return out.length()==0?"Aucun texte éditorial enregistré.":out.toString().strip();
+        }
+        private String cause(Throwable error){
+            Throwable current=error;while((current instanceof java.util.concurrent.CompletionException||current instanceof java.util.concurrent.ExecutionException)&&current.getCause()!=null)current=current.getCause();
+            return Objects.toString(current.getMessage(),current.getClass().getSimpleName());
+        }
+
+        private void renderDocumentReview(Record selectedMinutes,boolean draft){
+            JsonObject snapshot=EditorialPlanContext.snapshot(state,p);var review=TichyPlanReview.inspect(state,p);
+            ListView<String> toc=new ListView<>();toc.getItems().add("Généralités · "+p.f("edition"));
+            for(Record measure:mods)toc.getItems().add(measure.f("code")+" · "+measure.title);
+            toc.getItems().add("Décisions et preuves");toc.setPrefWidth(230);toc.setPrefHeight(440);
+            TextArea preview=output("",16);preview.setWrapText(true);HBox.setHgrow(preview,Priority.ALWAYS);
+            Runnable updatePreview=()->{
+                int index=toc.getSelectionModel().getSelectedIndex();
+                if(index<=0){StringBuilder text=new StringBuilder(p.title+"\n\n").append(p.detail).append("\n\nSource · ").append(p.f("source"));
+                    for(String key:List.of("pcf","pco","logistics","procedure0","procedure1","procedure2"))text.append("\n\n").append(key).append(" · ").append(p.f(key));preview.setText(text.toString());}
+                else if(index<=mods.size())preview.setText(previewModule(mods.get(index-1)));
+                else preview.setText(selectedMinutes==null?"Aucune décision ou preuve transmise pour cette version.":RevisionFlow.evidenceText(selectedMinutes));
+            };
+            toc.getSelectionModel().selectedIndexProperty().addListener((observable,oldValue,newValue)->updatePreview.run());toc.getSelectionModel().selectFirst();
+            left.getChildren().add(card("Aperçu du dossier · contenu de la version",text("Plan "+p.id+" · v"+p.version+" · état "+p.status,"insight"),new HBox(10,toc,preview),
+                button("Ouvrir la rédaction du module sélectionné",()->{
+                    int index=toc.getSelectionModel().getSelectedIndex();if(index>0&&index<=mods.size()){
+                        module=ModuleCatalog.moduleForMeasure(mods.get(index-1));show(4);
+                    }
+                })));
+            right.getChildren().add(findingCard(review));
+            right.getChildren().add(objectiveRuleCard(snapshot));
+            right.getChildren().add(aiAnalysisCard(snapshot));
+            right.getChildren().add(card("Aide documentaire et limites",text("Les sources affichées sont des références déclarées dans le plan et les contributions. Leur texte n’est pas chargé par le moteur éditorial; aucune source documentaire RAG n’est consultée pour analyser ou rédiger ce plan.","hint"),
+                text("L’analyse IA est locale, non vérifiée et non administrative. Une décision humaine explicite reste nécessaire avant toute modification du plan.","warning"),
+                button("Ouvrir le laboratoire d’évaluation isolé",()->show(17))));
+            if(draft){
+                right.getChildren().add(action("Exporter le Word de travail · brouillon non approuvé",this::exportWord));
+                right.getChildren().add(button("Intégrer les contributions reçues",()->persist(p.copy().put("compiled",signature(state,p)),p)));
+                Button ready=action("Préparer pour visa APC",()->{Record r=p.copy();r.status=TichyPlan.READY;persist(r.put("reviewDigest",review.digest()),p);});
+                ready.setDisable(!review.findings().isEmpty());
+                right.getChildren().add(card("Préparation administrative",text("La disponibilité du contrôle IA n’équivaut pas à un visa. Les règles déterministes de préparation restent la condition enregistrée pour soumettre la version.","hint"),ready));
+            }else right.getChildren().add(action("Exporter le Word du dossier contrôlé",this::exportWord));
+        }
+
+        private String previewModule(Record measure){
+            String moduleId=ModuleCatalog.moduleForMeasure(measure);Record contribution=PlanWorkshop.last(h,PlanWorkshop.SHEET,moduleId);
+            StringBuilder out=new StringBuilder(measure.title).append("\n").append(measure.status).append("\n\n").append(measure.detail)
+                .append("\n\nOrganisme déclaré · ").append(value(measure.f("organisation"))).append("\nSource · ").append(value(measure.f("source")));
+            for(EditorialPlanContext.Section section:EditorialPlanContext.SECTIONS){String text=EditorialPlanContext.content(p,section.id(),moduleId);
+                if(!text.isBlank())out.append("\n\n").append(section.label()).append("\n").append(text);}
+            Record data=contribution==null?measure:contribution;
+            for(int i=0;i<TichyPlan.PHASES.size();i++)out.append("\n\n").append(TichyPlan.PHASES.get(i)).append("\nTitulaire · ").append(value(data.f("lead"+i))
+                ).append("\nSuppléant · ").append(value(data.f("deputy"+i))).append("\nContact · ").append(value(data.f("contact"+i))
+                ).append("\nProcédure · ").append(value(data.f("procedure"+i))).append("\nMoyens · ").append(value(data.f("needs"+i)));
+            if(contribution!=null)out.append("\n\nContribution ").append(contribution.id).append("\n").append(contribution.detail)
+                .append("\nMoyens déclarés · ").append(value(contribution.f("means"))).append("\nInventaire · ").append(value(contribution.f("inventory")));
+            return out.toString();
+        }
+
+        private VBox objectiveRuleCard(JsonObject snapshot){
+            List<EditorialWorkspaceStore.Finding> rules=EditorialRuleChecks.inspect(snapshot);
+            ListView<EditorialWorkspaceStore.Finding> list=new ListView<>();list.getItems().setAll(rules);list.setPrefHeight(Math.min(250,Math.max(90,rules.size()*60)));
+            list.setPlaceholder(text("Aucun marqueur de texte ou doublon littéral repéré par ces contrôles complémentaires.","muted"));
+            list.setCellFactory(view->new ListCell<>(){
+                @Override protected void updateItem(EditorialWorkspaceStore.Finding finding,boolean empty){super.updateItem(finding,empty);setWrapText(true);
+                    setText(empty||finding==null?null:"RÈGLE · "+finding.severity.toUpperCase(Locale.ROOT)+"\n"+finding.locationLabel+"\n"+finding.issue);}
+            });
+            Label detail=text("Contrôles locaux reproductibles · aucune interprétation juridique ni règle inventée.","hint");
+            list.getSelectionModel().selectedItemProperty().addListener((observable,oldValue,finding)->{
+                if(finding==null)return;String evidence=finding.evidence.stream().map(item->item.label+" · "+item.excerpt).collect(java.util.stream.Collectors.joining("\n"));
+                detail.setText(finding.issue+"\nSuggestion de vérification · "+finding.suggestion+"\n"+finding.uncertainty+"\nDonnées comparées · "+evidence);
+            });
+            Button open=button("Ouvrir l’emplacement",()->openEditorialFinding(list.getSelectionModel().getSelectedItem(),false));
+            open.disableProperty().bind(list.getSelectionModel().selectedItemProperty().isNull());
+            return card("Contrôles objectifs complémentaires · "+rules.size()+" constat(s)",list,detail,open);
+        }
+
+        private VBox aiAnalysisCard(JsonObject snapshot){
+            List<EditorialWorkspaceStore.Analysis> analyses;String storageError="";
+            try{analyses=editorialStore.analyses(ownerKey(),p.id);}catch(IOException error){analyses=List.of();storageError=error.getMessage();}
+            EditorialWorkspaceStore.Analysis analysis=analyses.stream().max(Comparator.comparingLong(a->a.analyzedAtEpochMillis)).orElse(null);
+            String digest=EditorialPlanContext.digest(snapshot);boolean current=analysis!=null&&analysis.snapshotDigest.equals(digest)&&!analysis.status.equals("stale_snapshot");
+            String overview=storageError.isBlank()?analysis==null?"Aucune analyse IA enregistrée pour cette version.":
+                "Analyse locale · "+analysis.model+" · "+java.time.Instant.ofEpochMilli(analysis.analyzedAtEpochMillis)
+                    +" · "+(current?"empreinte du contenu courant":"analyse d’un contenu antérieur; relancez après modification")
+                    +" · "+analysis.findings.size()+" constat(s) · résultats non vérifiés, non administratifs.\nRésumé · "+analysis.summary:"Historique local indisponible · "+storageError;
+            Button[] analyzeButton={null};
+            Button analyze=action("Analyser le plan entier avec le modèle local",()->requestWholePlanAnalysis(analyzeButton[0],snapshot));
+            analyzeButton[0]=analyze;
+            analyze.setDisable(!storageError.isBlank());
+            VBox card=card("Analyse sémantique IA · tout le plan et ses modules",text(overview,storageError.isBlank()?"hint":"warning"),analyze);
+            if(analysis==null||analysis.findings.isEmpty()){
+                if(analysis!=null)card.getChildren().add(text("Aucun constat retourné par le modèle pour cette empreinte. Cela ne prouve pas l’absence d’erreur.","warning"));
+                if(!aiNotice.isBlank()){card.getChildren().add(text(aiNotice,"warning"));aiNotice="";}
+                return card;
+            }
+            ListView<EditorialWorkspaceStore.Finding> findings=new ListView<>();findings.getItems().setAll(analysis.findings);findings.setPrefHeight(Math.min(330,Math.max(150,analysis.findings.size()*66)));
+            findings.setCellFactory(view->new ListCell<>(){
+                @Override protected void updateItem(EditorialWorkspaceStore.Finding finding,boolean empty){super.updateItem(finding,empty);setWrapText(true);
+                    setText(empty||finding==null?null:"IA · "+finding.severity.toUpperCase(Locale.ROOT)+" · "+finding.reviewState+"\n"+finding.locationLabel+"\n"+finding.issue);}
+            });
+            Label detail=text("Sélectionnez un constat pour voir les éléments de preuve et l’incertitude.","hint");
+            findings.getSelectionModel().selectedItemProperty().addListener((observable,oldValue,finding)->{
+                if(finding==null){detail.setText("Sélectionnez un constat pour voir les éléments de preuve et l’incertitude.");return;}
+                String evidence=finding.evidence.isEmpty()?"Aucune donnée référencée.":finding.evidence.stream()
+                    .map(item->item.label+" · "+item.excerpt+" ["+item.ref+"]").collect(java.util.stream.Collectors.joining("\n"));
+                detail.setText("Catégorie · "+finding.category+"\nGravité proposée · "+finding.severity+"\nEmplacement exact · "+finding.locationLabel
+                    +"\nConstat · "+finding.issue+"\nCorrection proposée · "+finding.suggestion+"\nPreuves du plan · "+evidence
+                    +"\nConfiance auto-déclarée par le modèle · "+String.format(Locale.ROOT,"%.0f%%",finding.confidence*100)
+                    +" (non calibrée)\nIncertitude · "+finding.uncertainty+"\nÉtat de revue · "+finding.reviewState
+                    +(finding.reviewerNote.isBlank()?"":"\nNote humaine · "+finding.reviewerNote));
+            });
+            Button accept=button("Accepter le constat (revue humaine)",()->updateFindingReview(analysis,findings.getSelectionModel().getSelectedItem(),"ACCEPTED"));
+            Button reject=button("Rejeter le constat",()->updateFindingReview(analysis,findings.getSelectionModel().getSelectedItem(),"REJECTED"));
+            Button resolve=button("Marquer comme traité",()->updateFindingReview(analysis,findings.getSelectionModel().getSelectedItem(),"RESOLVED"));
+            Button edit=button("Modifier la correction proposée",()->editFindingSuggestion(analysis,findings.getSelectionModel().getSelectedItem()));
+            Button open=button("Ouvrir l’emplacement du plan",()->openEditorialFinding(findings.getSelectionModel().getSelectedItem(),false));
+            Button insert=button("Insérer la correction comme brouillon",()->openEditorialFinding(findings.getSelectionModel().getSelectedItem(),true));
+            java.util.function.Consumer<EditorialWorkspaceStore.Finding> enable=finding->{boolean selected=finding!=null;accept.setDisable(!selected);reject.setDisable(!selected);resolve.setDisable(!selected);edit.setDisable(!selected);
+                open.setDisable(!selected);insert.setDisable(!selected||!current||!p.status.equals(TichyPlan.DRAFT)||!finding.editableLocation);};
+            enable.accept(null);findings.getSelectionModel().selectedItemProperty().addListener((observable,oldValue,finding)->enable.accept(finding));
+            if(!current)card.getChildren().add(text("Constats liés à une empreinte antérieure. Vous pouvez les consulter et annoter leur revue, mais ne les insérez pas dans le contenu courant avant une nouvelle analyse.","warning"));
+            card.getChildren().addAll(findings,detail,new FlowPane(8,8,accept,reject,resolve,edit,open,insert));
+            if(!aiNotice.isBlank()){card.getChildren().add(text(aiNotice,"warning"));aiNotice="";}
+            return card;
+        }
+
+        private void requestWholePlanAnalysis(Button button,JsonObject snapshot){
+            if(button==null||p==null)return;String planId=p.id;int version=p.version;String digest=EditorialPlanContext.digest(snapshot);
+            long revisionAtRequest=state.revision;button.setDisable(true);aiNotice="Analyse du plan entier en cours · les résultats ne modifient aucune donnée du plan.";
+            try{editorialClient().analyze(snapshot,version).whenComplete((analysis,error)->javafx.application.Platform.runLater(()->{
+                button.setDisable(false);
+                if(error!=null){aiNotice="Analyse IA indisponible · "+cause(error)+". Aucun constat simulé ou de remplacement n’a été enregistré.";}
+                else{
+                    State latest=client.getState();Record latestPlan=latest.get(planId);
+                    boolean stale=latestPlan==null||latestPlan.version!=version||latest.revision!=revisionAtRequest;
+                    if(stale)analysis.status="stale_snapshot";
+                    try{editorialStore.saveAnalysis(ownerKey(),planId,analysis);activeAnalysisId=analysis.id;
+                        aiNotice=stale?"Analyse sauvegardée comme historique, mais le plan a changé pendant l’inférence. Relancez l’analyse sur l’empreinte courante.":
+                            "Analyse locale enregistrée · "+analysis.findings.size()+" constat(s) · chaque constat reste à examiner.";
+                    }catch(IOException saveError){aiNotice="Analyse terminée mais non sauvegardée localement · "+saveError.getMessage();}
+                }
+                if(view==9&&p!=null&&p.id.equals(planId)){drawn="";render();}
+            }));}catch(RuntimeException error){button.setDisable(false);aiNotice="Configuration du modèle local indisponible · "+cause(error);drawn="";render();}
+        }
+
+        private void updateFindingReview(EditorialWorkspaceStore.Analysis analysis,EditorialWorkspaceStore.Finding finding,String state){
+            if(analysis==null||finding==null)return;
+            try{editorialStore.updateFinding(ownerKey(),p.id,analysis.id,finding.id,null,finding.reviewerNote,state);
+                aiNotice=switch(state){case "ACCEPTED"->"Constat accepté comme élément de revue · aucun contenu du plan n’a été modifié.";
+                    case "REJECTED"->"Constat rejeté et conservé dans l’historique local.";default->"Constat marqué comme traité · conservez la preuve de résolution si nécessaire.";};
+                drawn="";render();
+            }catch(IOException error){TichyUi.message(window,"Revue IA",error.getMessage());}
+        }
+        private void editFindingSuggestion(EditorialWorkspaceStore.Analysis analysis,EditorialWorkspaceStore.Finding finding){
+            if(analysis==null||finding==null)return;TextArea correction=area(finding.suggestion,5);TextArea note=area(finding.reviewerNote,3);
+            new Form(window,"Modifier une proposition · "+finding.locationLabel,group("Correction révisée par l’humain",correction),group("Note de revue",note))
+                .show("Enregistrer la revue locale",()->{
+                    try{editorialStore.updateFinding(ownerKey(),p.id,analysis.id,finding.id,correction.getText(),note.getText(),"EDITED");
+                        aiNotice="Correction éditée par un humain et conservée séparément du plan officiel.";drawn="";render();}
+                    catch(IOException error){TichyUi.message(window,"Revue IA",error.getMessage());}
+                });
+        }
+        private void openEditorialFinding(EditorialWorkspaceStore.Finding finding,boolean insert){
+            if(finding==null)return;
+            if(finding.moduleId!=null&&!finding.moduleId.isBlank()&&ModuleCatalog.isModule(finding.moduleId)){
+                module=finding.moduleId;
+                if(insert&&!finding.editableLocation){
+                    aiNotice="Cette cible est une donnée de responsabilité/contribution détenue par le module. La rédaction SG ne la modifie pas; ouvrez la fiche du service et demandez une confirmation.";
+                    show(4);return;
+                }
+                if(insert){pendingEditorialModule=finding.moduleId;pendingEditorialSection=EditorialPlanContext.section(finding.sectionId).id();pendingEditorialText=finding.suggestion;}
+            }else if(insert){aiNotice="La constatation porte sur le plan global. Ouvrez les métadonnées et rédigez une correction après vérification.";show(0);return;}
+            show(finding.moduleId!=null&&!finding.moduleId.isBlank()?4:0);
+        }
+
+        private void renderEvaluationLab(){
+            List<EditorialWorkspaceStore.EvaluationCase> cases;String loadError="";
+            try{cases=editorialStore.labs(ownerKey());}catch(IOException error){cases=List.of();loadError=error.getMessage();}
+            boolean testPlan=EditorialEvaluation.eligibleTestPlan(p);
+            VBox controls=card("Environnement isolé · aucune écriture dans le plan choisi",
+                text("Les copies et résultats restent dans l’espace local privé du compte. Les injections ne touchent qu’au JSON de test; elles ne sont jamais envoyées au service ORSEC ni au RAG documentaire.","insight"),
+                text("Seules les versions explicitement marquées template/trainingOrigin = Oui sont admises. Les plans opérationnels ordinaires sont refusés, même pour une copie isolée.","warning"),
+                text("Le bouton d’analyse appelle réellement le modèle local configuré. Si Ollama est indisponible, aucun résultat simulé n’est créé.","warning"));
+            Button copy=action("Créer une copie isolée de la version de test sélectionnée",()->createEvaluationCopy());
+            copy.setDisable(p==null||!testPlan||!loadError.isBlank());controls.getChildren().add(copy);
+            if(!loadError.isBlank())controls.getChildren().add(text("Historique de laboratoire illisible · "+loadError,"warning"));
+            if(cases.isEmpty()){
+                left.getChildren().add(controls);
+                right.getChildren().add(card("Démarrer un essai",text("Créez d’abord une copie isolée de la version en cours. Injectez ensuite une erreur contrôlée et lancez l’analyse IA réelle.","hint")));
+                return;
+            }
+            ComboBox<EditorialWorkspaceStore.EvaluationCase> select=new ComboBox<>();select.getItems().setAll(cases);
+            select.setConverter(new javafx.util.StringConverter<>(){
+                @Override public String toString(EditorialWorkspaceStore.EvaluationCase test){return test==null?"":test.name+" · "+test.expected.size()+" défaut(s) · "+test.runs.size()+" analyse(s)";}
+                @Override public EditorialWorkspaceStore.EvaluationCase fromString(String value){return null;}
+            });
+            EditorialWorkspaceStore.EvaluationCase selected=cases.stream().filter(test->test.id.equals(labId)).findFirst().orElse(cases.get(0));
+            select.setValue(selected);labId=selected.id;
+            select.setOnAction(event->{if(select.getValue()!=null&&!select.getValue().id.equals(labId)){labId=select.getValue().id;drawn="";render();}});
+            JsonObject snapshot=EditorialPlanContext.parse(selected.snapshotJson);
+            JsonObject planInfo=snapshot.getAsJsonObject("plan");String digest=EditorialPlanContext.digest(snapshot);
+            controls.getChildren().add(group("Copie de test",select));
+            controls.getChildren().add(text("Copie · "+selected.id+"\nOrigine · "+selected.sourcePlanId+" v"+selected.sourcePlanVersion
+                +" · empreinte source "+selected.baseDigest.substring(0,Math.min(12,selected.baseDigest.length()))
+                +"\nEmpreinte isolée actuelle · "+digest.substring(0,12)+" · "+planInfo.get("title").getAsString(),"hint"));
+            Button anotherCopy=button("Créer une autre copie indépendante",()->createEvaluationCopy());anotherCopy.setDisable(!testPlan);controls.getChildren().add(anotherCopy);
+            ComboBox<String> moduleSelect=new ComboBox<>();Map<String,String> moduleTitles=new LinkedHashMap<>();
+            for(JsonElement item:snapshot.getAsJsonArray("modules")){JsonObject value=item.getAsJsonObject();moduleTitles.put(value.get("id").getAsString(),value.get("title").getAsString());}
+            moduleSelect.getItems().setAll(moduleTitles.keySet());moduleSelect.setConverter(new javafx.util.StringConverter<>(){
+                @Override public String toString(String id){return id==null?"":moduleTitles.getOrDefault(id,id);}
+                @Override public String fromString(String text){return null;}
+            });if(!moduleSelect.getItems().isEmpty())moduleSelect.getSelectionModel().selectFirst();
+            ComboBox<EditorialEvaluation.Fault> faultSelect=new ComboBox<>();
+            faultSelect.setConverter(new javafx.util.StringConverter<>(){
+                @Override public String toString(EditorialEvaluation.Fault fault){return fault==null?"":fault.label;}
+                @Override public EditorialEvaluation.Fault fromString(String text){return null;}
+            });
+            Runnable refreshFaults=()->{
+                String selectedModule=moduleSelect.getValue();List<EditorialEvaluation.Fault> available=EditorialEvaluation.available(snapshot,selectedModule);
+                Set<String> used=new HashSet<>();for(var expected:selected.expected)used.add(expected.locationRef);
+                faultSelect.getItems().setAll(available.stream().filter(fault->!used.contains(faultLocation(selectedModule,fault))).toList());
+                if(!faultSelect.getItems().isEmpty())faultSelect.getSelectionModel().selectFirst();
+            };
+            moduleSelect.setOnAction(event->refreshFaults.run());refreshFaults.run();
+            Button inject=action("Injecter dans la copie uniquement",()->{
+                try{EditorialEvaluation.Fault fault=faultSelect.getValue();String moduleId=moduleSelect.getValue();
+                    if(fault==null||moduleId==null)throw new IllegalArgumentException("Choisissez un défaut et un module qui contient la donnée ciblée.");
+                    EditorialEvaluation.inject(selected,moduleId,fault);selected.updatedAtEpochMillis=System.currentTimeMillis();editorialStore.saveLab(ownerKey(),selected);
+                    labStatus="Défaut injecté uniquement dans la copie isolée; l’original n’a pas été modifié.";drawn="";render();
+                }catch(Exception error){labStatus="Injection refusée · "+cause(error);drawn="";render();}
+            });inject.setDisable(faultSelect.getItems().isEmpty());
+            controls.getChildren().addAll(row(group("Module ORSEC",moduleSelect),group("Injection contrôlée",faultSelect)),inject);
+            if(selected.expected.isEmpty())controls.getChildren().add(text("Injectez au moins une erreur avant d’exécuter les métriques.","warning"));
+            if(!labStatus.isBlank())controls.getChildren().add(text(labStatus,"hint"));
+            left.getChildren().add(controls);
+
+            VBox expectedCard=card("Erreurs attendues · étiquettes de test contrôlées");
+            if(selected.expected.isEmpty())expectedCard.getChildren().add(text("Aucun défaut injecté.","muted"));
+            for(var expected:selected.expected)expectedCard.getChildren().add(text(expected.category.toUpperCase(Locale.ROOT)+" · "+expected.severity+"\n"
+                +expected.locationLabel+"\nInjection · "+expected.issue+"\nCorrection attendue · "+expected.expectedCorrection,"hint"));
+            right.getChildren().add(expectedCard);
+            EditorialWorkspaceStore.EvaluationRun latest=selected.runs.isEmpty()?null:selected.runs.get(0);
+            String currentExpectedDigest=EditorialEvaluation.expectedDigest(selected.expected);
+            Button[] runButton={null};Button run=action(selected.runs.isEmpty()?"Lancer l’analyse IA réelle":"Relancer l’analyse IA · comparer à la précédente",
+                ()->runEvaluation(runButton[0],selected,ownerKey()));runButton[0]=run;
+            run.setDisable(selected.expected.isEmpty());
+            VBox result=card("Analyse réelle et régression",run);
+            if(latest==null)result.getChildren().add(text("Aucune observation IA enregistrée. Le bouton d’analyse reste inactif tant qu’aucun défaut n’est injecté.","muted"));
+            else{
+                var metrics=latest.metrics;
+                boolean currentDataset=EditorialEvaluation.currentDataset(latest,digest,currentExpectedDigest);
+                result.getChildren().add(text((currentDataset?"RÉSULTATS COURANTS":"MÉTRIQUES OBSOLÈTES · données de test ou copie modifiées")
+                    +"\nModèle local · "+latest.model+" · "+java.time.Instant.ofEpochMilli(latest.runAtEpochMillis)
+                    +"\nCopie analysée · "+shortDigest(latest.snapshotDigest)+" · jeu attendu · "+metrics.expectedCount+" défaut(s) · "+shortDigest(latest.expectedDigest)
+                    +"\nPrécision "+percent(metrics.precision)+" · Rappel "+percent(metrics.recall)
+                    +" · TP "+metrics.truePositive+" · FP "+metrics.falsePositive+" · FN "+metrics.falseNegative
+                    +"\nLocalisation exacte "+percent(metrics.localizationAccuracy)+" · Classification "+percent(metrics.classificationAccuracy)
+                    +"\nCouverture de correction (texte non vide) "+percent(metrics.correctionCoverage)
+                    +" · Couverture des termes attendus (proxy lexical) "+percent(metrics.correctionTermCoverage),"insight"));
+                if(!currentDataset)result.getChildren().add(text("Le jeu de défauts ou le contenu isolé a changé depuis cette analyse. Ces métriques restent liées aux empreintes affichées; relancez avant d’interpréter la comparaison.","warning"));
+                if(selected.runs.size()>1){EditorialWorkspaceStore.EvaluationRun priorRun=selected.runs.get(1);
+                    boolean comparable=EditorialEvaluation.comparable(latest,priorRun);
+                    if(comparable){EditorialWorkspaceStore.Metrics prior=priorRun.metrics;
+                        result.getChildren().add(text("Régression sur la même copie et le même jeu attendu · précédente → actuelle\nΔ précision "+delta(metrics.precision-prior.precision)
+                            +" · Δ rappel "+delta(metrics.recall-prior.recall)+" · Δ localisation "+delta(metrics.localizationAccuracy-prior.localizationAccuracy)
+                            +" · Δ classification "+delta(metrics.classificationAccuracy-prior.classificationAccuracy)
+                            +" · FP "+prior.falsePositive+"→"+metrics.falsePositive+" · FN "+prior.falseNegative+"→"+metrics.falseNegative,"hint"));
+                    }else result.getChildren().add(text("Pas de comparaison directe avec l’exécution précédente · copie ou jeu de défauts différent.","warning"));
+                }
+                ListView<EditorialWorkspaceStore.Finding> observed=new ListView<>();observed.getItems().setAll(latest.observed);
+                observed.setPrefHeight(Math.min(280,Math.max(90,latest.observed.size()*65)));
+                observed.setCellFactory(view->new ListCell<>(){
+                    @Override protected void updateItem(EditorialWorkspaceStore.Finding finding,boolean empty){super.updateItem(finding,empty);setWrapText(true);
+                        setText(empty||finding==null?null:finding.category.toUpperCase(Locale.ROOT)+" · "+finding.severity+"\n"+finding.locationLabel+"\n"+finding.issue
+                            +"\nCorrection proposée · "+finding.suggestion);}
+                });
+                result.getChildren().add(observed);
+                result.getChildren().add(text("Résultats enregistrés localement · les taux sont calculés contre les erreurs attendues de cette copie. La couverture lexicale est un indicateur approximatif, pas un jugement qualitatif complet.","muted"));
+            }
+            right.getChildren().add(result);
+            VBox historyCard=card("Historique des régressions · "+selected.runs.size()+" exécution(s)");
+            for(var runHistory:selected.runs.stream().limit(8).toList())historyCard.getChildren().add(text(
+                (EditorialEvaluation.currentDataset(runHistory,digest,currentExpectedDigest)?"COURANT":"OBSOLÈTE")
+                +" · "+java.time.Instant.ofEpochMilli(runHistory.runAtEpochMillis)+" · "+runHistory.model
+                +" · jeu "+shortDigest(runHistory.expectedDigest)+" / copie "+shortDigest(runHistory.snapshotDigest)
+                +" · P "+percent(runHistory.metrics.precision)+" / R "+percent(runHistory.metrics.recall)
+                +" · FP "+runHistory.metrics.falsePositive+" · FN "+runHistory.metrics.falseNegative,"hint"));
+            right.getChildren().add(historyCard);
+        }
+
+        private void createEvaluationCopy(){
+            if(p==null){TichyUi.message(window,"Laboratoire IA","Choisissez d’abord une version de plan.");return;}
+            if(!EditorialEvaluation.eligibleTestPlan(p)){
+                TichyUi.message(window,"Laboratoire IA","Copie refusée. Sélectionnez un plan de test explicitement marqué template=Oui ou trainingOrigin=Oui. Aucun plan opérationnel ordinaire ne peut être utilisé ici.");return;
+            }
+            try{
+                JsonObject snapshot=EditorialPlanContext.snapshot(client.getState(),p);EditorialWorkspaceStore.EvaluationCase test=new EditorialWorkspaceStore.EvaluationCase();
+                test.id="LAB-"+UUID.randomUUID();test.name="Copie · "+p.f("edition")+" · "+java.time.LocalDate.now();
+                test.sourcePlanId=p.id;test.sourcePlanVersion=p.version;test.baseDigest=EditorialPlanContext.digest(snapshot);
+                test.snapshotJson=EditorialPlanContext.json(snapshot);test.createdAtEpochMillis=System.currentTimeMillis();test.updatedAtEpochMillis=test.createdAtEpochMillis;
+                editorialStore.saveLab(ownerKey(),test);labId=test.id;labStatus="Copie isolée créée · aucune opération ClientService n’a été émise.";drawn="";render();
+            }catch(Exception error){TichyUi.message(window,"Copie isolée",cause(error));}
+        }
+
+        private void runEvaluation(Button button,EditorialWorkspaceStore.EvaluationCase test,String owner){
+            if(button==null||test.expected.isEmpty())return;JsonObject snapshot;
+            try{snapshot=EditorialPlanContext.parse(test.snapshotJson);}catch(RuntimeException error){labStatus="Copie de test illisible · "+cause(error);drawn="";render();return;}
+            String digest=EditorialPlanContext.digest(snapshot);List<EditorialWorkspaceStore.ExpectedFinding> expectedAtStart=List.copyOf(test.expected);
+            button.setDisable(true);button.setText("Analyse locale en cours…");
+            try{editorialClient().analyze(snapshot,test.sourcePlanVersion).whenComplete((analysis,error)->javafx.application.Platform.runLater(()->{
+                if(error!=null){labStatus="Analyse réelle indisponible · "+cause(error)+". Aucun résultat fictif n’a été sauvegardé.";}
+                else{
+                    EditorialWorkspaceStore.EvaluationRun run=EditorialEvaluation.run(analysis.model,analysis.method,digest,expectedAtStart,analysis.findings);
+                    test.runs.add(0,run);
+                    test.updatedAtEpochMillis=System.currentTimeMillis();
+                    try{editorialStore.saveLab(owner,test);labStatus="Analyse réelle enregistrée · "+run.metrics.truePositive+" TP / "+run.metrics.falsePositive+" FP / "+run.metrics.falseNegative+" FN.";}
+                    catch(IOException saveError){labStatus="Analyse réelle terminée, mais résultats non sauvegardés · "+saveError.getMessage();}
+                }
+                if(view==17&&labId.equals(test.id)){drawn="";render();}
+            }));}catch(RuntimeException error){labStatus="Service local indisponible · "+cause(error)+". Aucun résultat fictif n’a été créé.";drawn="";render();}
+        }
+        private String faultLocation(String moduleId,EditorialEvaluation.Fault fault){
+            String suffix=switch(fault){case MISSING_CONTACT->"phase.0.contact";case MISSING_PROCEDURE->"phase.0.procedure";
+                case REMOVE_SOURCE->"measure.source";case DUPLICATE_RESPONSIBILITY->"phase.0.deputy";};
+            return "module."+moduleId+"."+suffix;
+        }
+        private String percent(double value){return String.format(Locale.ROOT,"%.1f%%",value*100);}
+        private String delta(double value){return String.format(Locale.ROOT,"%+.1f pts",value*100);}
+        private String shortDigest(String value){String digest=Objects.toString(value,"");return digest.isBlank()?"inconnue":digest.substring(0,Math.min(12,digest.length()));}
+
         private VBox findingCard(TichyPlanReview.Review review){
             String overview=review.findings().isEmpty()
                 ?"Aucun blocage détecté par les contrôles disponibles · cela ne garantit ni l’exhaustivité ni l’approbation du plan."

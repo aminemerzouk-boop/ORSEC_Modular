@@ -1,37 +1,58 @@
 # Guide pratique — rédaction du plan au Secrétariat général
 
-Ce guide décrit le flux présent dans le code, sans présenter les fonctions non livrées du master prompt comme disponibles. L'application reste organisée autour du plan Tichy et des dossiers de révision existants.
+Ce guide décrit le flux présent dans le code. Le bureau réutilise les dossiers ORSEC, les mesures, les contributions, les services et le circuit de version existants; il ne remplace pas l’application par un éditeur parallèle.
 
-## Ouvrir le bureau de rédaction
+## Ouvrir l’espace de rédaction
 
-1. Lancer le client **Secrétariat général** et ouvrir la page **Rédaction du plan**.
-2. Choisir une révision dans la barre supérieure. Si aucune n'existe, ouvrir **Révision & versions** puis créer un brouillon à partir de la référence ou d'une version approuvée.
-3. Ouvrir **Rédaction des modules**, sélectionner le module à éditer, puis saisir le texte de la section.
-4. Utiliser **Contributions**, **Équipes & moyens**, **Dépendances**, **Réunions & PV** et **Vérification** pour consulter les données que le flux actuel relie à la révision.
+1. Lancer le client **Secrétariat général**, ouvrir **Rédaction du plan** et choisir une version.
+2. Si nécessaire, créer un brouillon depuis **Révision & versions**, en conservant le circuit existant de référence/version approuvée.
+3. Ouvrir **Rédaction des modules**, choisir la mesure/service, puis travailler dans les sections **Présentation et finalité**, **Contexte et périmètre**, **Organisation et coordination**, **Moyens et prérequis**, **Déroulé et consignes** et **Vérification et retour d’expérience**.
+4. Utiliser les panneaux de contribution, responsabilités/procédures, moyens et références déclarées pour vérifier ce qui est effectivement présent dans le dossier. Les informations détenues par un service restent à confirmer auprès de ce service; l’éditeur SG n’enregistre pas à sa place une responsabilité ou une contribution.
+5. L’aperçu du dossier affiche le plan et le contenu éditorial enregistré. La progression des sections mesure uniquement la présence de texte; elle ne vaut ni contrôle de conformité ni visa.
 
-Les propositions d'aide reprennent certains champs de la contribution sélectionnée; elles ne constituent ni une vérification officielle ni une source indépendante.
+Une référence déclarée peut être insérée comme texte à vérifier. Si le plan référence le fichier local `ORSEC TICHY 2026.docx` et que le fichier est présent sous le chemin documentaire connu du dépôt, le bouton **Consulter le document source** l’ouvre avec l’application de bureau. Le contenu de ce DOCX n’est pas indexé par l’assistant éditorial et sa présence n’établit pas que chaque référence du plan est à jour ou officielle.
 
-## Sauvegarde et reprise locale de la rédaction
+## Brouillon local, enregistrement et synchronisation
 
-Dans un brouillon, le texte de la section est maintenant sauvegardé automatiquement dans un fichier de récupération local après environ 700 ms sans frappe. La limite est de 200 000 caractères par section. Le fichier est séparé par compte, plan et module; les permissions POSIX du fichier et du dossier sont restreintes lorsque le système les prend en charge. Sous Windows, il hérite des ACL du profil utilisateur. La copie n'est **pas chiffrée** et reste sur ce poste : protégez le compte et le disque conformément aux règles de l'installation.
+La saisie est sauvegardée automatiquement dans un fichier de récupération local après environ 700 ms sans frappe. Le brouillon est isolé par compte, plan et module; il ne modifie pas le plan, n’entre pas dans la file SQLite et n’est pas transmis au serveur. Le texte de récupération reste non chiffré et repose sur les permissions du profil local.
 
-- Le statut **Modifications non enregistrées** indique qu'une sauvegarde locale est en attente.
-- **Brouillon local enregistré** signifie seulement que la copie de récupération est sur ce poste. Elle n'est pas encore intégrée au plan et n'a pas été synchronisée.
-- La copie de récupération est également enregistrée avant de changer de vue, de quitter le bureau et de fermer l'application.
-- En rouvrant le même plan/module avec le même compte, le texte non soumis est restauré. Si le plan a changé depuis la copie, l'écran indique les deux versions et affiche le texte actuellement présent dans la version courante pour comparaison. **Enregistrer la section** demande alors une confirmation explicite avant de réappliquer le texte récupéré à la version courante; aucune fusion automatique n'est faite. Annulez si la comparaison n'est pas terminée.
-- Si la sauvegarde locale échoue, le message reste visible et le changement de vue/fermeture est bloqué tant que le texte ne peut pas être conservé. Ne supprimez pas le profil local avant d'avoir récupéré un brouillon nécessaire.
+Les champs du plan déjà utilisés par l’application ont des limites de taille. Pour les respecter, la présentation est limitée à 16 000 caractères et les autres sections d’un module sont regroupées dans un champ JSON plafonné à 15 000 caractères. Les sections existantes et les anciens champs de présentation (y compris les clés numériques historiques) restent lisibles. Lors d’un enregistrement explicite, les anciens champs de sections sont compactés sans migration de schéma ni modification du format `Domain.Record`/Codec.
 
-Le bouton **Enregistrer la section** est l'action explicite qui met le texte dans le dossier local du plan via le ClientService. Cette opération est versionnée et peut rester dans la file SQLite en attente de synchronisation; la copie de récupération est normalement supprimée. Si son nettoyage échoue, l'interface le signale et le fichier reste disponible. Le nombre affiché correspond à la file complète de ce module, pas seulement à cette section, et ne constitue pas une confirmation d'acceptation serveur. Consultez **Synchronisation** pour le statut courant. Une erreur de conflit ne doit pas être résolue en remplaçant aveuglément la version du serveur. Comparer les versions dans **Synchronisation** et utiliser le parcours de résolution existant.
+- **Modifications locales en attente de sauvegarde…** indique qu’une sauvegarde de récupération est prévue.
+- **Brouillon local enregistré** signifie uniquement que la copie locale est conservée; elle n’est pas intégrée au plan et n’est pas synchronisée.
+- Le brouillon est récupéré lors de la réouverture du même compte/plan/module. S’il vient d’une autre version, l’écran affiche la version d’origine et le texte actuellement enregistré. L’application ne fusionne pas automatiquement les versions.
+- Si l’écriture locale échoue, l’état reste visible et la navigation/fermeture ne doit pas abandonner le texte non sauvegardé.
+- **Enregistrer la rédaction dans la version de travail** est l’action explicite qui écrit les sections dans l’enregistrement plan existant, via `ClientService` et les contrôles version/permission de `ServerEngine`. Le statut en haut du bureau et la file du client indiquent l’état de synchronisation; un enregistrement local n’est pas une confirmation serveur. Les conflits restent soumis au parcours de comparaison/résolution existant.
 
-## Contrôle, visas et export actuels
+Le texte éditorial utilise les champs existants du plan; il n’introduit pas une entité de révision indépendante pour chaque section. Le brouillon de récupération, les annotations de revue et l’historique du laboratoire sont séparés de ces champs et du flux de synchronisation.
 
-- **Documents & diffusion** présente un aperçu textuel et une liste navigable des blocages déterministes connus. Chaque ligne indique une règle, le contrôle qui l'a détectée (pas une citation documentaire), sa cible et l'identifiant/version/empreinte du plan analysé; **Ouvrir l’élément concerné** mène au parcours correspondant. Ces résultats sont recalculés depuis les contrôles existants de complétude, contributions et cohérence. Ils ne sont pas enregistrés comme historique d'analyse, ne portent pas de niveau de risque et ne constituent pas une analyse IA. Zéro blocage détecté ne garantit ni l'exhaustivité ni la conformité du plan.
-- **Exporter Word (brouillon)** produit un document explicitement marqué brouillon/non approuvé.
-- Le passage à **Prêt pour visa APC**, puis les visas APC/daïra, restent des transitions séparées et validées. Une absence de problème détecté ne vaut pas approbation administrative.
-- L'export de ce flux est DOCX. Le PDF, l'aperçu paginé conforme à Word et une gestion générique des annexes ne sont pas documentés comme disponibles ici.
+## Contrôles déterministes et analyse IA
 
-## Limites importantes
+**Documents & revue** garde les contrôles déterministes de préparation du dossier. Les blocages affichent leur règle, leur détecteur, leur cible, la version et l’empreinte de contenu; ils sont recalculés depuis les données existantes. Des contrôles éditoriaux reproductibles signalent également certains marqueurs explicites « à confirmer » et l’égalité littérale titulaire/suppléant. Ils ne constituent pas une règle juridique générale. L’absence de constat n’atteste ni l’exhaustivité ni la conformité du plan.
 
-Le texte éditorial soumis est stocké dans les champs existants de l'enregistrement plan; cette amélioration n'ajoute pas encore d'historique de révision indépendant pour chaque section. Le service de rédaction locale ne remplace ni la file de synchronisation du plan, ni les contrôles serveur, ni les sauvegardes de l'installation.
+Le bouton **Analyser le plan entier avec le modèle local** transmet un snapshot structuré du plan, de ses mesures/modules, des contributions présentes et des sections éditoriales à l’API IA locale. `EditorialAiClient` appelle `/api/editorial/analyze` directement, sans `/api/ask`, retrieval documentaire, lecture Qdrant ni écriture RAG. La configuration existante limite l’hôte à la boucle locale et les redirections HTTP ne sont pas suivies. Le modèle doit être disponible; en cas d’échec, aucun constat simulé ou résultat de remplacement n’est enregistré. L’API refuse un snapshot supérieur à 160 Kio pour préserver ses limites de requête; les écrans de plan restent consultables et l’enregistrement explicite des champs n’est pas affecté par ce plafond IA distinct.
 
-L'assistant documentaire répond à des questions sur les documents accessibles et n'analyse pas automatiquement le plan complet. Ne lui transmettez pas manuellement d'information opérationnelle confidentielle sans autorisation. Les corrections et décisions officielles doivent être vérifiées et approuvées par les responsables concernés.
+Chaque constat IA est rattaché à un emplacement du snapshot et affiche catégorie, gravité proposée, éléments factuels référencés, correction suggérée, confiance auto-déclarée (non calibrée), incertitude et état de revue. Les contrôles locaux déterministes et les résultats IA sont clairement distingués.
+
+- **Accepter**, **Rejeter**, **Modifier la correction** et **Marquer comme traité** enregistrent une revue humaine locale; ces actions seules ne modifient pas le plan.
+- **Ouvrir l’emplacement** navigue vers la section ou le parcours concerné. Les champs de responsabilité/contribution qui appartiennent au module ne sont pas insérés par l’éditeur SG.
+- Une correction peut être insérée dans une section éditoriale admissible uniquement comme brouillon local. Une sauvegarde explicite et les contrôles habituels restent requis avant toute écriture au plan.
+- Les analyses sont liées à l’empreinte du snapshot. Une nouvelle analyse est nécessaire après modification. Les états de revue et corrections humaines sont conservés séparément; une analyse IA n’est jamais un visa ou une approbation administrative.
+
+L’aide **Demander une proposition au modèle local** est ancrée dans les données du plan transmises et dans la section cible. Elle indique les faits référencés, les informations manquantes et l’incertitude. Elle n’invente pas de source et ne complète pas les données opérationnelles absentes. La proposition doit être relue, insérée explicitement dans le brouillon, puis enregistrée séparément.
+
+## Laboratoire d’évaluation isolé
+
+Le **Laboratoire IA · copies isolées** n’accepte la création d’une copie que lorsque le plan sélectionné porte explicitement `template=Oui` ou `trainingOrigin=Oui`; la vérification est faite dans l’interface et dans la méthode de création. La copie est un snapshot JSON dans l’espace local de laboratoire. Aucun enregistrement `ClientService`, opération de plan, élément de file de synchronisation ou écriture RAG n’est émis.
+
+Des défauts contrôlés (contact/procédure/source retirés, ou titulaire rendu identique au suppléant) ne sont proposés que si la donnée existe dans la copie. Les erreurs attendues sont étiquetées avant l’appel au modèle. Le laboratoire appelle le même endpoint d’analyse locale réel; il ne fabrique jamais d’observations si le modèle est indisponible. Il enregistre localement les observations, le modèle/méthode, les empreintes du snapshot et du jeu d’étiquettes, ainsi que TP/FP/FN, précision, rappel, exactitude de localisation et de classification et indicateurs de couverture des corrections. Dès que l’une des empreintes diffère de la copie ou du jeu d’étiquettes courant, les métriques concernées sont marquées **obsolètes**. La couverture lexicale est un proxy, pas une évaluation sémantique complète. Les deltas sont affichés uniquement lorsque le snapshot et les étiquettes des deux exécutions correspondent.
+
+Le laboratoire conserve au plus 16 copies et 10 exécutions par copie dans son historique local privé. Il ne remplace pas une campagne d’évaluation statistique, un jeu de vérité terrain validé par des spécialistes, ou une vérification du modèle en production.
+
+## Word, visas et limites
+
+L’export DOCX reprend le contenu du plan sélectionné, ses sections éditoriales enregistrées, ses mesures/responsabilités et le contenu de concertation disponible. Il affiche l’identité/version/état du dossier, les mentions du circuit administratif, un avertissement explicite pour le brouillon et une empreinte du contenu contrôlé; des styles, en-têtes, pieds de page et relations OOXML sont inclus. L’analyse IA n’est ni exportée comme visa ni présentée comme approbation. Le PDF et l’aperçu paginé fidèle au rendu Word ne sont pas implémentés dans ce flux.
+
+Le plan conserve son circuit existant **Prêt pour visa APC → visa APC → visa de la daïra**. Les règles de préparation restent distinctes de l’IA. Les propositions éditoriales et les constats ne changent pas ce circuit.
+
+**Limites vérifiées du périmètre :** la persistance opérationnelle du texte utilise les champs `Record` existants; PostgreSQL et une vraie synchronisation multi-postes n’ont pas été testés dans cette session. Les historiques IA/laboratoire sont locaux à ce profil, non chiffrés et non synchronisés. Ollama/Qdrant et les parcours JavaFX ne sont pas attestés par les tests hors ligne disponibles. Le PDF, la gestion de révisions indépendante par section et l’extraction automatique de texte du DOCX source ne sont pas fournis.

@@ -24,6 +24,10 @@
         "PlanWorkshop",
         "RevisionFlow",
         "EditorialDraftStore",
+        "EditorialEvaluation",
+        "EditorialPlanContext",
+        "EditorialRuleChecks",
+        "EditorialWorkspaceStore",
         "WorkshopPane",
         "PlanMapAnnex",
         "TrainingPlans",
@@ -89,6 +93,7 @@
       "source_root": "core/src/main/features/assistant/java",
       "classes": [
         "AssistantPane",
+        "EditorialAiClient",
         "OrsecAiClient",
         "TichyAnswers",
         "TichyAssistantPane",

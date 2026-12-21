@@ -7,8 +7,15 @@ import dz.orsec.core.Domain.Role;
 import dz.orsec.core.Domain.State;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
-import java.util.List;
+import java.util.*;
+import java.io.InputStream;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NamedNodeMap;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
 
 public final class TichySprint6Test {
     private static int checks;
@@ -19,6 +26,83 @@ public final class TichySprint6Test {
     private static void ok(ServerEngine engine,Role actor,Record record,Record previous){
         Result response=engine.apply(previous==null?Operation.create(actor,record):Operation.edit(actor,record,previous.version));
         yes(response.ok(),record.kind+" "+record.status+" · "+response.detail);
+    }
+    private static Document parseXml(java.util.zip.ZipFile archive,String name)throws Exception{
+        var entry=archive.getEntry(name);if(entry==null)throw new AssertionError("DOCX part missing: "+name);
+        DocumentBuilderFactory factory=DocumentBuilderFactory.newInstance();factory.setNamespaceAware(true);
+        factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING,true);
+        factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl",true);
+        factory.setXIncludeAware(false);factory.setExpandEntityReferences(false);
+        try(InputStream input=archive.getInputStream(entry)){return factory.newDocumentBuilder().parse(input);}
+    }
+    private static Map<String,String> packageRelationships(Document document,String sourceDirectory,Set<String> parts){
+        Map<String,String> result=new LinkedHashMap<>();
+        NodeList relations=document.getElementsByTagNameNS("http://schemas.openxmlformats.org/package/2006/relationships","Relationship");
+        for(int i=0;i<relations.getLength();i++){
+            Element relationship=(Element)relations.item(i);String id=relationship.getAttribute("Id");
+            if(id.isBlank()||result.containsKey(id)||relationship.getAttribute("TargetMode").equals("External"))
+                throw new AssertionError("Invalid internal DOCX relationship: "+id);
+            String target=relationship.getAttribute("Target");
+            if(target.isBlank()||target.startsWith("/"))throw new AssertionError("Unexpected DOCX relationship target: "+target);
+            Path resolved=sourceDirectory.isBlank()?Path.of(target):Path.of(sourceDirectory).resolve(target);
+            String part=resolved.normalize().toString().replace('\\','/');
+            if(part.startsWith("../")||!parts.contains(part))throw new AssertionError("DOCX relationship target missing: "+part);
+            String expectedType=switch(part){case "word/document.xml"->"officeDocument";case "docProps/core.xml"->"core-properties";
+                case "docProps/app.xml"->"extended-properties";case "word/styles.xml"->"styles";case "word/header1.xml"->"header";
+                case "word/footer1.xml"->"footer";case "word/media/troncons.png"->"image";default->"";};
+            if(!expectedType.isBlank()&&!relationship.getAttribute("Type").endsWith("/"+expectedType))
+                throw new AssertionError("DOCX relationship type does not match its target: "+part);
+            result.put(id,part);
+        }
+        return result;
+    }
+    private static void packageIntegrity(java.util.zip.ZipFile archive)throws Exception{
+        Set<String> parts=new HashSet<>();archive.stream().filter(entry->!entry.isDirectory()).forEach(entry->parts.add(entry.getName()));
+        Set<String> required=Set.of("[Content_Types].xml","_rels/.rels","word/document.xml","word/_rels/document.xml.rels",
+            "word/styles.xml","word/header1.xml","word/footer1.xml","docProps/core.xml","docProps/app.xml");
+        yes(parts.containsAll(required),"DOCX package contains all required document, style, header/footer and metadata parts");
+        for(String part:parts)if(part.endsWith(".xml")||part.endsWith(".rels"))parseXml(archive,part);
+        Document contentTypes=parseXml(archive,"[Content_Types].xml");Map<String,String> overrides=new HashMap<>();
+        NodeList overrideNodes=contentTypes.getElementsByTagNameNS("http://schemas.openxmlformats.org/package/2006/content-types","Override");
+        for(int i=0;i<overrideNodes.getLength();i++){
+            Element item=(Element)overrideNodes.item(i);overrides.put(item.getAttribute("PartName"),item.getAttribute("ContentType"));
+        }
+        Map<String,String> expectedTypes=Map.of(
+            "/word/document.xml","application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+            "/word/styles.xml","application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml",
+            "/word/header1.xml","application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+            "/word/footer1.xml","application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
+            "/docProps/core.xml","application/vnd.openxmlformats-package.core-properties+xml",
+            "/docProps/app.xml","application/vnd.openxmlformats-officedocument.extended-properties+xml");
+        if(!overrides.entrySet().containsAll(expectedTypes.entrySet()))throw new AssertionError("DOCX content type declarations are missing or incorrect");
+        NodeList defaults=contentTypes.getElementsByTagNameNS("http://schemas.openxmlformats.org/package/2006/content-types","Default");
+        Map<String,String> defaultTypes=new HashMap<>();for(int i=0;i<defaults.getLength();i++){
+            Element item=(Element)defaults.item(i);defaultTypes.put(item.getAttribute("Extension"),item.getAttribute("ContentType"));
+        }
+        if(!"application/vnd.openxmlformats-package.relationships+xml".equals(defaultTypes.get("rels")))
+            throw new AssertionError("DOCX relationship content type is missing");
+        if(parts.contains("word/media/troncons.png")&&!"image/png".equals(defaultTypes.get("png")))
+            throw new AssertionError("DOCX image content type is missing");
+        Map<String,String> rootRels=packageRelationships(parseXml(archive,"_rels/.rels"),"",parts);
+        Map<String,String> documentRels=packageRelationships(parseXml(archive,"word/_rels/document.xml.rels"),"word",parts);
+        if(!rootRels.containsValue("word/document.xml")||!rootRels.containsValue("docProps/core.xml")||!rootRels.containsValue("docProps/app.xml"))
+            throw new AssertionError("DOCX root relationships do not resolve to document properties");
+        if(!documentRels.containsValue("word/styles.xml")||!documentRels.containsValue("word/header1.xml")||!documentRels.containsValue("word/footer1.xml"))
+            throw new AssertionError("DOCX document relationships do not resolve styles/header/footer");
+        Document document=parseXml(archive,"word/document.xml");Set<String> referencedIds=new HashSet<>();
+        NodeList all=document.getElementsByTagName("*");
+        for(int i=0;i<all.getLength();i++){
+            NamedNodeMap attributes=all.item(i).getAttributes();if(attributes==null)continue;
+            for(int j=0;j<attributes.getLength();j++){
+                Node attribute=attributes.item(j);if(attribute.getNodeName().equals("r:id")||attribute.getNodeName().equals("r:embed"))
+                    referencedIds.add(attribute.getNodeValue());
+            }
+        }
+        if(!documentRels.keySet().containsAll(referencedIds))throw new AssertionError("DOCX document references an undeclared relationship ID");
+        Document styles=parseXml(archive,"word/styles.xml");
+        if(styles.getElementsByTagNameNS("http://schemas.openxmlformats.org/wordprocessingml/2006/main","style").getLength()<4)
+            throw new AssertionError("DOCX style definitions are incomplete");
+        yes(true,"all DOCX XML parts parse and every package/document relationship resolves");
     }
 
     public static void main(String[] args)throws Exception {
@@ -92,8 +176,7 @@ public final class TichySprint6Test {
                     String xml=new String(data,java.nio.charset.StandardCharsets.UTF_8);
                     yes(xml.contains("Responsable test &lt;&amp;&gt;")&&xml.contains("Chef de daïra")
                         &&xml.contains(complete.digest()),"Word dossier contains escaped assignments and approval information");
-                    javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder()
-                        .parse(new java.io.ByteArrayInputStream(data));
+                    packageIntegrity(archive);
                     if(args.length>0)Files.copy(word,Path.of(args[0]),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 }
             } finally {Files.deleteIfExists(word);}

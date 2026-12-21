@@ -22,6 +22,40 @@ def scenario_template():
     }
 
 
+def editorial_snapshot():
+    return {
+        'schemaVersion': 1,
+        'plan': {'id': 'PLAN-TEST', 'version': 2, 'title': 'Plan de test isolé', 'status': 'BROUILLON'},
+        'modules': [{
+            'id': 'secours-evacuation', 'title': 'Secours et évacuation',
+            'phases': [{'phase': 'Urgence', 'lead': 'Équipe A', 'deputy': 'Équipe B', 'contact': '',
+                        'procedure': 'Transmettre les informations disponibles.'}],
+        }],
+        'facts': [{'ref': 'module.secours-evacuation.phase.0.lead', 'label': 'Responsable · urgence', 'value': 'Équipe A'}],
+        'locations': [{
+            'ref': 'module.secours-evacuation.phase.0.contact', 'planId': 'PLAN-TEST',
+            'moduleId': 'secours-evacuation', 'moduleTitle': 'Secours et évacuation',
+            'sectionId': 'responsibilities', 'fieldKey': 'phase.0.contact',
+            'label': 'Contact · Urgence', 'value': '',
+        }],
+    }
+
+
+def editorial_analysis_output():
+    return {
+        'summary': 'Une donnée de contact est absente et doit être confirmée.',
+        'findings': [{
+            'category': 'responsibility', 'severity': 'high',
+            'location_ref': 'module.secours-evacuation.phase.0.contact',
+            'issue': 'Aucun contact n’est renseigné pour la phase Urgence.',
+            'correction': 'Demander au service responsable de confirmer le contact à inscrire.',
+            'evidence_refs': ['module.secours-evacuation.phase.0.lead'],
+            'confidence': 0.71, 'uncertainty': 'La donnée peut être conservée dans une fiche non transmise.',
+        }],
+        'missing_information': [],
+    }
+
+
 def scenario_example():
     modules = ['secours-evacuation']
     step = lambda title, minute, completion: {
@@ -241,6 +275,80 @@ class ContractTests(unittest.TestCase):
                 'prompt': 'test', 'template': scenario_template()})
             self.assertEqual(response.status_code, 503)
             self.assertIn('model \'llama3.2:latest\' not found', response.json()['detail'])
+
+    def test_editorial_analysis_uses_local_model_without_rag_or_vector_access(self):
+        snapshot = editorial_snapshot()
+        with patch.object(main, 'retrieve') as retrieve, patch.object(main, 'qdrant') as vectors, patch.object(main.httpx, 'Client') as client:
+            client.return_value.__enter__.return_value.post.return_value.json.return_value = {
+                'response': json.dumps(editorial_analysis_output(), ensure_ascii=False)}
+            response = self.client.post('/api/editorial/analyze', json={'snapshot': snapshot})
+        result = response.json()
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(result['analysis_method'], 'local_model_no_rag')
+        self.assertEqual(result['review_status'], 'unverified')
+        self.assertEqual(result['findings'][0]['location_ref'], 'module.secours-evacuation.phase.0.contact')
+        self.assertEqual(result['findings'][0]['evidence_refs'], ['module.secours-evacuation.phase.0.lead'])
+        prompt = client.return_value.__enter__.return_value.post.call_args.kwargs['json']['prompt']
+        self.assertIn('PLAN STRUCTURÉ LOCAL', prompt)
+        self.assertIn('Équipe A', prompt)
+        self.assertEqual(client.return_value.__enter__.return_value.post.call_args.args[0], f'{main.OLLAMA_URL}/api/generate')
+        retrieve.assert_not_called()
+        vectors.assert_not_called()
+
+    def test_editorial_analysis_rejects_model_references_not_in_the_plan_copy(self):
+        output = editorial_analysis_output()
+        output['findings'][0]['evidence_refs'] = ['TICHY-B999-S0']
+        with patch.object(main.httpx, 'Client') as client:
+            client.return_value.__enter__.return_value.post.return_value.json.return_value = {
+                'response': json.dumps(output, ensure_ascii=False)}
+            response = self.client.post('/api/editorial/analyze', json={'snapshot': editorial_snapshot()})
+        self.assertEqual(response.status_code, 502)
+        self.assertIn('donnée absente', response.json()['detail'])
+
+    def test_editorial_analysis_rejects_unknown_locations_and_oversized_context(self):
+        output = editorial_analysis_output()
+        output['findings'][0]['location_ref'] = 'module.invente.procedure'
+        with patch.object(main.httpx, 'Client') as client:
+            client.return_value.__enter__.return_value.post.return_value.json.return_value = {
+                'response': json.dumps(output, ensure_ascii=False)}
+            response = self.client.post('/api/editorial/analyze', json={'snapshot': editorial_snapshot()})
+        self.assertEqual(response.status_code, 502)
+        self.assertIn('emplacement absent', response.json()['detail'])
+        snapshot = editorial_snapshot()
+        snapshot['plan']['description'] = 'x' * (main.EDITORIAL_MAX_SNAPSHOT_BYTES + 1)
+        response = self.client.post('/api/editorial/analyze', json={'snapshot': snapshot})
+        self.assertEqual(response.status_code, 413)
+
+    def test_editorial_suggestion_is_grounded_and_refuses_unknown_target(self):
+        snapshot = editorial_snapshot()
+        proposal = {
+            'proposal': 'Le contact de la phase Urgence est à confirmer par le service responsable.',
+            'evidence_refs': ['module.secours-evacuation.phase.0.lead'],
+            'missing_information': ['Nom ou canal de contact à confirmer.'],
+            'uncertainty': 'Le contexte ne précise pas de contact.',
+        }
+        with patch.object(main, 'retrieve') as retrieve, patch.object(main, 'qdrant') as vectors, patch.object(main.httpx, 'Client') as client:
+            client.return_value.__enter__.return_value.post.return_value.json.return_value = {
+                'response': json.dumps(proposal, ensure_ascii=False)}
+            response = self.client.post('/api/editorial/suggest', json={
+                'snapshot': snapshot,
+                'location_ref': 'module.secours-evacuation.phase.0.contact',
+                'request': 'Proposer une formulation pour la section.'})
+            unknown = self.client.post('/api/editorial/suggest', json={
+                'snapshot': snapshot, 'location_ref': 'module.invente.contact', 'request': 'Rédiger.'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['generation_method'], 'local_model_no_rag')
+        self.assertIn('[À CONFIRMER PAR LE SERVICE COMPÉTENT]', client.return_value.__enter__.return_value.post.call_args.kwargs['json']['prompt'])
+        self.assertEqual(unknown.status_code, 422)
+        retrieve.assert_not_called()
+        vectors.assert_not_called()
+
+    def test_editorial_model_unavailability_returns_no_fallback(self):
+        with patch.object(main.httpx, 'Client') as client:
+            client.return_value.__enter__.return_value.post.side_effect = httpx.ConnectError('offline')
+            response = self.client.post('/api/editorial/analyze', json={'snapshot': editorial_snapshot()})
+        self.assertEqual(response.status_code, 503)
+        self.assertIn('Aucun résultat de remplacement', response.json()['detail'])
 
     def test_health_fails_closed_when_services_are_down(self):
         with patch.object(main.httpx, 'Client', side_effect=httpx.ConnectError('offline')), patch.object(main, 'qdrant', side_effect=httpx.ConnectError('offline')):
