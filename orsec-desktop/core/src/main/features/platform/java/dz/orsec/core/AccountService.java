@@ -140,15 +140,20 @@ public final class AccountService {
         Set<String> existingUsernames = new HashSet<>();
         accounts.values().forEach(account -> existingUsernames.add(account.username));
         List<Account> created = new ArrayList<>();
+        Set<String> moduleUsernames = new HashSet<>();
         for (ModuleCatalog.Module module : ModuleCatalog.modules()) {
             String code = module.code();
-            if (!existingUsernames.add(code)) continue;
+            String username = simulationUsernameForModule(code);
+            if (!moduleUsernames.add(username)) {
+                throw new IllegalStateException("Les premiers mots des modules de simulation doivent être uniques.");
+            }
+            if (!existingUsernames.add(username)) continue;
             SecurityProfile profile = code.equals(ModuleCatalog.GENERAL_SECRETARIAT)
                 ? SecurityProfile.ADMINISTRATEUR : SecurityProfile.RESPONSABLE_CRISE;
             char[] password = SIMULATION_PASSWORD.toCharArray();
             Account account;
             try {
-                account = newAccount(code, module.label(), password, profile, List.of(code), "", "");
+                account = newAccount(username, module.label(), password, profile, List.of(code), "", "");
             } finally {
                 Arrays.fill(password, '\0');
             }
@@ -164,6 +169,11 @@ public final class AccountService {
         }
         appendAuditQuietly("SYSTEM", "Simulation isolée", "SIMULATION_MODULE_ACCOUNTS_SEEDED", "",
             Integer.toString(created.size()), InetAddress.getLoopbackAddress());
+    }
+
+    private static String simulationUsernameForModule(String moduleCode) {
+        int separator = moduleCode.indexOf('-');
+        return separator < 0 ? moduleCode : moduleCode.substring(0, separator);
     }
 
     /** First-admin bootstrap is allowed only for a completely empty account directory. */

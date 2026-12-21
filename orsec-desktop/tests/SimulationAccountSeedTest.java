@@ -15,6 +15,11 @@ public final class SimulationAccountSeedTest {
         if (!condition) throw new AssertionError(message);
     }
 
+    private static String firstModuleWord(String moduleCode) {
+        int separator = moduleCode.indexOf('-');
+        return separator < 0 ? moduleCode : moduleCode.substring(0, separator);
+    }
+
     public static void main(String[] args) throws Exception {
         String oldHome = System.getProperty("user.home");
         String oldDemo = System.getProperty("orsec.demo");
@@ -42,26 +47,37 @@ public final class SimulationAccountSeedTest {
             // Reopening the service must retain the hashed simulation credentials and assignments.
             ServerHost reopenedDemo = new ServerHost(AppPaths.data().resolve("server/state.bin"));
             accounts = reopenedDemo.accountService();
-            AccountSession secretariat = accounts.authenticate("secretariat-general",
+            AccountSession secretariat = accounts.authenticate("secretariat",
                 SIMULATION_PASSWORD.toCharArray(), InetAddress.getLoopbackAddress());
             check(secretariat.profile() == SecurityProfile.ADMINISTRATEUR,
-                "the Secrétariat général simulation account can administer demo accounts");
+                "the secretariat simulation account can administer demo accounts");
             check(accounts.isActiveAdministrator(existingAdmin), "an existing simulation administrator remains active");
 
-            Set<String> expected = new HashSet<>(ModuleCatalog.moduleCodes());
+            Set<String> expected = new HashSet<>();
+            for (ModuleCatalog.Module module : ModuleCatalog.modules()) {
+                expected.add(firstModuleWord(module.code()));
+            }
+            check(expected.size() == ModuleCatalog.modules().size(), "first-word module usernames are unique");
             Set<String> actual = new HashSet<>();
+            Set<String> allUsernames = new HashSet<>();
             for (AccountService.AccountSummary row : accounts.listAccounts(secretariat)) {
+                allUsernames.add(row.username());
                 if (expected.contains(row.username())) actual.add(row.username());
             }
-            check(actual.equals(expected), "every canonical module slug has a provisioned account");
+            check(actual.equals(expected), "every module first-word username has a provisioned account");
 
             for (ModuleCatalog.Module module : ModuleCatalog.modules()) {
-                AccountSession login = accounts.authenticate(module.code(), SIMULATION_PASSWORD.toCharArray(),
+                String username = firstModuleWord(module.code());
+                AccountSession login = accounts.authenticate(username, SIMULATION_PASSWORD.toCharArray(),
                     InetAddress.getLoopbackAddress());
                 check(login.modules().equals(List.of(module.code())),
-                    module.code() + " account is restricted to its own module");
+                    username + " account is restricted to its matching module " + module.code());
                 check(ModuleCatalog.canOpenModule(login.withModuleContext(module.code()), module.code()),
-                    module.code() + " account can open its module");
+                    username + " account can open its module");
+                if (!username.equals(module.code())) {
+                    check(!allUsernames.contains(module.code()),
+                        module.code() + " is not also provisioned as a full-slug username");
+                }
                 SecurityProfile expectedProfile = module.code().equals(ModuleCatalog.GENERAL_SECRETARIAT)
                     ? SecurityProfile.ADMINISTRATEUR : SecurityProfile.RESPONSABLE_CRISE;
                 check(login.profile() == expectedProfile, module.code() + " account uses the intended simulation profile");

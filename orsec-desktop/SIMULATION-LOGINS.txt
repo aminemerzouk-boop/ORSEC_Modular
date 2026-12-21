@@ -1,0 +1,28 @@
+ORSEC - SIMULATION LOGINS (ISOLATED DEMO PROFILE ONLY)
+
+Use these credentials only with START-ORSEC-SIMULATION.bat or the isolated
+simulation service. Do not use them with normal ORSEC data or the separate
+presentation-data launcher.
+
+Each username is the first word of its module slug. The seeded training
+password is the same for every listed username: 123456789123.
+
+MODULE SLUG                 USERNAME       PASSWORD       NOTE
+secours-evacuation          secours        123456789123
+securite-publique           securite       123456789123
+sante-salubrite             sante          123456789123
+information-public          information    123456789123
+solidarite-ravitaillement   solidarite     123456789123
+energie                     energie        123456789123
+hebergement-provisoire      hebergement    123456789123
+travaux-publics             travaux        123456789123
+eau-potable                 eau            123456789123
+equipements-materiels       equipements    123456789123
+liaison-telecommunications  liaison        123456789123
+transport                   transport      123456789123
+expertise-bilan             expertise      123456789123
+secretariat-general         secretariat    123456789123  Simulation administrator
+
+The 'secretariat' account has the ADMINISTRATEUR profile for managing simulation
+accounts. It is an account in the shared service, not a separate server.
+Existing accounts are preserved when missing simulation accounts are seeded.

@@ -3,7 +3,7 @@
 Run these scripts from any working directory; each helper changes to the `orsec-desktop` project root before using project files. The two user-facing launchers remain at the project root:
 
 - `../START-ORSEC.bat` — normal profile; no preset usernames or passwords. Creates the service window and opens the Secrétariat général client for local administrator bootstrap.
-- `../START-ORSEC-SIMULATION.bat` — isolated DEMO simulation; provisions missing module accounts with the exact module slug as username and `123456789123` as password.
+- `../START-ORSEC-SIMULATION.bat` — isolated DEMO simulation; provisions missing module accounts with the first word of each module slug as username. See [`../SIMULATION-LOGINS.txt`](../SIMULATION-LOGINS.txt) for all simulation-only usernames and the `123456789123` password.
 
 ## Service and presentation
 
@@ -17,7 +17,7 @@ The server is a shared headless process; an administrator is a user account/prof
 
 ## Module clients
 
-The 14 `RUN-<MODULE>.bat` scripts each open one module client. Pass `-Demo` for the isolated simulation or `-Presentation` for the separate presentation profile. Simulation accounts are assigned only to their matching module; `secretariat-general` is the simulation administrator.
+The 14 `RUN-<MODULE>.bat` scripts each open one module client. Pass `-Demo` for the isolated simulation or `-Presentation` for the separate presentation profile. Simulation accounts are assigned only to their matching module; the `secretariat` login for `secretariat-general` is the simulation administrator.
 
 ## Build and tests
 
