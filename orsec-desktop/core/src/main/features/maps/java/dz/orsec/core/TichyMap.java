@@ -70,6 +70,7 @@ public final class TichyMap extends BorderPane {
     private int zoom = 12;
     private boolean fitOnResize = true, drawPending, tilesDirty = true, dragged;
     private boolean online = !Boolean.getBoolean("orsec.map.offline");
+    @SuppressWarnings("unused")
     private long baseRenderCount;
     private Consumer<OsmData.Feature> roadHandler;
     private Consumer<Record> recordHandler;

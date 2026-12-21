@@ -85,16 +85,16 @@ Le délai question de dix minutes tient compte des appels successifs de recherch
 
 ## 4. Lancer et utiliser l'application
 
-Sous Windows, ouvrir les lanceurs habituels, par exemple DEMARRER-ORSEC.bat ou RUN-PC01-LOCAL.bat. Sous Linux : bash RUN-LINUX.sh PC01. Les classes livrées correspondent au code intégré; pour reconstruire, utiliser les scripts Maven existants. Les bibliothèques Windows reçues sont conservées. Si l'environnement Linux n'a pas encore ses dépendances natives, exécuter BUILD-MAVEN-LINUX.sh avec le cache Maven approprié.
+Démarrer le service ORSEC partagé et ouvrir un client depuis un lanceur de module, conformément à [`orsec-desktop/README.md`](../orsec-desktop/README.md). Sous Windows, les lanceurs sont `START-ORSEC-SERVICE.bat` et `RUN-<MODULE>.bat`; sous Linux, utiliser `START-ORSEC-SERVICE-LINUX.sh` puis `RUN-LINUX.sh <module-slug>`. Le backend documentaire reste un service local distinct du service ORSEC; ses URL autorisées sont en boucle locale sur l'ordinateur qui exécute le client Java. Pour reconstruire, utiliser les scripts Maven existants. Si l'environnement Linux n'a pas encore ses dépendances natives, exécuter `BUILD-MAVEN-LINUX.sh` avec le cache Maven approprié.
 
-1. Ouvrir un rôle, puis **Assistant IA**. L'onglet **RAG documentaire** est sélectionné.
+1. Se connecter à un compte affecté au module voulu, puis ouvrir **Assistant IA**. L'onglet **RAG documentaire** est sélectionné.
 2. Consulter le statut; **Vérifier la connexion** relance GET /health.
 3. Écrire une question documentaire de 1 à 2000 caractères et cliquer sur **Envoyer**.
 4. Attendre la réponse; la fenêtre et les autres fonctions restent utilisables. **Annuler** libère l'interface et ignore une réponse tardive.
 5. Ouvrir **Sources documentaires retrouvées** pour lire référence, section, extrait et statut transmis. Le score de récupération n'est pas un taux de confiance. Les références DOCX par bloc ne sont pas des numéros de page.
 6. Pour les données opérationnelles, revenir aux onglets **Questions**, **Simulation**, **Missions et moyens** ou **Rechercher dans le plan**. Ces fonctions locales sont conservées.
 
-L'historique est en mémoire pour la session de rôle et survit à un changement de page. Il est effacé à l'ouverture d'une nouvelle session de rôle ou à la fermeture. Il n'est pas écrit sur disque; seule la question courante et la région sont envoyées au backend. Le RAG ne reçoit pas implicitement les dossiers, missions, stocks ou décisions ORSEC.
+L'historique est en mémoire pour la session du module et survit à un changement de page. Il est effacé à l'ouverture d'une nouvelle session ou à la fermeture. Il n'est pas écrit sur disque; seule la question courante et la région sont envoyées au backend. Le RAG ne reçoit pas implicitement les dossiers, missions, stocks ou décisions ORSEC.
 
 ## 5. Erreurs et limites
 
@@ -109,4 +109,4 @@ L'historique est en mémoire pour la session de rôle et survit à un changement
 
 Le backend actuel accepte seulement tichy; Sétif reste un chantier OCR distinct. Les réponses et sources sont provisoires; même un en-tête correctement extrait ne rend pas son document officiellement approuvé. L'assistant documentaire n'a aucune commande de création de mission, de modification de dossier ou d'approbation de plan.
 
-Les résultats réellement vérifiés et les tests réels restant à exécuter sont dans RAG_INTEGRATION_TEST_REPORT.md. L'accès PC07/LAN reste désactivé; lire architecture/AI_INTEGRATION_PLAN.md avant toute évolution de déploiement.
+Les résultats réellement vérifiés et les tests réels restant à exécuter sont dans RAG_INTEGRATION_TEST_REPORT.md. L'accès LAN à l'API RAG reste désactivé; lire architecture/AI_INTEGRATION_PLAN.md avant toute évolution de déploiement.

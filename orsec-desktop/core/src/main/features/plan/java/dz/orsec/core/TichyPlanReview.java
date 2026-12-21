@@ -145,11 +145,14 @@ final class TichyPlanReview {
         paragraph(body,"Mesures et responsabilités par phase",28,true);
         for(Record measure:TichyPlan.measures(state,plan)){
             paragraph(body,measure.f("code")+" · "+measure.title+" · "+measure.status,24,true);
-            if(!plan.f("editorial"+measure.f("code")).isBlank())paragraph(body,"Rédaction du secrétariat général · "+plan.f("editorial"+measure.f("code")),22,false);
-            paragraph(body,measure.f("organisation")+" / "+measure.f("post")+" · "+measure.detail,22,false);
+            String module=ModuleCatalog.moduleForMeasure(measure);
+            String editorial=PlanWorkshop.moduleFieldValue(plan,"editorial",module);
+            if(!editorial.isBlank())paragraph(body,"Rédaction du secrétariat général · "+editorial,22,false);
+            paragraph(body,"Module · "+ModuleCatalog.label(module)
+                +" | Contexte historique · "+shown(measure.f("post"))+" | "+measure.f("organisation")+" · "+measure.detail,22,false);
             paragraph(body,"Source · "+shown(measure.f("source"))+" | Cartes · "+shown(measure.f("maps")),20,false);
             for(var f:RevisionFlow.FIELDS.entrySet())if(!measure.f(f.getKey()).isBlank())paragraph(body,f.getValue()+" · "+measure.f(f.getKey()),20,false);
-            var profile=Portal.service(measure.f("code"));for(int i=1;i<=2;i++)if(!measure.f("specific"+i).isBlank())paragraph(body,(i==1?profile.first():profile.second())+" · "+measure.f("specific"+i),20,false);
+            var profile=Portal.service(module);for(int i=1;i<=2;i++)if(!measure.f("specific"+i).isBlank())paragraph(body,(i==1?profile.first():profile.second())+" · "+measure.f("specific"+i),20,false);
             if(!measure.f("workSheet").isBlank()){
                 paragraph(body,"Contribution · "+measure.f("workSheet")+" | Moyens retenus · "+measure.f("means"),22,false);
                 paragraph(body,"Inventaire déclaré · "+measure.f("inventory"),20,false);

@@ -95,24 +95,38 @@
     "registry": {
       "source_root": "core/src/main/features/registry/java",
       "classes": [
+        "HumanitarianWorkspace",
+        "IncidentGalleryPane",
         "ServiceRegister"
       ]
     },
     "platform": {
       "source_root": "core/src/main/features/platform/java",
       "classes": [
+        "AccountAdminPane",
+        "AccountService",
+        "AccountSession",
         "AppPaths",
         "Appearance",
         "Catalog",
         "ClientService",
         "Codec",
-        "Domain",
         "Discovery",
+        "Domain",
+        "HumanitarianModule",
+        "MediaArchive",
+        "MediaArchiveClient",
+        "ModuleCatalog",
+        "PermissionPolicy",
         "PostgresProjection",
         "PostgresStore",
+        "SecurityAuditPane",
+        "SecurityProfile",
         "ServerEngine",
         "ServerHost",
         "TichyUi",
+        "TlsPinStore",
+        "TlsSupport",
         "UiKit"
       ]
     }
@@ -122,5 +136,125 @@
     "dz.orsec.platform.network": "JDK only",
     "dz.orsec.platform.cache": "JDK + java.sql + dz.orsec.core.Domain/Codec",
     "dz.orsec.assistant.rag": "JDK + Gson; read-only FastAPI /api/ask and /health, local URLs only"
+  },
+  "modules": [
+    {
+      "code": "secours-evacuation",
+      "label": "Secours et évacuation",
+      "project": "module-secours-evacuation",
+      "launcher_package": "dz.orsec.modules.secoursetevacuation",
+      "backend_class": "RescueEvacuationBackend",
+      "windows_launcher": "RUN-SECOURS-EVACUATION.bat"
+    },
+    {
+      "code": "securite-publique",
+      "label": "Sécurité publique",
+      "project": "module-securite-publique",
+      "launcher_package": "dz.orsec.modules.securitepublique",
+      "backend_class": "PublicSafetyBackend",
+      "windows_launcher": "RUN-SECURITE-PUBLIQUE.bat"
+    },
+    {
+      "code": "sante-salubrite",
+      "label": "Santé et salubrité",
+      "project": "module-sante-salubrite",
+      "launcher_package": "dz.orsec.modules.santesalubrite",
+      "backend_class": "HealthSanitationBackend",
+      "windows_launcher": "RUN-SANTE-SALUBRITE.bat"
+    },
+    {
+      "code": "information-public",
+      "label": "Information du public",
+      "project": "module-information-public",
+      "launcher_package": "dz.orsec.modules.informationpublic",
+      "backend_class": "PublicInformationBackend",
+      "windows_launcher": "RUN-INFORMATION-PUBLIC.bat"
+    },
+    {
+      "code": "solidarite-ravitaillement",
+      "label": "Solidarité et ravitaillement",
+      "project": "module-solidarite-ravitaillement",
+      "launcher_package": "dz.orsec.modules.solidariteravitaillement",
+      "backend_class": "SolidaritySupplyBackend",
+      "windows_launcher": "RUN-SOLIDARITE-RAVITAILLEMENT.bat"
+    },
+    {
+      "code": "energie",
+      "label": "Énergie",
+      "project": "module-energie",
+      "launcher_package": "dz.orsec.modules.energie",
+      "backend_class": "EnergyBackend",
+      "windows_launcher": "RUN-ENERGIE.bat"
+    },
+    {
+      "code": "hebergement-provisoire",
+      "label": "Hébergement provisoire",
+      "project": "module-hebergement-provisoire",
+      "launcher_package": "dz.orsec.modules.hebergementprovisoire",
+      "backend_class": "TemporaryShelterBackend",
+      "windows_launcher": "RUN-HEBERGEMENT-PROVISOIRE.bat"
+    },
+    {
+      "code": "travaux-publics",
+      "label": "Travaux publics",
+      "project": "module-travaux-publics",
+      "launcher_package": "dz.orsec.modules.travauxpublics",
+      "backend_class": "PublicWorksBackend",
+      "windows_launcher": "RUN-TRAVAUX-PUBLICS.bat"
+    },
+    {
+      "code": "eau-potable",
+      "label": "Eau potable",
+      "project": "module-eau-potable",
+      "launcher_package": "dz.orsec.modules.eaupotable",
+      "backend_class": "DrinkingWaterBackend",
+      "windows_launcher": "RUN-EAU-POTABLE.bat"
+    },
+    {
+      "code": "equipements-materiels",
+      "label": "Équipements et matériels",
+      "project": "module-equipements-materiels",
+      "launcher_package": "dz.orsec.modules.equipementsmateriels",
+      "backend_class": "EquipmentMaterialsBackend",
+      "windows_launcher": "RUN-EQUIPEMENTS-MATERIELS.bat"
+    },
+    {
+      "code": "liaison-telecommunications",
+      "label": "Liaison et télécommunications",
+      "project": "module-liaison-telecommunications",
+      "launcher_package": "dz.orsec.modules.liaisontelecommunications",
+      "backend_class": "TelecommunicationsBackend",
+      "windows_launcher": "RUN-LIAISON-TELECOMMUNICATIONS.bat"
+    },
+    {
+      "code": "transport",
+      "label": "Transport",
+      "project": "module-transport",
+      "launcher_package": "dz.orsec.modules.transport",
+      "backend_class": "TransportBackend",
+      "windows_launcher": "RUN-TRANSPORT.bat"
+    },
+    {
+      "code": "expertise-bilan",
+      "label": "Expertise et bilan",
+      "project": "module-expertise-bilan",
+      "launcher_package": "dz.orsec.modules.expertisebilan",
+      "backend_class": "ExpertiseAssessmentBackend",
+      "windows_launcher": "RUN-EXPERTISE-BILAN.bat"
+    },
+    {
+      "code": "secretariat-general",
+      "label": "Secrétariat général",
+      "project": "module-secretariat-general",
+      "launcher_package": "dz.orsec.modules.secretariatgeneral",
+      "backend_class": "GeneralSecretariatBackend",
+      "windows_launcher": "RUN-SECRETARIAT-GENERAL.bat"
+    }
+  ],
+  "module_api_packages": {
+    "dz.orsec.modules": "Shared module backend contracts, registry, and 14 module adapters; depends intentionally on the shared core API."
+  },
+  "shared_entry_packages": {
+    "dz.orsec.core": "Shared headless service entrypoint retained in the compatibility namespace."
   }
 }

@@ -1,17 +1,16 @@
-# ORSEC — assistant documentaire RAG intégré
+# ORSEC — shared desktop platform and documentary RAG
 
-| Emplacement | Rôle |
+| Location | Purpose |
 |---|---|
-| orsec-desktop/ | Application JavaFX, sept postes, fonctions ORSEC et interface RAG. |
-| orsec-ai/ | Unique backend IA : FastAPI, Llama 3.2, Ollama, Qdrant et recherche documentaire. |
-| docs/RAG_INTEGRATION_GUIDE.md | Démarrer l'API locale, configurer et utiliser Assistant IA. |
-| docs/RAG_INTEGRATION_REPORT.md | Changements, périmètre vérifié et limites de ce jalon. |
-| docs/RAG_INTEGRATION_TEST_REPORT.md | Tests réellement exécutés, échecs existants et tests non exécutés. |
-| docs/RAG_INTEGRATION_CHANGES.csv | Fichiers source/configuration/documentation modifiés, ajoutés ou retirés. |
-| docs/MODULE_INDEX.md | Trouver le module concerné sans relire tout le projet. |
+| `orsec-desktop/` | Shared JavaFX platform, one HTTPS service, and 14 account-assigned module interfaces. |
+| `orsec-ai/` | Optional local documentary assistant: FastAPI, Llama, Ollama, Qdrant and retrieval. |
+| `docs/MODULE_INDEX.md` | Authoritative module slugs, launcher projects, and shared feature ownership. |
+| `docs/TEST_MATRIX.md` | Current test commands, module migration checks, and known test boundaries. |
+| `docs/RAG_INTEGRATION_GUIDE.md` | Start the optional API and use Assistant IA. |
+| `docs/RAG_INTEGRATION_TEST_REPORT.md` | Recorded RAG checks and exclusions. |
 
-Dans l'application, ouvrir **Assistant IA → RAG documentaire**. Les réponses affichent leurs sources et leur statut provisoire. Les outils locaux de calcul, de plan et de simulation restent disponibles dans leurs onglets.
+The desktop Maven reactor contains `orsec-core` and 14 thin `module-*` launchers. Start the shared service once, then open the desired module client. Account records store a security profile and module slugs; PC01–PC07 are not account roles or assignment fields. Existing accounts with legacy PC/post assignments are migrated when the account directory loads. The module inventory and launch mapping are maintained in [`orsec-desktop/architecture.json`](orsec-desktop/architecture.json).
 
-Le client Java utilise /api/ask et /health, sans journaliser les questions/réponses ni modifier les dossiers opérationnels. L'ancien backend expérimental supprimé n'est pas restauré. Les modèles, documents d'origine et volumes vectoriels ne sont pas inclus et ne sont jamais recréés ou réindexés automatiquement.
+In the application, open **Assistant IA → RAG documentaire** from the Expertise et bilan interface. Answers display their source and provisional status. Local plan, workflow and simulation tools remain in their existing module tabs. The Java client uses `/api/ask` and `/health` without journaling questions or modifying operational records. The older experimental backend is not restored; models, original documents and vector volumes are separate dependencies and are never downloaded or reindexed automatically.
 
-L'accès distant non sécurisé est désactivé. Le déploiement PC07/LAN nécessite les protections et vérifications indiquées dans docs/architecture/AI_INTEGRATION_PLAN.md. Les anciens rapports de refactoring et leurs cartes de migration sont conservés comme historique du jalon précédent.
+The shared service uses HTTPS with a pinned TLS fingerprint. For build and launch instructions, see [`orsec-desktop/README.md`](orsec-desktop/README.md). Optional RAG hosting and network protections are documented in [`docs/architecture/AI_INTEGRATION_PLAN.md`](docs/architecture/AI_INTEGRATION_PLAN.md). Older reports and migration maps are preserved as historical evidence and do not describe the current account or launcher model.

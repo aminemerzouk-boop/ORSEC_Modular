@@ -1,24 +1,56 @@
 # ORSEC desktop
 
-JavaFX modular monolith with the existing core and pc01–pc07 Maven modules. The archive was supplied as Sprint8; original Sprint7 folder/build names and Maven 6.0.0-SNAPSHOT coordinates are retained where contractual/historical.
+ORSEC desktop is a shared JavaFX platform with **14 standalone module interfaces** and one shared HTTPS service. The modules use the common account, authorization, cache/synchronization, audit, media, and storage APIs in `core`; they do not embed their own server or duplicate platform services.
+
+## Authoritative modules
+
+- `secours-evacuation` — Secours et évacuation
+- `securite-publique` — Sécurité publique
+- `sante-salubrite` — Santé et salubrité
+- `information-public` — Information du public
+- `solidarite-ravitaillement` — Solidarité et ravitaillement
+- `energie` — Énergie
+- `hebergement-provisoire` — Hébergement provisoire
+- `travaux-publics` — Travaux publics
+- `eau-potable` — Eau potable
+- `equipements-materiels` — Équipements et matériels
+- `liaison-telecommunications` — Liaison et télécommunications
+- `transport` — Transport
+- `expertise-bilan` — Expertise et bilan
+- `secretariat-general` — Secrétariat général
+
+Each `module-*` Maven project contains a small launcher and depends on `orsec-core`. `core/src/main/java/dz/orsec/core/OrsecServerMain.java` starts the shared headless service on HTTPS port 4178. Run the service once on the designated machine, then launch one or more module clients.
 
 ## Build and launch
 
-Install JDK 21 and Maven. Sources target Java 17. The uploaded ZIP did not contain its advertised lib/, build/ or maps/ directories; use the new Maven preparation script once to obtain the declared dependencies and populate build/classes.
+Use JDK 21 (Java 17 minimum) and Maven. Feature code remains organized in `core/src/main/features/<feature>/java/dz/orsec/core`; Maven registers those roots into the shared core artifact.
+
+### Linux
 
 ```sh
-bash BUILD-MAVEN-LINUX.sh
-bash RUN-LINUX.sh PC07
-bash RUN-LINUX.sh PC01 --presentation
+cd orsec-desktop
+./BUILD-MAVEN-LINUX.sh
+./START-ORSEC-SERVICE-LINUX.sh          # terminal on the service machine
+./RUN-LINUX.sh information-public       # another terminal; choose any module slug above
 ```
 
-Windows: run BUILD-MAVEN-WINDOWS.bat, then RUN-PC07-LOCAL.bat and RUN-PC01-LOCAL.bat. Existing launchers, role IDs, profiles and options remain available. After dependencies are installed, existing BUILD-OFFLINE-WINDOWS.bat can rebuild recursively across the feature roots. Do not reuse stale compiled classes after code changes; rebuild first. Native Windows execution was not available in the refactoring environment.
+The service prints its TLS SHA-256 fingerprint. Compare that value with the client’s first-use prompt through a separate trusted channel before pinning it. To launch the isolated presentation dataset, start both processes with `--presentation`. `RUN-LINUX.sh <module-slug> --demo` starts the fictitious exercise mode.
 
-`mvn package` remains the standard reactor build. The build-helper plugin registers eleven source roots within core; feature packages are not separate Maven modules. Maps/resources remain under core/src/main/resources/dz/orsec/core. Historical README: README-before-refactoring.md; older docs describe several assets absent from the provided archive.
+### Windows
+
+Run `BUILD-MAVEN-WINDOWS.bat`, start `START-ORSEC-SERVICE.bat` on the service machine, then launch the desired `RUN-<MODULE>.bat` client. The 14 launchers use the module slugs listed above. `START-TEACHER-DEMO.bat` starts an isolated presentation service and the Information du public client.
+
+The first administrator is bootstrapped locally against the service. Account management is in the Secrétariat général module. Assignments are stored as module codes; there is no PC/post field in the current account schema. Existing accounts are migrated when the service loads the account directory: legacy PC posts and `Mxx`/Tichy-measure assignments map to the new module codes, sessions are invalidated when a migration changes an account, and the next account-file write omits the old post field. The former PC workspaces split across modules, so migrated users may have access to multiple new module launchers.
+
+Build scripts regenerate `build/classes` from the Maven project outputs. Do not reuse stale compiled classes after source changes. Maven packaging does not run the repository’s historical main-method test suites.
+
+## Teacher presentation
+
+Run `START-TEACHER-DEMO.bat` to use a separate, fictional Tichy presentation dataset. Its menu keeps the last presentation state or resets only that isolated profile. The normal ORSEC profile is not changed. There is no preset username or password; create the first administrator during the local bootstrap, then use the Secrétariat général launcher to administer accounts and the desired module launchers to show workflows. See [`TEACHER-DEMO-GUIDE.md`](TEACHER-DEMO-GUIDE.md) for setup and a talk track.
 
 ## Development and tests
 
-Start at ../AGENTS.md, ../docs/MODULE_INDEX.md and the affected feature README. Classes retained in dz.orsec.core are grouped under core/src/main/features/<name>/java/dz/orsec/core; new infrastructure uses core/src/main/java/dz/orsec. See ../docs/DEPENDENCIES.md for dependencies and coupling limitations.
+Start at [`AGENTS.md`](AGENTS.md), [`../AGENTS.md`](../AGENTS.md), [`../docs/MODULE_INDEX.md`](../docs/MODULE_INDEX.md), and the affected feature README. `architecture.json` is the feature/module ownership manifest; check it with:
 
 ```sh
 python3 scripts/check-architecture.py
@@ -26,12 +58,12 @@ python3 scripts/run-tests.py CoreSmokeTest InfrastructureCompatibilityTest
 python3 scripts/run-tests.py
 ```
 
-Maven alone does not execute historical main-method tests. Test matrix and actual baseline/final results are in ../docs/TEST_MATRIX.md and TEST_REPORT.md. PostgreSQL integration is optional and requires the existing explicit configuration; inspect database/ and docs/DATABASE_INTEGRATION.md. The default server fallback is a binary state file; clients retain SQLite caches/queues.
+Maven alone does not execute historical main-method tests. Test matrix and recorded baseline results are in [`../docs/TEST_MATRIX.md`](../docs/TEST_MATRIX.md), [`TEST_REPORT.md`](TEST_REPORT.md), and the feature-specific reports. PostgreSQL integration is optional and requires the explicit configuration documented in [`docs/DATABASE_INTEGRATION.md`](docs/DATABASE_INTEGRATION.md). The default service state is a binary state file; clients keep per-account, per-module SQLite caches and operation queues.
 
 ## Assistant documentaire intégré
 
-L'ancien backend Python a été supprimé intentionnellement et n'est pas restauré. Le seul backend IA est ../orsec-ai, avec FastAPI, Llama, Ollama et Qdrant. Ouvrir **Assistant IA → RAG documentaire**; les questions locales, calculs, consultations de plan et simulations restent dans leurs onglets existants.
+The former standalone Python backend was removed intentionally. The optional documentary assistant is under `../orsec-ai`; it uses FastAPI, Llama, Ollama, and Qdrant. Open **Assistant IA → RAG documentaire**. Local questions, plan calculations, documentary consultations, and simulations remain in their existing tabs.
 
-Copier ai.properties.example vers ai.properties pour personnaliser l'URL locale et les délais. La valeur par défaut est http://127.0.0.1:8000. La configuration n'est lue qu'à l'ouverture du panneau; une erreur reste visible dans ce panneau et n'empêche pas le démarrage d'ORSEC. Aucun processus Python/Docker ne démarre automatiquement.
+Copy `ai.properties.example` to `ai.properties` to customize the local URL and timeouts. The default is `http://127.0.0.1:8000`. Settings are read when the panel opens; connection errors remain visible in that panel and do not prevent ORSEC from starting. No Python or Docker process starts automatically.
 
-Guide de lancement : ../docs/RAG_INTEGRATION_GUIDE.md. Résultats de ce jalon : ../docs/RAG_INTEGRATION_TEST_REPORT.md. Les rapports de refactoring précédents décrivent l'état antérieur et ne constituent pas les résultats de cette intégration.
+See [`../docs/RAG_INTEGRATION_GUIDE.md`](../docs/RAG_INTEGRATION_GUIDE.md) and [`../docs/RAG_INTEGRATION_TEST_REPORT.md`](../docs/RAG_INTEGRATION_TEST_REPORT.md). Older refactoring and Sprint 4 reports describe earlier layouts; their PC labels and archived launch commands are not current account or launcher instructions.

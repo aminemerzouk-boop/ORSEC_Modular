@@ -1,4 +1,8 @@
 @echo off
+setlocal
 cd /d "%~dp0"
-powershell -NoProfile -ExecutionPolicy Bypass -File "scripts\Launch-Orsec.ps1" -Post PC01 -Presentation
-if errorlevel 1 pause
+echo Starting the shared ORSEC service and the Secrétariat général interface.
+start "ORSEC Service" powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\Launch-Orsec-Service.ps1"
+timeout /t 3 /nobreak >nul
+call "%~dp0RUN-SECRETARIAT-GENERAL.bat"
+exit /b %errorlevel%

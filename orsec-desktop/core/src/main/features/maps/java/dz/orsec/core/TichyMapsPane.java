@@ -8,7 +8,6 @@ import dz.orsec.core.TichyGeo.Layer;
 import dz.orsec.core.TichyGeo.Point;
 import dz.orsec.core.TichyGeo.Shape;
 import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -117,7 +116,7 @@ final class TichyMapsPane extends VBox {
         FlowPane tools=row(button("+",()->map.zoom(1.35)),button("−",()->map.zoom(1/1.35)),
             button("Recentrer",map::reset),button("Zoom sur le bourg",map::focusTown),button("Opérations courantes",()->scope.setValue(null)),scope);
         Label modes=text("","hint");
-        if(ServerEngine.allowed(role,TichyGeo.FEATURE)){
+        if(canCreate(TichyGeo.FEATURE)){
             tools.getChildren().addAll(button("Tracer un objet",()->{
                 draft.clear();vertices.clear();sourceRoad=null;drawing=true;
                 modes.setText("Cliquez sur la carte pour poser les sommets, puis choisissez Enregistrer le tracé.");
@@ -126,8 +125,8 @@ final class TichyMapsPane extends VBox {
                 drawing=false;draft.clear();vertices.clear();sourceRoad=null;modes.setText("");map.render();
             }),button("Enregistrer le tracé",()->edit(null,modes)),button("Modifier l’objet",()->{
                 if(selected!=null&&selected.record()!=null&&selected.record().kind.equals(TichyGeo.FEATURE)
-                    &&(role==Role.PC01||role.name().equals(selected.record().owner)))edit(selected.record(),modes);
-                else message(window,"Objet SIG","Sélectionnez un objet de votre poste à modifier.");
+                    &&canEdit(selected.record()))edit(selected.record(),modes);
+                else message(window,"Objet SIG","Sélectionnez un objet de votre module à modifier.");
             }),button("Signaler l’état d’un axe",()->{
                 if(selected==null||selected.layer()!=Layer.ROADS||selected.shape()!=Shape.Ligne){
                     message(window,"Axe routier","Sélectionnez un tronçon de route.");return;
@@ -140,6 +139,20 @@ final class TichyMapsPane extends VBox {
         box.setPadding(new Insets(10,0,0,0));
         filters.expandedProperty().addListener((o,a,b)->updateCounts());
         return box;
+    }
+
+
+    private boolean canCreate(String kind){
+        if(client.localOnly())return ServerEngine.allowed(role,kind);
+        Record draft=Record.of("POLICY-CHECK",kind,"Autorisation",role.name(),Catalog.states(kind).get(0),"","Tichy",0,0);
+        return PermissionPolicy.canWrite(client.session(),client.createOperation(draft),client.getState());
+    }
+
+    private boolean canEdit(Record record){
+        if(record==null)return false;
+        Record current=client.getState().get(record.id);
+        if(current==null)return canCreate(record.kind);
+        return PermissionPolicy.canWrite(client.session(),client.editOperation(current,current.version),client.getState());
     }
 
     private void updateCounts(){
@@ -233,7 +246,7 @@ final class TichyMapsPane extends VBox {
         };
         code.valueProperty().addListener((o,a,b)->show.run());show.run();
         FlowPane bar=row(text("Mesure ORSEC",null),code,raster.controls());
-        if(role==Role.PC01)bar.getChildren().add(button("Ajouter une planche autorisée",()->{
+        if(client.moduleCode().equals(ModuleCatalog.GENERAL_SECRETARIAT))bar.getChildren().add(button("Ajouter une planche autorisée",()->{
             FileChooser picker=new FileChooser();picker.getExtensionFilters().add(new FileChooser.ExtensionFilter("Image JPEG ou PNG","*.jpg","*.jpeg","*.png"));
             java.io.File file=picker.showOpenDialog(window);if(file==null)return;
             TextField source=field(""),date=field(LocalDate.now().toString()),page=field(""),scale=field("");

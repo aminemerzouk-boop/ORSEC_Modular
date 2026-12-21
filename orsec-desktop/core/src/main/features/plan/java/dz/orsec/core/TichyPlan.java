@@ -72,7 +72,8 @@ final class TichyPlan {
     static Record baseMeasure(String plan, int index) {
         Seed seed = SEEDS.get(index - 1);
         return record(measureId(plan, index), MEASURE, seed.title, "EN SERVICE", seed.task)
-            .put("planId", plan).put("code", index).put("post", seed.post.name())
+            .put("planId", plan).put("code", index).put("module", ModuleCatalog.measureModule(index))
+            .put("post", seed.post.name())
             .put("organisation", seed.organisation).put("specialty", seed.skill).put("maps", seed.maps)
             .put("rules", FIRST[index-1]+"/"+FIRST[index-1]+"/"+LAST[index-1])
             .put("source", "ORSEC Tichy, fiches 02, 03, 06, 07 et 09-"+String.format("%02d", index));
@@ -90,6 +91,8 @@ final class TichyPlan {
             if(!item.f("planId").equals(layer)) continue;
             Record copy=item.copy();
             copy.id=measureId(plan.id,item.intField("code"));
+            String module=ModuleCatalog.moduleForMeasure(copy);
+            if(module!=null)copy.put("module",module);
             result.put(item.intField("code"),copy.put("planId",plan.id));
         }
         return List.copyOf(result.values());
@@ -142,7 +145,7 @@ final class TichyPlan {
     static void validate(State s, Operation op, Record r, Record old) {
         switch (r.kind) {
             case PLAN -> validatePlan(s, r, old);
-            case MEASURE -> validateMeasure(s, r);
+            case MEASURE -> validateMeasure(s, r, old);
             case DECISION -> validateDecision(s, op, r, old);
             default -> { }
         }
@@ -201,13 +204,19 @@ final class TichyPlan {
             "La transition ne modifie pas le contenu de la version.");
     }
 
-    private static void validateMeasure(State s, Record r) {
+    private static void validateMeasure(State s, Record r, Record old) {
         Record plan=require(s,r.f("planId"),PLAN);
         check(plan.status.equals(DRAFT),"Mesures modifiables dans un brouillon.");
         int code=r.intField("code");
         check(code>=1&&code<=60&&r.id.equals(measureId(plan.id,code)), "Code de mesure invalide (1 à 60).");
+        String module=ModuleCatalog.moduleForMeasure(r);
+        check(module!=null&&ModuleCatalog.isModule(module), "Affectez cette mesure à un module ORSEC.");
+        if(old!=null)check(old.f("planId").equals(r.f("planId"))&&old.intField("code")==code
+            &&module.equals(ModuleCatalog.moduleForMeasure(old)), "Version, code et module propriétaire immuables.");
+        r.put("module",module);
         check(r.f("rules").matches("[01]{10}/[01]{10}/[01]{10}"), "Matrice incomplète.");
-        check(r.f("post").matches("PC0[2-6]")&&!r.f("organisation").isBlank()&&!r.f("source").isBlank(), "Poste, organisme et source requis.");
+        check((r.f("post").isBlank()||r.f("post").matches("PC0[2-6]"))
+            &&!r.f("organisation").isBlank()&&!r.f("source").isBlank(), "Module, organisme et source requis.");
         for(int p=0;p<PHASES.size();p++) TichyExercise.requirements(r.f("needs"+p));
     }
 

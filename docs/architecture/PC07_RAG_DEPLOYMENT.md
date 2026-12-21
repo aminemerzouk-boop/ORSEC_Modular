@@ -1,14 +1,14 @@
-# Déploiement documentaire PC07 — état et protections restantes
+# Déploiement documentaire — état et protections restantes
 
 ## État de ce jalon
 
 L'intégration locale JavaFX → FastAPI est implémentée. Le client refuse les hôtes distants et les redirections HTTP. Les ports publiés par le Compose existant restent 127.0.0.1:8000 pour l'API, 127.0.0.1:11434 pour Ollama et 127.0.0.1:6333 pour Qdrant. Le bind interne 0.0.0.0 d'un conteneur n'est pas une autorisation de publier le service sur le LAN.
 
-Un poste exécutant Java et le backend peut utiliser l'assistant localement. La configuration livrée ne connecte pas automatiquement PC01–PC06 à PC07. Le service ORSEC opérationnel reste indépendant, sur ses ports et protocoles existants; il n'est pas un proxy pour le RAG.
+Un client de module qui exécute Java et le backend RAG local peut utiliser l'assistant sur la même machine. La configuration livrée n'autorise pas les autres clients de module à se connecter à une API RAG distante. Le service ORSEC partagé reste indépendant, sur ses propres ports et protocoles; il n'est pas un proxy pour le RAG.
 
-## Vérifier que PC07 peut héberger l'IA
+## Vérifier la capacité de la machine locale
 
-Le matériel disponible n'a pas été mesuré dans cet environnement. Avant de choisir PC07 comme hôte, relever RAM disponible pendant ORSEC/PostgreSQL, CPU, espace disque, tailles exactes des modèles/volumes et temps de réponse représentatifs. Tester la concurrence et l'effet de l'inférence sur les écritures/synchronisations opérationnelles. Conserver les réglages existants de contexte et de parallélisme pendant ces mesures. Aucun changement de modèle ou promesse de capacité n'est inclus dans ce jalon.
+Le matériel disponible n'a pas été mesuré dans cet environnement. Avant de choisir une machine pour exécuter ORSEC et les services RAG locaux, relever la RAM disponible pendant l'utilisation du client ORSEC, CPU, espace disque, tailles exactes des modèles/volumes et temps de réponse représentatifs. Tester la concurrence et l'effet de l'inférence sur les écritures/synchronisations opérationnelles. Conserver les réglages existants de contexte et de parallélisme pendant ces mesures. Aucun changement de modèle ou promesse de capacité n'est inclus dans ce jalon.
 
 ## Protections requises avant accès multi-postes
 
@@ -19,7 +19,7 @@ Le matériel disponible n'a pas été mesuré dans cet environnement. Avant de c
 | Chiffrement | TLS avec validation correcte des certificats, ou transport authentifié et chiffré ayant fait l'objet de tests équivalents. Aucun mode trust-all ne doit être ajouté. |
 | Réseau | Pare-feu limité aux postes autorisés; aucune publication directe d'Ollama ou Qdrant. Seule une API protégée doit être accessible. |
 | Secrets | Stockage adapté, rotation/révocation; jamais de secret dans l'URL ou les journaux de questions/réponses. |
-| Disponibilité | Limites de concurrence, débit, taille et durée; comportement clair quand PC07 ou un modèle est occupé ou hors ligne. |
+| Disponibilité | Limites de concurrence, débit, taille et durée; comportement clair quand le backend local ou un modèle est occupé ou hors ligne. |
 | Traçabilité | Événements minimaux d'accès/erreur avec politique de conservation et protection des données; éviter de journaliser intégralement les documents ou questions. |
 | Validation documentaire | Provenance réelle, version des documents, revue humaine et contrôle des instructions malveillantes présentes dans les passages. Le dossier approved n'est pas une approbation. |
 
@@ -31,6 +31,6 @@ La clé LAN partagée et les en-têtes de rôle du prototype Java ne sont pas r�
 2. Mettre en place et tester la passerelle, les identités, autorisations, certificats et règles réseau sur un environnement de test.
 3. Tester positivement et négativement les accès de chaque poste, les certificats invalides, utilisateurs non autorisés, quotas, délais et pannes.
 4. Adapter explicitement le validateur d'URL Java uniquement lorsque l'API distante est authentifiée et chiffrée; ajouter les tests de sécurité correspondants.
-5. Effectuer les tests réels PC01–PC07 et vérifier qu'aucune question documentaire ne peut modifier les dossiers opérationnels.
+5. Effectuer les tests réels sur les clients de module concernés et vérifier qu'aucune question documentaire ne peut modifier les dossiers opérationnels.
 
 **Accès LAN non activé et non validé dans cette livraison.** Aucun service, tunnel ou proxy distant n'a été créé. Les données vectorielles et opérationnelles restent séparées. L'application continue à fonctionner si le service documentaire disparaît.

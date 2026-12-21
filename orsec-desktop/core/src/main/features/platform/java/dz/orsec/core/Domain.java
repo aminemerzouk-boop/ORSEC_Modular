@@ -1,7 +1,6 @@
 package dz.orsec.core;
 
 import java.util.*;
-import java.time.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
@@ -21,7 +20,7 @@ public final class Domain {
         public static Role parse(String id){try{return Role.valueOf(id);}catch(Exception e){return PC07;}}
     }
     public static final List<String> KINDS = List.of("REPORT","EVENT","MISSION","ROAD","RESOURCE","FACILITY","SHELTER","PATIENT","PLAN","MESSAGE","ALERT","PIN","TEAM","PERSON","EVACUATION","ADMISSION","RECEIPT","EXERCISE","EXERCISE_ACK", TichyPlan.PLAN, TichyPlan.MEASURE, TichyPlan.DECISION,
-        TichyExercise.RUN, TichyExercise.CHECK, TichyExercise.REVIEW, TichyAlerts.CONTACT, TichyGeo.FEATURE, TerritoryAtlas.NOTE, ServiceRegister.KIND, CaseAssignments.KIND);
+        TichyExercise.RUN, TichyExercise.CHECK, TichyExercise.REVIEW, TichyAlerts.CONTACT, TichyGeo.FEATURE, TerritoryAtlas.NOTE, ServiceRegister.KIND, CaseAssignments.KIND, HumanitarianModule.TASK_KIND, HumanitarianModule.UPDATE_KIND, "AUDIT_CORRECTION");
     public static class Record {
         public String id="",kind="",title="",owner="",status="",detail="",location="";
         public Map<String,String> fields=new LinkedHashMap<>();
@@ -53,13 +52,17 @@ public final class Domain {
         public boolean verifyJournal(){String prev="GENESIS";long idx=0;for(Entry e:journal){if(!e.valid()||!e.previousHash.equals(prev)||e.index!=idx++)return false;prev=e.hash;}return true;}
     }
     public static class Operation {
-        public String opId=UUID.randomUUID().toString(),actor="",mode="",subject="";
+        public String opId=UUID.randomUUID().toString(),actor="",module="",mode="",subject="";
         public int baseVersion=0;
         public Record record=new Record();
         public long time=System.currentTimeMillis();
         public Operation(){}
-        public static Operation create(Role role,Record r){Operation o=new Operation();o.actor=role.name();o.mode="CREATE";o.subject=r.id;o.record=r.copy();return o;}
-        public static Operation edit(Role role,Record r,int previousVersion){Operation o=new Operation();o.actor=role.name();o.mode="EDIT";o.subject=r.id;o.record=r.copy();o.baseVersion=previousVersion;return o;}
+        /** Legacy fixture factory; ClientService replaces this identity with the selected module at its boundary. */
+        @Deprecated public static Operation create(Role role,Record r){Operation o=new Operation();o.actor=role.name();o.module=ModuleCatalog.legacyModuleFor(role);o.mode="CREATE";o.subject=r.id;o.record=r.copy();return o;}
+        /** Legacy fixture factory; ClientService replaces this identity with the selected module at its boundary. */
+        @Deprecated public static Operation edit(Role role,Record r,int previousVersion){Operation o=new Operation();o.actor=role.name();o.module=ModuleCatalog.legacyModuleFor(role);o.mode="EDIT";o.subject=r.id;o.record=r.copy();o.baseVersion=previousVersion;return o;}
+        public static Operation create(String module,Record r){Operation o=new Operation();o.module=ModuleCatalog.require(module).code();o.actor=o.module;o.mode="CREATE";o.subject=r.id;o.record=r.copy();return o;}
+        public static Operation edit(String module,Record r,int previousVersion){Operation o=new Operation();o.module=ModuleCatalog.require(module).code();o.actor=o.module;o.mode="EDIT";o.subject=r.id;o.record=r.copy();o.baseVersion=previousVersion;return o;}
     }
     public static class Result {
         public String code,detail;

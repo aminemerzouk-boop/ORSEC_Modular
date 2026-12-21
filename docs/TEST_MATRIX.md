@@ -1,20 +1,20 @@
 # Test matrix
 
-Run from orsec-desktop with a JDK 21 installation (sources target Java 17), Maven and the declared dependencies. `mvn package` compiles all eight child modules but does not discover the historical main-method tests in tests/. Use the runner below for those tests. The report records actual checks, including baseline failures.
+Run from `orsec-desktop` with a JDK 21 installation (sources target Java 17), Maven, and the declared dependencies. The Maven reactor builds `orsec-core` plus all 14 standalone module launchers; Maven does not discover the historical main-method tests in `tests/`. Use the runner below for those tests. The report records actual checks, including baseline failures.
 
 ```sh
 mvn package
 python3 scripts/check-architecture.py
 # Dependencies: use BUILD-MAVEN-LINUX.sh or BUILD-MAVEN-WINDOWS.bat first.
-python3 scripts/run-tests.py CoreSmokeTest InfrastructureCompatibilityTest
+python3 scripts/run-tests.py CoreSmokeTest InfrastructureCompatibilityTest HumanitarianModuleTest ModuleIdentityTest
 python3 scripts/run-tests.py
 # For a headless Linux host, supply a separately installed compatible Monocle JAR:
 python3 scripts/run-tests.py --monocle /absolute/path/openjfx-monocle-21.0.2.jar
 ```
 
-The runner compiles every test, executes each selected test in its own JVM/home, continues after failure and writes build/validation/results.json plus individual logs. --classpath, --javac and --java allow an external toolchain. Use a display for interactive rendering checks; Monocle exercises logic/layout but does not validate native Windows/Linux appearance. Timeouts are failures to complete, not passes.
+The runner compiles every test, executes each selected test in its own JVM/home, continues after failure and writes `build/validation/results.json` plus individual logs. `--classpath`, `--javac` and `--java` allow an external toolchain. Use a display for interactive rendering checks; Monocle exercises logic/layout but does not validate native Windows/Linux appearance. Timeouts are failures to complete, not passes.
 
-| Module | Existing relevant tests / added regression |
+| Feature / module area | Existing relevant tests / regression coverage |
 |---|---|
 | shell | CoreSmokeTest, WorkspaceFlowTest, UxRegression, CompactLayoutTest, FireFormLayoutTest, FirePresentationTest, DemoChoiceTest |
 | plan | TichySprint6Test, TichySprint6UiTest, TichyUpgradeTest, RevisionWorkflowTest |
@@ -25,12 +25,12 @@ The runner compiles every test, executes each selected test in its own JVM/home,
 | maps | MapIntegrationTest, TichySprint6Test, TichyUpgradeTest |
 | simulation | SimulationFixTest, SimulationFixUiTest, Sprint4IntegrationTest, Sprint4RulesTest, Sprint4UiTest, TichySprint6Test |
 | assistant | TichySprint6Test, RagClientIntegrationTest, RagAssistantUiTest, DatabaseIntegrationTest (disposable DB only) |
-| registry | Sprint7WorkshopTest, RevisionWorkflowTest |
-| platform | InfrastructureCompatibilityTest, CoreSmokeTest, Sprint4IntegrationTest, DatabaseIntegrationTest (disposable DB only) |
-| workstations | InfrastructureCompatibilityTest loads all seven launcher classes; manually open PC01–PC07 and verify role navigation after preparing runtime dependencies. |
-| RAG | Added tests/test_contract.py: 15 offline API/provenance/retrieval checks with all service HTTP mocked. Existing app/fiche_test.py is a manual service utility, including write commands; not a safe unittest suite. |
+| registry | Sprint7WorkshopTest, RevisionWorkflowTest, ModuleIdentityTest |
+| platform / authorization | InfrastructureCompatibilityTest, CoreSmokeTest, HumanitarianModuleTest, ModuleIdentityTest, Sprint4IntegrationTest, DatabaseIntegrationTest (disposable DB only) |
+| module launch matrix | `InfrastructureCompatibilityTest` and `scripts/check-architecture.py` verify launcher/backend registration; manually open all 14 module launchers against the shared service after preparing runtime dependencies. |
+| RAG | `orsec-ai/backend/tests/test_contract.py` contains offline API/provenance/retrieval checks with service HTTP mocked. Existing app/fiche_test.py is a manual service utility, including write commands; not a safe unittest suite. |
 
-PostgreSQL: DatabaseIntegrationTest contains database writes and connection assumptions; inspect it first, prepare a disposable compatible instance, then explicitly opt in with --allow-database-tests. Never point it at operational data. SQL smoke scripts are also operator-run, not automatic.
+PostgreSQL: `DatabaseIntegrationTest` contains database writes and connection assumptions; inspect it first, prepare a disposable compatible instance, then explicitly opt in with `--allow-database-tests`. Never point it at operational data. SQL smoke scripts are also operator-run, not automatic.
 
 RAG independent environment:
 
@@ -44,10 +44,10 @@ python -m compileall -q backend/app tests
 docker compose -f compose.yaml -f compose.rag.yaml config --quiet
 ```
 
-PowerShell uses `$env:PYTHONPATH='backend'` before `python -m unittest discover -s tests -v`. Docker config/live tests require Docker; models, images, documents and volumes are separate dependencies. Offline tests do not prove retrieval quality or live generation. See TEST_REPORT.md for executed outcomes and exclusions.
+PowerShell uses `$env:PYTHONPATH='backend'` before `python -m unittest discover -s tests -v`. Docker config/live tests require Docker; models, images, documents and volumes are separate dependencies. Offline tests do not prove retrieval quality or live generation. See `TEST_REPORT.md` for executed outcomes and exclusions.
 
-## Jalon courant : intégration RAG
+## Current module migration
 
-Les tests Java RagClientIntegrationTest et RagAssistantUiTest utilisent un serveur HTTP local simulé et le véritable adaptateur Java. Le second vérifie les contrôles JavaFX, les références/extraits, la conservation de l'historique, l'absence de blocage du thread JavaFX et la navigation Assistant IA pour les sept rôles. L'ancien test de transport expérimental a été remplacé.
+`HumanitarianModuleTest` verifies the 14-module catalog, Solidarity routing, module-based write checks, and migration of legacy post/measure account data into module-only account assignments. `ModuleIdentityTest` verifies the 13 plan-measure mappings, module-scoped measure and service-register authorization, canonical and historical plan audiences/field keys, module-owned inventory filtering, and numeric legacy-record compatibility. `RevisionWorkflowTest` covers canonical module identities through the revision workflow; `Sprint7WorkshopTest` retains legacy numeric decision fields as a compatibility case. `scripts/check-architecture.py` verifies each standalone module project, launcher, backend adapter, registration, and build/launch entry points. These structural checks do not replace Java compilation or interactive UI verification.
 
-Commande ciblée : `python scripts/run-tests.py RagClientIntegrationTest RagAssistantUiTest`. Sans affichage, ajouter `--monocle /chemin/openjfx-monocle-21.0.2.jar`. Le rapport courant est RAG_INTEGRATION_TEST_REPORT.md; TEST_REPORT.md est le résultat historique du refactoring précédent.
+The older RAG integration tests and reports describe the earlier seven-workstation topology. Update those historical results only when a test is rerun; do not present the recorded PC01–PC07 baselines as verification of the current module launchers. The Sprint 4 guides and screenshots under `orsec-desktop/docs` are likewise archived scenario history; their PC labels and former launcher commands are not current account or launch instructions. The current RAG transport remains local and documentary-only.

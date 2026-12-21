@@ -330,7 +330,7 @@ final class TichyAssistantPane extends VBox {
 
     private void commit(Record r,Record old){
         TichyPlan.check(!r.title.isBlank(),"Indiquez un intitulé.");
-        String error=ServerEngine.validateDraft(client.getState(),role,r,old==null);
+        String error=ServerEngine.validateDraft(client.getState(),client,r,old==null);
         TichyPlan.check(error.isBlank(),error);
         save(client,role,r,old,changed);
     }

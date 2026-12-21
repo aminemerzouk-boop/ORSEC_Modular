@@ -1,4 +1,19 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
-<modelVersion>4.0.0</modelVersion><groupId>dz.orsec.sprint3</groupId><artifactId>orsec-multiposte</artifactId><version>6.0.0-SNAPSHOT</version><packaging>pom</packaging>
+<modelVersion>4.0.0</modelVersion><groupId>dz.orsec.sprint3</groupId><artifactId>orsec-modular</artifactId><version>7.0.0-SNAPSHOT</version><packaging>pom</packaging>
 <properties><maven.compiler.release>17</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding><javafx.version>21.0.2</javafx.version></properties>
-<modules><module>core</module><module>pc01</module><module>pc02</module><module>pc03</module><module>pc04</module><module>pc05</module><module>pc06</module><module>pc07</module></modules></project>
+<modules><module>core</module>
+<module>module-secours-evacuation</module>
+<module>module-securite-publique</module>
+<module>module-sante-salubrite</module>
+<module>module-information-public</module>
+<module>module-solidarite-ravitaillement</module>
+<module>module-energie</module>
+<module>module-hebergement-provisoire</module>
+<module>module-travaux-publics</module>
+<module>module-eau-potable</module>
+<module>module-equipements-materiels</module>
+<module>module-liaison-telecommunications</module>
+<module>module-transport</module>
+<module>module-expertise-bilan</module>
+<module>module-secretariat-general</module>
+</modules></project>

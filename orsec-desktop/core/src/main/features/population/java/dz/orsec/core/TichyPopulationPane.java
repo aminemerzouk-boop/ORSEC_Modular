@@ -24,22 +24,23 @@ final class TichyPopulationPane extends VBox {
         this.client=client;
         events.setPromptText("Choisir un événement Tichy");sites.setPromptText("Choisir un établissement ou un centre");
         var actions=row(button("Dossiers victimes",()->go.accept("Victimes")),button("Missions d’accueil / admission",()->go.accept("Missions")));
-        if(ServerEngine.allowed(role,"PATIENT"))actions.getChildren().add(button("Inscrire une victime",()->{
+        if(canCreate("PATIENT"))actions.getChildren().add(button("Inscrire une victime",()->{
             if(events.getValue()==null) message(window,"Victimes","Sélectionnez un événement.");
             else create.accept("PATIENT",events.getValue());
         }));
-        if(ServerEngine.allowed(role,"EVACUATION"))actions.getChildren().add(button("Préparer une évacuation",()->{
+        if(canCreate("EVACUATION"))actions.getChildren().add(button("Préparer une évacuation",()->{
             if(events.getValue()==null) message(window,"Évacuation","Sélectionnez un événement.");
             else create.accept("EVACUATION",events.getValue());
         }));
         var locations=row(sites,button("Ouvrir la fiche",()->{if(sites.getValue()!=null)open.accept(sites.getValue());}));
-        if(ServerEngine.allowed(role,"SHELTER"))locations.getChildren().add(button("Nouveau centre d’accueil",()->create.accept("SHELTER",events.getValue())));
-        if(ServerEngine.allowed(role,"FACILITY"))locations.getChildren().add(button("Nouvel établissement de santé",()->create.accept("FACILITY",events.getValue())));
-        if(role==Role.PC01||role==Role.PC04||role==Role.PC06)locations.getChildren().add(button("Vérifier la capacité",()->{
-            Record site=sites.getValue();
-            if(site!=null&&(role==Role.PC01||role.name().equals(site.owner)))verify(window,client,role,site,changed);
-            else message(window,"Vérification","Choisissez une fiche relevant de votre poste.");
-        }));
+        if(canCreate("SHELTER"))locations.getChildren().add(button("Nouveau centre d’accueil",()->create.accept("SHELTER",events.getValue())));
+        if(canCreate("FACILITY"))locations.getChildren().add(button("Nouvel établissement de santé",()->create.accept("FACILITY",events.getValue())));
+        if(client.getState().records.values().stream().filter(r->Set.of("FACILITY","SHELTER").contains(r.kind)).anyMatch(this::canEdit))
+            locations.getChildren().add(button("Vérifier la capacité",()->{
+                Record site=sites.getValue();
+                if(site!=null&&canEdit(site))verify(window,client,role,site,changed);
+                else message(window,"Vérification","Choisissez une fiche relevant de votre module.");
+            }));
         TabPane tabs=new TabPane(tab("Victimes et orientation",victims),tab("Soins et triage",medical),
             tab("Hébergement",shelters),tab("Évacuations",evacuations));
         getChildren().add(page("Parcours population · Tichy","Suivre les dossiers anonymisés, les admissions, les ordres d’évacuation et les places utilisables.",
@@ -74,6 +75,21 @@ final class TichyPopulationPane extends VBox {
             return r.title+" · "+r.status+" · "+r.number+"/"+r.capacity+" arrivées · "+(site==null?r.f("shelterId"):site.title)
                 +"\n  Ordre "+r.f("orderRef")+" · Rassemblement "+r.f("gathering")+" · Itinéraire "+r.f("route")+" · Transport "+r.f("transport");
         }));
+    }
+
+
+    private boolean canCreate(String kind){
+        if(client.localOnly())return ServerEngine.allowed(client.role(),kind);
+        if(!Domain.KINDS.contains(kind))return false;
+        Record draft=Record.of("POLICY-CHECK",kind,"Autorisation",client.role().name(),Catalog.states(kind).get(0),"","Tichy",0,0);
+        return PermissionPolicy.canWrite(client.session(),client.createOperation(draft),client.getState());
+    }
+
+    private boolean canEdit(Record record){
+        if(record==null)return false;
+        Record existing=client.getState().get(record.id);
+        if(existing==null)return canCreate(record.kind);
+        return PermissionPolicy.canWrite(client.session(),client.editOperation(existing,existing.version),client.getState());
     }
 
     private static List<Record> centres(State state,String kind,String scope){

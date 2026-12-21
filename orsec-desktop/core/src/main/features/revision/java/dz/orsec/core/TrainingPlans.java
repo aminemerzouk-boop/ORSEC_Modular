@@ -19,8 +19,8 @@ final class TrainingPlans {
         Record campaign=s.get("DEMO-SG-TICHY");if(campaign==null||!TichyPlan.DRAFT.equals(campaign.status)||!campaign.f("edition").startsWith("Exercice fictif")||!campaign.f("compiled").isBlank())return false;
         boolean changed=false;
         if(campaign.f("reason").isBlank()&&campaign.version==1){campaign.put("reason","Examiner l’objection du conducteur sanitaire.").put("scope","Commune de Tichy · exercice fictif").put("due",java.time.LocalDate.now().plusDays(2));campaign.version++;changed=true;}
-        for(int i=1;i<=13;i++){String c=Integer.toString(i);String id="DEMO-REG-"+i;
-            if(s.get(id)==null){Record r=Record.of(id,ServiceRegister.KIND,Portal.service(c).register()+" (exercice)",RevisionFlow.post(c).name(),"Déclaré","Fiche initiale pédagogique","Tichy",0,0).put("module",c).put("first",property(i,0)).put("second",property(i,1)).put("source","Atelier pédagogique");s.records.put(id,r);changed=true;}}
+        for(int i=1;i<=13;i++){String module=ModuleCatalog.measureModule(i);String id="DEMO-REG-"+i;
+            if(s.get(id)==null){Record r=Record.of(id,ServiceRegister.KIND,Portal.service(module).register()+" (exercice)",ModuleCatalog.executionContext(module).name(),"Déclaré","Fiche initiale pédagogique","Tichy",0,0).put("module",module).put("first",property(i,0)).put("second",property(i,1)).put("source","Atelier pédagogique");s.records.put(id,r);changed=true;}}
         Record health=s.get("DEMO-FICHE-3");if(health!=null&&health.version==1&&health.f("routeA").isBlank()&&PlanWorkshop.last(PlanWorkshop.history(s,campaign),PlanWorkshop.MINUTES,"")==null){
             health.put("routeA",TerritoryData.load(TerritoryData.TICHY.get(1)).join().get(0).key);health.version++;changed=true;}return changed;
     }
@@ -37,23 +37,34 @@ final class TrainingPlans {
                 .put("reason","Tester la coordination des 13 services pour "+c.name).put("scope","Tichy · exercice sur table").put("due","2026-11-25")
                 .put("procedure0",c.signal).put("procedure1",c.phase2).put("procedure2",c.recovery).put("logistics","Registre au "+c.refuge+" (exercice). Le magasinier inscrit les entrées, sorties et besoins résiduels.");
             s.records.put(id,p);int i=0;
-            for(Record module:PlanWorkshop.modules(s,p)){
-                String code=module.f("code");Role post=RevisionFlow.post(code);
-                Record f=PlanWorkshop.message(p,post,PlanWorkshop.SHEET,code,"PC01",c.work[i]);f.id=id+"-F"+code;
-                f.put("inventory",KIT[i]+" · inventaire d’exercice").put("means",KIT[i]).put("team","Unité "+c.id+"-"+code).put("trigger",c.signal).put("authority","Coordination de l’exercice")
-                    .put("call","Permanence "+module.f("organisation")).put("assembly",c.refuge).put("destination","Secrétariat général, main courante "+id)
+            for(Record measure:PlanWorkshop.modules(s,p)){
+                String measureNumber=measure.f("code"),module=ModuleCatalog.moduleForMeasure(measure);
+                Role actor=ModuleCatalog.executionContext(module);
+                Record f=PlanWorkshop.message(p,actor,PlanWorkshop.SHEET,module,ModuleCatalog.GENERAL_SECRETARIAT,c.work[i]);f.id=id+"-F"+measureNumber;
+                f.put("inventory",KIT[i]+" · inventaire d’exercice").put("means",KIT[i]).put("team","Unité "+c.id+"-"+measureNumber).put("trigger",c.signal).put("authority","Coordination de l’exercice")
+                    .put("call","Permanence "+measure.f("organisation")).put("assembly",c.refuge).put("destination","Secrétariat général, main courante "+id)
                     .put("fallback","Signaler l’indisponibilité au coordinateur et demander l’appui du suppléant avant la nouvelle affectation.")
-                    .put("evidence","Registre fictif "+id+"-INV-"+code).put("checkDate","2026-11-24").put("specific1",SPEC[i][0]).put("specific2",SPEC[i][1]);
-                for(int j=0;j<3;j++)f.put("lead"+j,"Chef d’unité "+c.id+"-"+code+" (fictif)").put("deputy"+j,"Adjoint "+c.id+"-"+code+" (fictif)")
-                    .put("contact"+j,"Indicatif d’exercice M"+code).put("procedure"+j,j==0?c.work[i]:j==1?"Vérifier le résultat et les moyens restants pour la tâche suivante. "+c.work[i]:"Clore la fiche du module, restituer les moyens et joindre le bilan. "+c.recovery);
-                if(code.equals("3"))f.put("routeA",a.key).put("objection","Accessibilité du passage initial contestée dans le scénario.").put("alternative",b.key);
+                    .put("evidence","Registre fictif "+id+"-INV-"+measureNumber).put("checkDate","2026-11-24").put("specific1",SPEC[i][0]).put("specific2",SPEC[i][1]);
+                for(int j=0;j<3;j++)f.put("lead"+j,"Chef d’unité "+c.id+"-"+measureNumber+" (fictif)").put("deputy"+j,"Adjoint "+c.id+"-"+measureNumber+" (fictif)")
+                    .put("contact"+j,"Indicatif d’exercice "+module).put("procedure"+j,j==0?c.work[i]:j==1?"Vérifier le résultat et les moyens restants pour la tâche suivante. "+c.work[i]:"Clore la fiche du module, restituer les moyens et joindre le bilan. "+c.recovery);
+                if(ModuleCatalog.HEALTH.equals(module))f.put("routeA",a.key).put("objection","Accessibilité du passage initial contestée dans le scénario.").put("alternative",b.key);
                 s.records.put(f.id,f);i++;
             }
-            Record meet=PlanWorkshop.message(p,Role.PC01,PlanWorkshop.MEETING,"",PlanWorkshop.ALL,"Examiner le passage et le maintien de la capacité d’accueil.").put("date","2026-11-24T09:00");meet.id=id+"-REUNION";s.records.put(meet.id,meet);
-            Record pv=PlanWorkshop.message(p,Role.PC01,PlanWorkshop.MINUTES,"",PlanWorkshop.ALL,"Tester le tronçon B et faire confirmer l’accès par les deux services.")
-                .put("attendees","SG et représentants des 13 modules (fictifs)").put("meeting",meet.id).put("routeA",a.key).put("routeB",b.key).put("sheet3",id+"-F3").put("decision3","Retenir B sous réserve des deux reconnaissances.").put("reason","Objection du conducteur au trajet A.").put("expected","Deux constats indépendants.");pv.id=id+"-PV";s.records.put(pv.id,pv);
-            Record choice=PlanWorkshop.message(p,Role.PC01,RevisionFlow.FINAL,"",PlanWorkshop.ALL,"B retenu pour cet exercice sur table uniquement.").put("parent",pv.id).put("routeB",b.key).put("fallback","Suspendre la rotation et solliciter un nouvel accès auprès de Travaux publics.");
-            for(String code:List.of("3","8")){Record f=PlanWorkshop.message(p,RevisionFlow.post(code),RevisionFlow.PROOF,code,"PC01","Constat simulé consigné pour le scénario "+c.name).put("parent",pv.id).put("routeB",b.key).put("author","Responsable fictif M"+code).put("source",id+"-CONSTAT-"+code).put("day","2026-11-24").put("result","Confirmé");f.id=id+"-V"+code;s.records.put(f.id,f);choice.put("proof"+code,f.id);}
+            Role command=ModuleCatalog.executionContext(ModuleCatalog.GENERAL_SECRETARIAT);
+            Record meet=PlanWorkshop.message(p,command,PlanWorkshop.MEETING,"",PlanWorkshop.ALL,"Examiner le passage et le maintien de la capacité d’accueil.").put("date","2026-11-24T09:00");meet.id=id+"-REUNION";s.records.put(meet.id,meet);
+            Record pv=PlanWorkshop.message(p,command,PlanWorkshop.MINUTES,"",PlanWorkshop.ALL,"Tester le tronçon B et faire confirmer l’accès par les deux services.")
+                .put("attendees","SG et représentants des 13 modules (fictifs)").put("meeting",meet.id).put("routeA",a.key).put("routeB",b.key)
+                .put(PlanWorkshop.moduleField("sheet",ModuleCatalog.HEALTH),id+"-F3")
+                .put(PlanWorkshop.moduleField("decision",ModuleCatalog.HEALTH),"Retenir B sous réserve des deux reconnaissances.")
+                .put("reason","Objection du conducteur au trajet A.").put("expected","Deux constats indépendants.");pv.id=id+"-PV";s.records.put(pv.id,pv);
+            Record choice=PlanWorkshop.message(p,command,RevisionFlow.FINAL,"",PlanWorkshop.ALL,"B retenu pour cet exercice sur table uniquement.").put("parent",pv.id).put("routeB",b.key).put("fallback","Suspendre la rotation et solliciter un nouvel accès auprès de Travaux publics.");
+            String proofRecipients=String.join(",",ModuleCatalog.GENERAL_SECRETARIAT,RevisionFlow.ROUTE_PROOF_MODULES.get(0),RevisionFlow.ROUTE_PROOF_MODULES.get(1));
+            for(String module:RevisionFlow.ROUTE_PROOF_MODULES){String measureNumber=Integer.toString(ModuleCatalog.measureIndex(module));
+                Role actor=ModuleCatalog.executionContext(module);
+                Record f=PlanWorkshop.message(p,actor,RevisionFlow.PROOF,module,proofRecipients,"Constat simulé consigné pour le scénario "+c.name)
+                    .put("parent",pv.id).put("routeB",b.key).put("author","Responsable fictif "+ModuleCatalog.label(module))
+                    .put("source",id+"-CONSTAT-"+module).put("day","2026-11-24").put("result","Confirmé");
+                f.id=id+"-V"+measureNumber;s.records.put(f.id,f);choice.put(PlanWorkshop.moduleField("proof",module),f.id);}
             choice.id=id+"-ARBITRAGE";s.records.put(choice.id,choice);
             p.put("compiled",PlanWorkshop.signature(s,p));PlanWorkshop.compile(s,p,null,1);
             String[] materials={"Radio=2","Protection=2","Ambulance=1;Matériel médical=2","Radio=1","Nourriture=30","Groupe électrogène=1","Lit=24","Véhicule=1","Eau=1","Protection=2","Radio=3","Bus=2","Radio=1"};

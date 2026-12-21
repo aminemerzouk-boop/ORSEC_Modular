@@ -1,3 +1,5 @@
+> **Archive historique pré-modularisation.** Ce guide décrit l’ancienne topologie PC01–PC07; ses lanceurs ont été retirés et ses consignes de démarrage ne sont plus exécutables. Pour la version actuelle, voir [`../README.md`](../README.md) et [`../../docs/MODULE_INDEX.md`](../../docs/MODULE_INDEX.md). Les scénarios et résultats ci-dessous restent des références historiques.
+>
 > Correctifs du 4 novembre : lire [CORRECTIFS_SIMULATION.md](CORRECTIFS_SIMULATION.md). Validation serveur des étapes, saut PC07, contraste, filtres et carte.
 
 # ORSEC Sprint 4.0 — Communication et exercices partagés

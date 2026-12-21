@@ -1,5 +1,7 @@
 # Carte Tichy — fichiers à intégrer
 
+> Archive d’intégration antérieure à la modularisation. Le patch et les lanceurs `RUN-PCxx` mentionnés ci-dessous ne sont pas des instructions pour la branche actuelle. Le code de cette branche et ses lanceurs de module sont déjà définis dans [`../architecture.json`](../architecture.json); voir aussi [`../README.md`](../README.md).
+
 **À transmettre : `deliverables/tichy-map-integration.zip` uniquement (~4 Mo).**
 Le composant est déjà branché dans **Carte SIG** et le navigateur **Routes OSM** de cette branche.
 

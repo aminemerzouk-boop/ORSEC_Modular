@@ -215,7 +215,8 @@ final class TichyPlanPane extends VBox {
     private void configureMeasures(){
         col("N°",r->r.f("code"),44);
         col("Mesure",r->r.title,245);
-        col("Poste",r->r.f("post"),65);
+        col("Module ORSEC",r->ModuleCatalog.label(ModuleCatalog.moduleForMeasure(r)),175);
+        col("Poste historique",r->r.f("post"),95);
         col("Organisme",r->r.f("organisation"),190);
         col("Sélection",r->r.status.equals("EN SERVICE")&&(mode.getValue().equals(TichyPlan.FULL)||r.f("rules").split("/")[TichyPlan.PHASES.indexOf(phase.getValue())].charAt(TichyPlan.HAZARDS.indexOf(hazard.getValue()))=='1')?"Proposée":"Hors sélection",103);
         measures.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
@@ -365,6 +366,15 @@ final class TichyPlanPane extends VBox {
         Record old=client.getState().get(r.id);
         TextField title=field(r.title),org=field(r.f("organisation")),source=field(r.f("source")),maps=field(r.f("maps"));
         TextArea tasks=area(r.detail,3);
+        List<String> measureModules=ModuleCatalog.modules().stream().map(ModuleCatalog.Module::code)
+            .filter(code->!code.equals(ModuleCatalog.GENERAL_SECRETARIAT)).toList();
+        String moduleCode=Objects.toString(ModuleCatalog.moduleForMeasure(r),ModuleCatalog.PUBLIC_WORKS);
+        ComboBox<String> module=combo(measureModules,moduleCode);
+        module.setConverter(new javafx.util.StringConverter<>(){
+            @Override public String toString(String code){return code==null?"":ModuleCatalog.label(code);}
+            @Override public String fromString(String label){return measureModules.stream()
+                .filter(code->ModuleCatalog.label(code).equals(label)).findFirst().orElse(null);}
+        });
         ComboBox<String> post=combo(List.of("PC02","PC03","PC04","PC05","PC06"),r.f("post").isBlank()?"PC06":r.f("post"));
         ComboBox<String> skill=combo(List.of("Sauvetage","Sécurité","Médical","Travaux","Logistique","Polyvalente"),r.f("specialty"));
         ComboBox<String> status=combo(List.of("EN SERVICE","RETIRÉE"),r.status);
@@ -396,7 +406,8 @@ final class TichyPlanPane extends VBox {
         for(TabPane pane:List.of(contacts,resources,applicability))pane.getSelectionModel().select(phaseIndex);
         TabPane sections=new TabPane(
             tab("Organisation",formFields(List.of(group("Intitulé",title),group("Organisme responsable",org),
-                row(group("Relais logiciel",post),group("Spécialité",skill),group("Statut",status)),
+                row(group("Module ORSEC propriétaire",module),group("Contexte opérationnel historique",post)),
+                row(group("Spécialité",skill),group("Statut",status)),
                 group("Missions et chaîne opérationnelle",tasks)))),
             tab("Responsables",contacts),
             tab("Moyens et cartes",formFields(List.of(group("Source des exigences",source),group("Cartes associées",maps),resources))),
@@ -406,7 +417,8 @@ final class TichyPlanPane extends VBox {
             .show("Enregistrer la mesure",()->{
                 r.title=title.getText().trim();r.detail=tasks.getText();r.status=status.getValue();
                 r.put("organisation",org.getText()).put("source",source.getText()).put("maps",maps.getText())
-                    .put("post",post.getValue()).put("specialty",Objects.toString(skill.getValue(),""));
+                    .put("module",module.getValue()).put("post",post.getValue())
+                    .put("specialty",Objects.toString(skill.getValue(),""));
                 List<String> masks=new ArrayList<>();
                 for(int i=0;i<matrix.size();i++){
                     StringBuilder mask=new StringBuilder();for(CheckBox c:matrix.get(i))mask.append(c.isSelected()?'1':'0');
@@ -489,9 +501,9 @@ final class TichyPlanPane extends VBox {
     private void commit(Record r,Record old){
         TichyPlan.check(!r.title.isBlank(),"Indiquez un intitulé.");
         State s=client.getState();
-        String error=ServerEngine.validateDraft(s,role,r,old==null);
+        String error=ServerEngine.validateDraft(s,client,r,old==null);
         TichyPlan.check(error.isBlank(),error);
-        Operation op=old==null?Operation.create(role,r):Operation.edit(role,r,old.version);
+        Operation op=old==null?client.createOperation(r):client.editOperation(r,old.version);
         TichyPlan.validate(s,op,r,old);
         op.record=r.copy();
         client.perform(op);changed.run();

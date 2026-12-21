@@ -1,5 +1,5 @@
 package dz.orsec.core;
-import dz.orsec.core.Domain.Role;import javafx.scene.*;import javafx.scene.control.*;import javafx.scene.layout.*;import javafx.scene.paint.Color;import javafx.stage.*;import java.nio.file.*;import java.util.*;import java.io.*;import java.util.function.*;import javafx.scene.image.*;
+import dz.orsec.core.Domain.Role;import javafx.scene.*;import javafx.scene.control.*;import javafx.scene.layout.*;import javafx.scene.paint.Color;import javafx.stage.*;import java.nio.file.*;import java.util.*;import java.io.*;import javafx.scene.image.*;
 /** Machine-local appearance preferences for each workstation; never synchronized as operational data. */
 public final class Appearance {
  private static Path dir(){return Path.of(System.getProperty("user.home"),".orsec-appearance-v4");}

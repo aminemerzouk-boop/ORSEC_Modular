@@ -1,5 +1,7 @@
 # Correctifs de simulation — 4 novembre 2026
 
+> Archive historique du prototype PC01–PC07. Ces procédures ne décrivent pas les clients et comptes actuels; leurs anciens lanceurs ont été retirés. Pour le démarrage actuel, voir [`../README.md`](../README.md) et [`../../docs/MODULE_INDEX.md`](../../docs/MODULE_INDEX.md).
+
 ## Mise à jour sans perdre la session
 Fermer toutes les fenêtres ORSEC sur les sept postes, puis extraire cette archive dans un nouveau dossier et utiliser cette version sur chaque poste. Ne pas lancer les scripts de réinitialisation. Les profils et la session sont conservés dans le dossier utilisateur Windows; le serveur PC07 retrouve ses données à son démarrage. Garder la même machine serveur et le même profil DEMO. Reconnecter manuellement les postes qui étaient en coupure simulée.
 
