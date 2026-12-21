@@ -10,7 +10,7 @@ public final class DesktopApp extends Application {
  public static void launchModule(String moduleCode,String[] args){launchModule=ModuleCatalog.require(moduleCode).code();Application.launch(DesktopApp.class,args);}
  private Stage stage;private Role role;private ModuleCatalog.Module module;private dz.orsec.modules.ModuleBackend moduleBackend;private ClientService client;private ScheduledExecutorService ticker;
  private String section="Tableau de bord",serverIp="127.0.0.1";private static final int SERVER_PORT=4178;
- private final Label exerciseTitle=new Label(),exerciseTask=new Label();private final ProgressBar exerciseProgress=new ProgressBar();private final FlowPane exerciseActors=new FlowPane(6,4);
+ private final Label exerciseTitle=new Label();private final ProgressBar exerciseProgress=new ProgressBar();
  private BorderPane shell;private Label connectivity,notifications;private Runnable pageRefresh=()->{};
  private final Map<String,Button> nav=new HashMap<>();private boolean syncing=false;private int session=0;
  @Override public void start(Stage s){Locale.setDefault(Locale.FRANCE);module=ModuleCatalog.require(launchModule);role=module.executionContext();moduleBackend=dz.orsec.modules.ModuleBackendRegistry.require(module.code());stage=s;s.setTitle("ORSEC · "+module.label());var bounds=UiKit.screen(s);s.setMinWidth(720);s.setMinHeight(480);s.setWidth(Math.min(1440,bounds.getWidth()));s.setHeight(Math.min(900,bounds.getHeight()));s.setOnCloseRequest(e->{session++;ragSession.close();if(client!=null)client.logout();if(ticker!=null)ticker.shutdownNow();});showLanding();s.setMaximized(true);s.show();s.widthProperty().addListener((o,a,b)->responsive());s.heightProperty().addListener((o,a,b)->responsive());responsive();}
@@ -180,9 +180,9 @@ public final class DesktopApp extends Application {
   shell=new BorderPane();shell.getStyleClass().addAll("app-shell","module-shell","module-"+module.code());nav.clear();
   HBox chrome=row(Portal.icon("shield",24),label("ORSEC","window-mark"),label(account.displayName()+" · "+account.profile().label()+" · "+module.label(),"workspace-name"));
   Region stretch=new Region();HBox.setHgrow(stretch,Priority.ALWAYS);chrome.getChildren().addAll(stretch,button("Déconnexion",this::showLanding));chrome.getStyleClass().add("chrome");
-  notifications=label("","notice");exerciseProgress.setPrefWidth(96);exerciseTitle.getStyleClass().add("eyebrow");exerciseTask.setWrapText(true);
-  HBox exerciseBanner=row(exerciseTitle,exerciseProgress,button("Consignes",()->showSection("Simulation")));exerciseBanner.setId("exercise-banner");
-  if(AppPaths.fire())exerciseBanner.getChildren().add(exerciseActors);exerciseBanner.setVisible(false);exerciseBanner.setManaged(false);shell.setTop(new VBox(chrome,exerciseBanner));
+  notifications=label("","notice");exerciseProgress.setPrefWidth(96);exerciseTitle.getStyleClass().add("eyebrow");exerciseTitle.setWrapText(false);exerciseTitle.setMinWidth(0);exerciseTitle.setMaxWidth(Double.MAX_VALUE);HBox.setHgrow(exerciseTitle,Priority.ALWAYS);
+  HBox exerciseBanner=row(exerciseTitle,exerciseProgress,button("Consignes",()->showSection("Simulation")));exerciseBanner.getStyleClass().add("exercise-banner");exerciseBanner.setId("exercise-banner");
+  exerciseBanner.setVisible(false);exerciseBanner.setManaged(false);shell.setTop(new VBox(chrome,exerciseBanner));
   LinkedHashSet<String> selectedPages=new LinkedHashSet<>();
   for(String page:module.pages())if(ModuleCatalog.canOpenPage(account,page))selectedPages.add(page);
   if(ModuleCatalog.measureIndex(module.code())>0&&ModuleCatalog.canOpenPage(account,"Mon service"))selectedPages.add("Mon service");
@@ -205,13 +205,10 @@ public final class DesktopApp extends Application {
  private void refresh(){if(shell==null)return;connectivity.setText(client.status());connectivity.getStyleClass().removeAll("offline","online");connectivity.getStyleClass().add(client.connected()?"online":"offline");State s=current();updateExerciseBanner(s);long alerts=s.byKind("ALERT").stream().filter(a->a.status.equals("ACTIVE")&&addressed(a)).count();long reports=s.byKind("REPORT").stream().filter(a->a.status.equals("NON_VÉRIFIÉ")).count();long care=s.byKind("PATIENT").stream().filter(v->Catalog.needsDestination(s,v,"FACILITY")||Catalog.needsDestination(s,v,"SHELTER")).count();long received=s.byKind("MISSION").stream().filter(m->!m.f("report").isBlank()).count();notifications.setText((module.code().equals(ModuleCatalog.GENERAL_SECRETARIAT)?received+" compte(s) rendu(s) reçu(s) · "+care+" personne(s) à orienter · ":"")+alerts+" alerte(s) active(s)   ·   "+reports+" signalement(s) à vérifier   ·   "+client.queued()+" opération(s) locale(s) en attente"+(client.conflicts().isEmpty()?"":"   ·   Conflit à examiner dans Synchronisation"));pageRefresh.run();}
  private void updateExerciseBanner(State s){
   Record x=Exercise.current(s);Node banner=shell.lookup("#exercise-banner");banner.setVisible(x!=null);banner.setManaged(x!=null);if(x==null)return;
-  boolean active=Set.of("ACTIVE","PAUSE").contains(x.status);DemoMode.set(active);Exercise.actorBadges(exerciseActors,s);
+  boolean active=Set.of("ACTIVE","PAUSE").contains(x.status);DemoMode.set(active);
   int count=Exercise.stepCount(x);exerciseTitle.setText(x.title+" · "+x.status+" · "+(x.number+1)+"/"+count+" · "+Exercise.stepTitle(x));
+  exerciseTitle.setTooltip(new Tooltip(Exercise.instruction(x)));
   exerciseProgress.setProgress(x.status.equals("TERMINÉ")?1:(double)x.number/count);
-  List<String> participants=Exercise.participantModules(x);boolean mine=participants.contains(module.code());
-  boolean facilitator=!Exercise.custom(x)&&module.code().equals(ModuleCatalog.EXPERTISE)&&!mine;
-  String who=facilitator?"FACILITATION · ":mine?"À VOUS · ":"Modules attendus "+String.join(", ",participants.stream().map(ModuleCatalog::label).toList())+" · ";
-  exerciseTask.setText((client.connected()?"":"HORS LIGNE — dernière consigne reçue · ")+who+Exercise.instruction(x));
  }
  private boolean addressed(Record r){boolean command=client!=null&&client.moduleCode().equals(ModuleCatalog.GENERAL_SECRETARIAT);if(r.kind.equals("MESSAGE")){if(!r.f("workPlan").isBlank())return client!=null&&ModuleCatalog.modulesForRecord(r).contains(client.moduleCode());return command||r.owner.equals(role.name())||role!=Role.PC01&&Communications.recipients(r).contains(role.name());}return command||r.owner.equals(role.name())||r.f("recipient").isBlank()||r.f("recipient").equals("Tous les postes")||r.f("recipient").equals(role.name());}
  private void showSection(String name){if(shell==null)return;if(name.equals("Carte SIG")){showSection(AppPaths.fire()?"Carte historique de Béjaïa":"Atlas territorial");return;}if(!pageAllowed(name)){message("Accès au module refusé","Votre compte n’est pas affecté à ce module ou votre profil ne permet pas d’ouvrir cette page.");return;}section=name;pageRefresh=()->{};nav.forEach((p,b)->{b.getStyleClass().remove("selected");if(p.equals(name))b.getStyleClass().add("selected");});Node n=switch(name){

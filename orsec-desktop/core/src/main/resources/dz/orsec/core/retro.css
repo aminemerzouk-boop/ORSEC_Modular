@@ -32,6 +32,8 @@
 .role-index,.metric-value { -fx-font-size: 1.65em; -fx-text-fill: -or-ink; }
 .chrome,.launch-heading,.workspace-head,.statusbar,.sidebar,.dialog-pane,.form-section { -fx-background-color: -or-paper; }
 .chrome,.launch-heading,.workspace-head,.statusbar { -fx-padding: 8 20; -fx-border-color: -or-line; -fx-border-width: 0 0 1 0; }
+.exercise-banner { -fx-padding: 5 16; -fx-background-color: -or-paper; -fx-border-color: -or-line; -fx-border-width: 0 0 1 0; }
+.exercise-banner .button { -fx-min-height: 34px; -fx-padding: 5 12; }
 .launch-heading { -fx-padding: 16 30; }
 .workspace-head { -fx-padding: 5 20; }
 .notice { -fx-background-color: -or-soft; -fx-text-fill: -or-ink; -fx-padding: 5 20; -fx-max-width: infinity; }
