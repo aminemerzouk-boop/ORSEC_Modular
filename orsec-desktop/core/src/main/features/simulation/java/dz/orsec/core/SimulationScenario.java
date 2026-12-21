@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
@@ -258,6 +259,56 @@ public final class SimulationScenario {
         } catch (IOException error) {
             throw new IllegalStateException("Impossible de charger le scénario Protection civile.", error);
         }
+    }
+
+    /** A valid, editable authoring starter with every canonical module available. */
+    public static SimulationScenario authoringTemplate() {
+        SimulationScenario scenario = new SimulationScenario();
+        scenario.id = "scenario-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        scenario.title = "Nouveau scénario à compléter";
+        scenario.source = "Créé dans l'éditeur ORSEC";
+        scenario.hazardType = "À préciser";
+        scenario.description = "Décrivez ici une situation fictive pour l'exercice.";
+        scenario.area = "Zone d'exercice à préciser";
+        scenario.durationMinutes = 180;
+        scenario.safetyNotice = "Exercice fictif uniquement. Vérifiez les plans, autorités et procédures avant tout usage réel.";
+        for (ModuleCatalog.Module module : ModuleCatalog.modules()) {
+            ModuleParticipation participant = new ModuleParticipation();
+            participant.code = module.code();
+            participant.required = !module.code().equals(ModuleCatalog.GENERAL_SECRETARIAT);
+            participant.responsibility = "Définir la responsabilité de " + module.label() + " dans cet exercice.";
+            scenario.modules.add(participant);
+        }
+        scenario.objectives.add("Définir les objectifs pédagogiques de l'exercice.");
+        scenario.successCriteria.add("Évaluer les objectifs et consigner les enseignements au bilan.");
+        scenario.debriefQuestions.add("Qu'est-ce qui a bien fonctionné et que faut-il améliorer ?");
+        List<String> moduleCodes = scenario.modules.stream().map(item -> item.code).toList();
+
+        TimelineStep briefing = new TimelineStep();
+        briefing.id = "briefing-initial";
+        briefing.title = "Briefing initial";
+        briefing.minutesFromStart = 0;
+        briefing.durationMinutes = 30;
+        briefing.briefing = "Présentez la situation fictive, les objectifs et les consignes de sécurité.";
+        briefing.instruction = "Lisez le scénario, vérifiez vos responsabilités et confirmez la présence de votre module.";
+        briefing.participantModules.addAll(moduleCodes);
+        briefing.expectedActions.add("Chaque module requis confirme sa présence.");
+        briefing.completion.type = "participants-ready";
+        scenario.timeline.add(briefing);
+
+        TimelineStep coordination = new TimelineStep();
+        coordination.id = "coordination-bilan";
+        coordination.title = "Coordination et bilan";
+        coordination.minutesFromStart = 30;
+        coordination.durationMinutes = 150;
+        coordination.briefing = "Déroulez les actions prévues, puis organisez un retour d'expérience.";
+        coordination.instruction = "Complétez les actions de votre module et consignez les résultats fictifs.";
+        coordination.participantModules.addAll(moduleCodes);
+        coordination.expectedActions.add("Les modules rendent compte de leurs actions et des points à améliorer.");
+        coordination.completion.type = "manual";
+        scenario.timeline.add(coordination);
+        scenario.validate();
+        return scenario;
     }
 
     public String toJson() {

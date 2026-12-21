@@ -5,22 +5,22 @@ public final class Exercise {
  public static final String ID="EXERCISE-CURRENT";public static final List<String> SCENARIOS=List.of("Incendie","Inondation","Séisme");
  public record Step(String title,Set<String> actors,String instruction){}
  public static final List<Step> STEPS=List.of(
- new Step("Prise de poste",Set.of("PC01","PC02","PC03","PC04","PC05","PC06","PC07"),"Ouvrez Simulation et cliquez Je suis prêt. PC7 valide le départ avec les postes disponibles; les autres peuvent rejoindre plus tard."),
- new Step("Réception des trois appels",Set.of("PC07"),"Signalements → Nouveau → Préremplir → choisir les exemples 1, 2, 3, puis enregistrer chacun."),
- new Step("Évaluation et activation",Set.of("PC01"),"Rattachez les trois appels à un événement, évaluez la gravité et consignez la décision d'activation d'exercice."),
- new Step("Ordre interservices",Set.of("PC01"),"Communications → Nouvelle : ordre urgent vers PC02, PC03 et PC05, lié à l'événement, accusé demandé."),
- new Step("Accusés de réception",Set.of("PC02","PC03","PC05"),"Ouvrez l'ordre dans Communications puis cliquez Accuser réception."),
- new Step("Objectifs initiaux",Set.of("PC01"),"Créez les missions PC02, PC03 et PC05 avec les boutons de scénario; état initial À affecter."),
- new Step("Engagement des organismes",Set.of("PC02","PC03","PC05"),"Dans votre mission : Équipes & moyens → préremplir, enregistrer; Accepter puis En cours, enregistrer chaque état."),
- new Step("Accès et premier bilan",Set.of("PC02","PC03","PC05"),"PC3 restreint les accès A/B avec ses unités; PC5 reprend B. PC2 enregistre les victimes 1 et 2 puis son bilan intermédiaire."),
- new Step("Préparer la coupure",Set.of("PC07"),"Annoncez la coupure de PC02 et PC05. À l'étape suivante leurs clients simulent l'isolement et gardent ces consignes en cache."),
- new Step("Continuité hors ligne et reprise",Set.of("PC02","PC05","PC04","PC06"),"PC2 : victimes 3–6 et bilan. PC5 : réouvrir B et bilan. PC4/6 : envoyer leur disponibilité à PC1. PC2/5 montrent leur file puis cliquent Reconnecter dans Synchronisation. PC7 attend six victimes et les transmissions reçues."),
- new Step("Orientations et admissions",Set.of("PC01","PC04","PC06"),"PC1 prépare Santé et Hébergement depuis les besoins. PC4/6 affectent et démarrent leur mission puis admettent les quatre personnes de leur circuit."),
- new Step("Fin du secours, coordination active",Set.of("PC02"),"PC2 termine sa mission avec résultat et compte rendu. PC4/6 gardent leurs missions En cours. Montrez que l'événement reste actif."),
- new Step("Bilan interservices",Set.of("PC01","PC03","PC04","PC05","PC06"),"Rouvrir A/B; lever les alertes; terminer les autres missions avec bilan. Les personnes restent accueillies et les structures conservent leurs occupations."),
- new Step("Consigne finale et accusés",Set.of("PC01","PC02","PC03","PC04","PC05","PC06","PC07"),"PC1 diffuse une Décision finale avec accusé demandé à tous les postes. Chaque destinataire l'ouvre et accuse réception."),
- new Step("Décision de levée",Set.of("PC01"),"Événement → Revue et levée ORSEC. Vérifiez les blocages, consignez autorité, référence, date, motif, relais hébergement et REX; décidez la levée puis la clôture."),
- new Step("Retour d'expérience",Set.of("PC07"),"Consultez le journal et le bilan d'exercice. PC7 valide la dernière étape; le plan préparé et les rapports sont conservés."));
+ new Step("Prise de poste",Set.of("PC01","PC02","PC03","PC04","PC05","PC06","PC07"),"Ouvrez Simulation et confirmez la présence de votre module. Information du public valide le départ; les autres modules peuvent rejoindre ensuite."),
+ new Step("Réception des trois appels",Set.of("PC07"),"Information du public : Signalements → Nouveau → Préremplir → choisir les exemples 1, 2, 3, puis enregistrer chacun."),
+ new Step("Évaluation et activation",Set.of("PC01"),"Secrétariat général : rattachez les trois appels à un événement, évaluez la gravité et consignez la décision d'activation d'exercice."),
+ new Step("Ordre interservices",Set.of("PC01"),"Secrétariat général : Communications → Nouvelle → ordre urgent aux modules Secours et évacuation, Sécurité publique et Travaux publics; liez-le à l'événement et demandez un accusé."),
+ new Step("Accusés de réception",Set.of("PC02","PC03","PC05"),"Secours et évacuation, Sécurité publique et Travaux publics : ouvrez l'ordre dans Communications puis cliquez Accuser réception."),
+ new Step("Objectifs initiaux",Set.of("PC01"),"Secrétariat général : créez les missions Secours et évacuation, Sécurité publique et Travaux publics avec les boutons de scénario; état initial À affecter."),
+ new Step("Engagement des organismes",Set.of("PC02","PC03","PC05"),"Dans chaque mission : Équipes & moyens → préremplir, enregistrer; Accepter puis En cours, enregistrer chaque état."),
+ new Step("Accès et premier bilan",Set.of("PC02","PC03","PC05"),"Sécurité publique restreint les accès A/B avec ses unités; Travaux publics reprend B. Secours et évacuation enregistre les victimes 1 et 2 puis son bilan intermédiaire."),
+ new Step("Préparer la coupure",Set.of("PC07"),"Information du public annonce la coupure simulée de Secours et évacuation et Travaux publics. À l'étape suivante leurs clients gardent les consignes en cache."),
+ new Step("Continuité hors ligne et reprise",Set.of("PC02","PC05","PC04","PC06"),"Secours et évacuation : victimes 3–6 et bilan. Travaux publics : réouvrir B et bilan. Santé et salubrité et Hébergement provisoire transmettent leur disponibilité au Secrétariat général. Les deux modules isolés montrent leur file puis cliquent Reconnecter dans Synchronisation. Information du public attend six victimes et les transmissions reçues."),
+ new Step("Orientations et admissions",Set.of("PC01","PC04","PC06"),"Secrétariat général prépare Santé et Hébergement depuis les besoins. Santé et salubrité et Hébergement provisoire affectent et démarrent leur mission puis admettent les quatre personnes de leur circuit."),
+ new Step("Fin du secours, coordination active",Set.of("PC02"),"Secours et évacuation termine sa mission avec résultat et compte rendu. Santé et salubrité et Hébergement provisoire gardent leurs missions En cours. Montrez que l'événement reste actif."),
+ new Step("Bilan interservices",Set.of("PC01","PC03","PC04","PC05","PC06"),"Sécurité publique et Travaux publics rouvrent les accès A/B; levez les alertes; terminez les autres missions avec bilan. Les personnes restent accueillies et les structures conservent leurs occupations."),
+ new Step("Consigne finale et accusés",Set.of("PC01","PC02","PC03","PC04","PC05","PC06","PC07"),"Secrétariat général diffuse une décision finale à tous les modules participants avec accusé demandé. Chaque destinataire l'ouvre et accuse réception."),
+ new Step("Décision de levée",Set.of("PC01"),"Secrétariat général : Événement → Revue et levée ORSEC. Vérifiez les blocages, consignez autorité, référence, date, motif, relais hébergement et REX; décidez la levée puis la clôture."),
+ new Step("Retour d'expérience",Set.of(ModuleCatalog.EXPERTISE),"Expertise et bilan consulte le journal et le bilan d'exercice, puis valide la dernière étape; le plan préparé et les rapports sont conservés."));
  public static void actorBadges(javafx.scene.layout.FlowPane pane,State s){
   pane.getChildren().clear();Record x=current(s);if(x==null)return;
   SimulationScenario scenario=scenario(x);
@@ -37,25 +37,63 @@ public final class Exercise {
    }
    return;
   }
-  for(Role r:Role.values()){boolean acting=step(x).actors().contains(r.name());javafx.scene.control.Label badge=new javafx.scene.control.Label("▣ "+r.name()+(acting?" · À VOUS":""));badge.setStyle("-fx-background-color:"+(acting?Appearance.defaultAccent(r):"#2c414f")+";-fx-text-fill:#ffffff;-fx-padding:4 8;-fx-background-radius:5;");javafx.scene.control.Tooltip.install(badge,new javafx.scene.control.Tooltip(r.title+(s.get(readyId(s,r))!=null?" · prêt":" · pas encore déclaré prêt")));pane.getChildren().add(badge);}
+  Set<String> activeModules=new HashSet<>(participantModules(step(x)));
+  for(ModuleCatalog.Module module:ModuleCatalog.modules()){
+   boolean acting=activeModules.contains(module.code());boolean facilitator=module.code().equals(ModuleCatalog.EXPERTISE);
+   boolean ready=acting&&moduleReady(s,module.code());
+   String activity=facilitator?(acting?(ready?" · facilitateur · prêt":" · facilitateur · étape active"):" · facilitateur")
+       :acting?(ready?" · prêt":" · attendu"):" · appui possible";
+   javafx.scene.control.Label badge=new javafx.scene.control.Label("▣ "+module.label()+activity);
+   badge.setStyle("-fx-background-color:"+(acting||facilitator?Appearance.defaultAccent(module.executionContext()):"#2c414f")
+       +";-fx-text-fill:#ffffff;-fx-padding:4 8;-fx-background-radius:5;");
+   String tooltip=facilitator?(acting?"Expertise et bilan réalise le retour d'expérience de l'étape en cours."
+       :"Le module Expertise et bilan pilote l'exercice partagé.")
+       :acting?ready?"Présence confirmée pour l'étape en cours.":"Module attendu pour l'étape en cours."
+       :"Module disponible en appui; non requis par cette étape.";
+   javafx.scene.control.Tooltip.install(badge,new javafx.scene.control.Tooltip(tooltip));pane.getChildren().add(badge);
+  }
  }
  public static Record current(State s){return s.get(ID);}public static String run(State s){Record x=current(s);return x==null?"":x.f("run");}
  public static Step step(Record x){return STEPS.get(Math.max(0,Math.min(STEPS.size()-1,x.number)));}
+ public static List<String> participantModules(Step legacyStep){
+  if(legacyStep==null)return List.of();
+  EnumSet<Role> legacyActors=EnumSet.noneOf(Role.class);
+  Set<String> assignedModules=new HashSet<>();
+  for(String value:legacyStep.actors()){
+   String explicitModule=ModuleCatalog.canonicalCode(value);
+   if(explicitModule!=null){assignedModules.add(explicitModule);continue;}
+   try{legacyActors.add(Role.valueOf(value));}catch(RuntimeException ignored){}
+  }
+  for(Role actor:legacyActors){
+   for(String module:ModuleCatalog.legacyModulesFor(actor))
+    if(!module.equals(ModuleCatalog.EXPERTISE))assignedModules.add(module);
+  }
+  return ModuleCatalog.modules().stream().filter(module->assignedModules.contains(module.code()))
+      .map(ModuleCatalog.Module::code).toList();
+ }
+ public static List<String> participantModules(Record x){SimulationScenario data=scenario(x);if(data!=null)return List.copyOf(data.timeline.get(Math.max(0,Math.min(data.timeline.size()-1,x.number))).participantModules);return participantModules(step(x));}
  public static SimulationScenario scenario(Record x){return x==null||x.f("scenarioJson").isBlank()?null:SimulationScenario.parse(x.f("scenarioJson"));}
  public static int stepCount(Record x){SimulationScenario data=scenario(x);return data==null?STEPS.size():data.timeline.size();}
  public static String stepTitle(Record x){SimulationScenario data=scenario(x);return data==null?step(x).title():data.timeline.get(Math.max(0,Math.min(data.timeline.size()-1,x.number))).title;}
  public static String instruction(Record x){SimulationScenario data=scenario(x);return data==null?step(x).instruction():data.timeline.get(Math.max(0,Math.min(data.timeline.size()-1,x.number))).instruction;}
- public static List<String> participantModules(Record x){SimulationScenario data=scenario(x);if(data!=null)return List.copyOf(data.timeline.get(Math.max(0,Math.min(data.timeline.size()-1,x.number))).participantModules);return step(x).actors().stream().map(value->{try{return ModuleCatalog.legacyModuleFor(Role.valueOf(value));}catch(RuntimeException ignored){return "";}}).filter(value->!value.isBlank()).distinct().toList();}
  public static Set<String> requiredModules(Record x){SimulationScenario data=scenario(x);return data==null?Set.of():data.requiredModules();}
  public static Set<String> offlineModules(Record x){SimulationScenario data=scenario(x);return data==null?Set.of():Set.copyOf(data.timeline.get(Math.max(0,Math.min(data.timeline.size()-1,x.number))).simulatedOfflineModules);}
  public static boolean isRequiredModule(Record x,String module){String canonical=ModuleCatalog.canonicalCode(module);return canonical!=null&&requiredModules(x).contains(canonical);}
  public static String readyId(State s,Role r){return "READY-"+run(s)+"-"+r;}
  public static String readyIdForRun(String run,String module){return "READY-"+run+"-"+module;}
  public static String readyId(State s,String module){return readyIdForRun(run(s),module);}
+ public static boolean moduleReady(State s,String module){
+  if(s==null)return false;
+  String canonical=ModuleCatalog.canonicalCode(module);
+  if(canonical==null)return false;
+  if(s.get(readyId(s,canonical))!=null)return true;
+  Role legacy=ModuleCatalog.executionContext(canonical);
+  return canonical.equals(ModuleCatalog.legacyModuleFor(legacy))&&s.get(readyId(s,legacy))!=null;
+ }
  public static boolean custom(Record x){return scenario(x)!=null;}
  public static boolean confirmed(State s){Record x=current(s);return x!=null&&x.intField("serverStepNumber")==x.number&&x.f("serverStepDone").equals("Oui");}
  public static boolean done(State s){Record x=current(s);if(x==null)return false;SimulationScenario data=scenario(x);if(data!=null)return data.criterionMet(data.timeline.get(x.number).completion,s,run(s));Record e=s.get(FireDemo.EVENT);List<Record> ms=s.byKind("MISSION"),messages=s.byKind("MESSAGE");switch(x.number){
- case 0:return s.get(readyId(s,Role.PC07))!=null;
+ case 0:return moduleReady(s,ModuleCatalog.PUBLIC_INFORMATION);
  case 1:return s.byKind("REPORT").size()>=3;
  case 2:return e!=null&&e.f("orsec").equals("Oui")&&Catalog.ids(e.f("reports")).size()>=3;
  case 3:return messages.stream().anyMatch(m->m.f("category").equals("Ordre")&&m.f("ackRequired").equals("Oui")&&Communications.recipients(m).containsAll(Set.of("PC02","PC03","PC05")));

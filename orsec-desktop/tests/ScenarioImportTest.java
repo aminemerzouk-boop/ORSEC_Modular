@@ -61,6 +61,49 @@ public final class ScenarioImportTest {
         check(ModuleCatalog.modules().stream().allMatch(m -> ModuleCatalog.canOpenPage(session(m.code()), "Simulation"))
                 && ModuleCatalog.routeModule("Simulation").equals(ModuleCatalog.EXPERTISE),
             "all assigned modules can open shared simulation instructions while Expertise owns the facilitator route");
+        SimulationScenario authoringTemplate = SimulationScenario.authoringTemplate();
+        check(authoringTemplate.modules.size() == 14 && authoringTemplate.timeline.size() == 2
+                && authoringTemplate.timeline.stream().flatMap(step -> step.participantModules.stream()).allMatch(ModuleCatalog::isModule),
+            "scenario creator starts from a valid editable template with all 14 canonical modules");
+        List<String> classicParticipants = Exercise.participantModules(Exercise.STEPS.get(0));
+        check(classicParticipants.size() == 13
+                && classicParticipants.containsAll(ModuleCatalog.modules().stream().map(ModuleCatalog.Module::code)
+                    .filter(module -> !module.equals(ModuleCatalog.EXPERTISE)).toList())
+                && !classicParticipants.contains(ModuleCatalog.EXPERTISE)
+                && classicParticipants.stream().allMatch(ModuleCatalog::isModule)
+                && classicParticipants.stream().map(ModuleCatalog::label).noneMatch(label -> label.matches("PC0?[1-7]")),
+            "classic exercise exposes all 13 operational modules by name while Expertise and bilan facilitates");
+        check(Exercise.participantModules(Exercise.STEPS.get(15)).equals(List.of(ModuleCatalog.EXPERTISE)),
+            "the classic return-of-experience step is assigned to Expertise et bilan rather than a legacy post");
+        check(Exercise.SCENARIOS.equals(List.of("Incendie", "Inondation", "Séisme")),
+            "the classic Incendie, Inondation, and Séisme exercise choices remain separate from JSON scenarios");
+        ServerEngine classicEngine = new ServerEngine(AppPaths.data().resolve("classic-scenario-state.bin"));
+        var classicStart = classicEngine.exercise("start", "Incendie", "");
+        State classicState = classicEngine.snapshot();
+        Record classicRun = Exercise.current(classicState);
+        check(classicStart.ok() && classicRun != null, "classic exercise can start in isolated DEMO mode");
+        String supportingModule = ModuleCatalog.TRANSPORT;
+        Record supportingAck = Record.of(Exercise.readyId(classicState, supportingModule), "EXERCISE_ACK",
+                "Présence · " + ModuleCatalog.label(supportingModule), ModuleCatalog.executionContext(supportingModule).name(),
+                "PRÊT", "Démo", classicRun.location, 0, 0)
+            .put("module", supportingModule).put("run", Exercise.run(classicState));
+        check(classicEngine.applyAuthenticated(authenticatedCreate(supportingModule, supportingAck),
+                session(supportingModule)).ok()
+                && Exercise.moduleReady(classicEngine.snapshot(), supportingModule)
+                && !Exercise.done(classicEngine.snapshot()),
+            "classic attendance uses independent canonical module IDs and does not bypass its public-information start gate");
+        State beforeStartGate = classicEngine.snapshot();
+        String startModule = ModuleCatalog.PUBLIC_INFORMATION;
+        Record startAck = Record.of(Exercise.readyId(beforeStartGate, startModule), "EXERCISE_ACK",
+                "Présence · " + ModuleCatalog.label(startModule), ModuleCatalog.executionContext(startModule).name(),
+                "PRÊT", "Démo", classicRun.location, 0, 0)
+            .put("module", startModule).put("run", Exercise.run(beforeStartGate));
+        boolean startAckAccepted = classicEngine.applyAuthenticated(authenticatedCreate(startModule, startAck),
+            session(startModule)).ok();
+        check(startAckAccepted && Exercise.done(classicEngine.snapshot())
+                && classicEngine.exercise("next", "", Exercise.run(classicEngine.snapshot())).ok()
+                && Exercise.current(classicEngine.snapshot()).number == 1,
+            "Information du public confirms classic exercise start; module participation advances through the existing workflow");
         check(sample.casualtyDrafts().size() == 8
                 && sample.populationGroups.stream().filter(g -> g.kind.equals("fatality")).mapToInt(g -> g.count).sum() == 2,
             "only eight injured-person drafts are generated; the two aggregate fatalities remain non-patient data");

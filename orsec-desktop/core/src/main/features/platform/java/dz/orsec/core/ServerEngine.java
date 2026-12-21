@@ -141,8 +141,19 @@ public final class ServerEngine {
         &&r.owner.equals(role.name())
         &&r.id.equals(Exercise.readyIdForRun(Exercise.run(state),participant)),
         "Présence de module invalide pour cette session d’exercice.");
+   }else if(participant!=null&&r.id.equals(Exercise.readyIdForRun(Exercise.run(state),participant))){
+    require(old==null&&session!=null&&session.status.equals("ACTIVE")
+        &&Exercise.participantModules(session).contains(participant)
+        &&role==ModuleCatalog.executionContext(participant)
+        &&r.owner.equals(role.name()),
+        "Présence de module invalide pour cette étape d’exercice.");
    }else{
-    require(old==null&&r.owner.equals(role.name())&&r.id.equals(Exercise.readyId(state,role)),"Présence d’exercice invalide");
+    String legacyModule=ModuleCatalog.legacyModuleFor(role);
+    require(old==null&&session!=null&&session.status.equals("ACTIVE")
+        &&(participant==null||participant.equals(legacyModule))
+        &&Exercise.participantModules(session).contains(legacyModule)
+        &&r.owner.equals(role.name())&&r.id.equals(Exercise.readyId(state,role)),
+        "Présence d’exercice invalide");
    }
   }
 

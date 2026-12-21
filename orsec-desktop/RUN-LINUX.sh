@@ -2,6 +2,10 @@
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
 
+if (( $# > 2 )); then
+  printf '%s\n' 'Usage: ./RUN-LINUX.sh <module-slug> [--demo|--presentation]' >&2
+  exit 2
+fi
 module=${1:-information-public}
 mode=${2:-}
 case "$module" in

@@ -1,5 +1,6 @@
-param([switch]$Presentation)
+param([switch]$Demo, [switch]$Presentation)
 $ErrorActionPreference = 'Stop'
+if ($Demo -and $Presentation) { Write-Error 'Choose either DEMO exercise mode or presentation-data mode, not both.'; exit 2 }
 $projectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $projectRoot
 $candidates = @()
@@ -35,7 +36,8 @@ if (-not (Test-Path -LiteralPath 'build\classes\dz\orsec\core\OrsecServerMain.cl
  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 $launchArguments = @()
-if ($Presentation) { $launchArguments += '-Dorsec.dataset=true' }
+if ($Demo) { $launchArguments += '-Dorsec.demo=true' }
+elseif ($Presentation) { $launchArguments += '-Dorsec.dataset=true' }
 $launchArguments += @('-cp','build\classes;core\src\main\resources;lib\windows\*;lib\shared\*','dz.orsec.core.OrsecServerMain')
 & $runtimeExe @launchArguments
 exit $LASTEXITCODE

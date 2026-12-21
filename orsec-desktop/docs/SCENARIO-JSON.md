@@ -4,10 +4,12 @@ The DEMO **Simulation** page accepts a versioned, data-only JSON file. The instr
 
 ## Start and scope
 
-1. Start the ORSEC service and the separate DEMO profile; do not point the exercise at an operational service.
-2. In **Expertise et bilan**, open **Simulation** and choose **Charger le scénario Protection civile** or **Importer un scénario JSON**.
-3. Review the scenario preview and confirm. Every module assigned to the exercise opens its own **Simulation** page to acknowledge attendance and follow the active instructions.
+1. On Windows, double-click `START-ORSEC-SIMULATION.bat`; it starts the isolated DEMO service and opens the instructor module. On Linux, use `./START-ORSEC-SERVICE-LINUX.sh --demo` and `./RUN-LINUX.sh expertise-bilan --demo`. Do not point the exercise at an operational or presentation-data service.
+2. In **Expertise et bilan → Simulation**, start a classic exercise (**Incendie**, **Inondation**, or **Séisme**), load the separate **Protection civile** scenario, use **Créer un scénario**, or **Importer un scénario JSON**.
+3. Review the scenario preview and confirm. Every assigned participant module can open its own **Simulation** page to view instructions and confirm presence.
 4. Use the timeline and completion criteria as a facilitation guide. A manual step requires an explicit facilitator advance; an automatic criterion is evaluated against authoritative server state.
+
+The **Créer un scénario** button opens a guided form backed by a validated 14-module JSON template, with editable scenario details and two starter steps. It validates, previews, and saves the result as JSON. The integrated AI assistant is documentary RAG, not a scenario generator; to use an AI-generated scenario, save its JSON and choose **Importer un scénario JSON**. The application validates it locally and again on the service before starting.
 
 The bundled scenario is `core/src/main/resources/dz/orsec/core/simulation/scenarios/protection-civile-feux-foret.json`. Its content is explicitly fictional exercise data. Starting a session does not create reports, incidents, patients, missions, alerts, or plans; the scenario's report, event, mission, and casualty entries are facilitator templates. A template only seeds a DEMO team, resource, facility, or shelter record when its numeric `people`, `quantity`, or `capacity` is explicitly supplied. Omitted or `null` quantities remain unknown; generated records carry the scenario ID and are not operational inventory.
 

@@ -114,13 +114,18 @@ public final class PermissionPolicy {
         }
         if (proposed.kind.equals("EXERCISE_ACK")) {
             Record exercise=Exercise.current(state);
+            String participant=ModuleCatalog.canonicalCode(proposed.f("module"));
+            boolean profileAllowed=Set.of(SecurityProfile.ADMINISTRATEUR,SecurityProfile.DIRECTEUR,
+                SecurityProfile.RESPONSABLE_CRISE,SecurityProfile.COORDINATEUR,SecurityProfile.OPERATEUR).contains(account.profile);
+            boolean personAllowed=account.profile!=SecurityProfile.OPERATEUR
+                ||!Objects.toString(account.personnelId,"").isBlank();
             if(Exercise.custom(exercise)){
-                String participant=ModuleCatalog.canonicalCode(proposed.f("module"));
-                boolean profileAllowed=Set.of(SecurityProfile.ADMINISTRATEUR,SecurityProfile.DIRECTEUR,
-                    SecurityProfile.RESPONSABLE_CRISE,SecurityProfile.COORDINATEUR,SecurityProfile.OPERATEUR).contains(account.profile);
                 return operation.mode.equals("CREATE")&&module.equals(participant)
-                    &&Exercise.isRequiredModule(exercise,participant)&&profileAllowed
-                    &&(account.profile!=SecurityProfile.OPERATEUR||!Objects.toString(account.personnelId,"").isBlank());
+                    &&Exercise.isRequiredModule(exercise,participant)&&profileAllowed&&personAllowed;
+            }
+            if(exercise!=null&&participant!=null){
+                return operation.mode.equals("CREATE")&&module.equals(participant)
+                    &&Exercise.participantModules(exercise).contains(participant)&&profileAllowed&&personAllowed;
             }
             return operation.mode.equals("CREATE") && module.equals(ModuleCatalog.EXPERTISE)
                 && Set.of(SecurityProfile.ADMINISTRATEUR, SecurityProfile.RESPONSABLE_CRISE).contains(account.profile);

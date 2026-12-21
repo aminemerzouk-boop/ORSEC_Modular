@@ -30,15 +30,15 @@ Use JDK 21 (Java 17 minimum) and Maven. Feature code remains organized in `core/
 ```sh
 cd orsec-desktop
 ./BUILD-MAVEN-LINUX.sh
-./START-ORSEC-SERVICE-LINUX.sh          # terminal on the service machine
-./RUN-LINUX.sh information-public       # another terminal; choose any module slug above
+./START-ORSEC-SERVICE-LINUX.sh --demo   # terminal on the service machine
+./RUN-LINUX.sh expertise-bilan --demo   # another terminal; launch participants the same way
 ```
 
-The service prints its TLS SHA-256 fingerprint. Compare that value with the client’s first-use prompt through a separate trusted channel before pinning it. To launch the isolated presentation dataset, start both processes with `--presentation`. `RUN-LINUX.sh <module-slug> --demo` starts the fictitious exercise mode.
+The service prints its TLS SHA-256 fingerprint. Compare that value with the client’s first-use prompt through a separate trusted channel before pinning it. For a JSON exercise, start both service and clients with `--demo`; the service stores it under an isolated demo profile. For the separate presentation dataset, start both processes with `--presentation`. Do not mix the two modes.
 
 ### Windows
 
-Run `BUILD-MAVEN-WINDOWS.bat`, start `START-ORSEC-SERVICE.bat` on the service machine, then launch the desired `RUN-<MODULE>.bat` client. The 14 launchers use the module slugs listed above. `START-TEACHER-DEMO.bat` starts an isolated presentation service and the Information du public client.
+Run `BUILD-MAVEN-WINDOWS.bat` once. For the scenario exercise, double-click `START-ORSEC-SIMULATION.bat`; it starts an isolated DEMO service and opens the Expertise et bilan instructor module. Alternatively, use `START-ORSEC-DEMO-SERVICE.bat` for the service only, then launch `RUN-EXPERTISE-BILAN.bat -Demo`. Launch participant windows with their `RUN-<MODULE>.bat -Demo` scripts. The 14 launchers use the module names listed above. In the instructor app, open **Simulation → Créer un scénario…** to author a validated starter and save it as JSON. See [`docs/SCENARIO-JSON.md`](docs/SCENARIO-JSON.md) for the authoring, import, and safety guide. `START-TEACHER-DEMO.bat` is a separate presentation-data mode, not the JSON simulation.
 
 The first administrator is bootstrapped locally against the service. Account management is in the Secrétariat général module. Assignments are stored as module codes; there is no PC/post field in the current account schema. Existing accounts are migrated when the service loads the account directory: legacy PC posts and `Mxx`/Tichy-measure assignments map to the new module codes, sessions are invalidated when a migration changes an account, and the next account-file write omits the old post field. The former PC workspaces split across modules, so migrated users may have access to multiple new module launchers.
 

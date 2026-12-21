@@ -6,6 +6,7 @@ param(
  [switch]$Presentation
 )
 $ErrorActionPreference = 'Stop'
+if ($Demo -and $Presentation) { Write-Error 'Choose either DEMO exercise mode or presentation-data mode, not both.'; exit 2 }
 $projectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $projectRoot
 $modulePackages = @{
@@ -73,7 +74,7 @@ if ($Tests) {
  $testSources = Get-ChildItem -LiteralPath 'tests' -Filter '*.java' | ForEach-Object { $_.FullName }
  & $compiler '-encoding' 'UTF-8' '--release' '17' '-cp' 'build\classes;lib\windows\*;lib\shared\*' '-d' 'build\test-classes' @testSources
  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
- foreach ($suite in @('SimulationFixTest','SimulationFixUiTest','Sprint4IntegrationTest','Sprint4UiTest','Sprint4RulesTest','CoreSmokeTest','WorkspaceFlowTest','MapIntegrationTest','dz.orsec.core.TichySprint6Test','dz.orsec.core.TichySprint6UiTest','dz.orsec.core.Sprint7WorkshopTest','dz.orsec.core.RevisionWorkflowTest','dz.orsec.core.HumanitarianModuleTest','dz.orsec.core.ModuleIdentityTest','MediaArchiveClientTest')) {
+ foreach ($suite in @('SimulationFixTest','SimulationFixUiTest','Sprint4IntegrationTest','Sprint4UiTest','Sprint4RulesTest','ScenarioImportTest','CoreSmokeTest','WorkspaceFlowTest','MapIntegrationTest','dz.orsec.core.TichySprint6Test','dz.orsec.core.TichySprint6UiTest','dz.orsec.core.Sprint7WorkshopTest','dz.orsec.core.RevisionWorkflowTest','dz.orsec.core.HumanitarianModuleTest','dz.orsec.core.ModuleIdentityTest','MediaArchiveClientTest')) {
   & $runtimeExe '-cp' 'build\test-classes;build\classes;lib\windows\*;lib\shared\*' $suite
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
  }
