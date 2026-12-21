@@ -17,14 +17,14 @@ NOTE: Ollama and Qdrant must already be running (as you confirmed).
    docker compose -f .\compose.yaml -f .\compose.rag.yaml up -d --no-deps api
 
 3) Check readiness:
-   Invoke-RestMethod http://127.0.0.1:8000/health
+   Invoke-RestMethod http://127.0.0.1:8001/health
 
 4) Index only 10 Tichy chunks for a quick test:
    docker compose -f .\compose.yaml -f .\compose.rag.yaml run --rm --no-deps api python -m app.ingest --limit 10
 
 5) Test question from PowerShell:
    $body = @{ question = 'Quelles sont les responsabilites du plan ORSEC ?'; region = 'tichy' } | ConvertTo-Json
-   Invoke-RestMethod -Uri http://127.0.0.1:8000/api/ask -Method Post -ContentType 'application/json' -Body $body -TimeoutSec 300 | ConvertTo-Json -Depth 6
+   Invoke-RestMethod -Uri http://127.0.0.1:8001/api/ask -Method Post -ContentType 'application/json' -Body $body -TimeoutSec 300 | ConvertTo-Json -Depth 6
 
 6) After the test, for full text index (can be slow on 8GB RAM):
    docker compose -f .\compose.yaml -f .\compose.rag.yaml run --rm --no-deps api python -m app.ingest --limit 0

@@ -5,7 +5,7 @@ services:
       dockerfile: Dockerfile
     image: orsec-rag-api:dev
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${ORSEC_API_PORT:-8001}:8000"
     environment:
       OLLAMA_URL: http://ollama:11434
       QDRANT_URL: http://qdrant:6333

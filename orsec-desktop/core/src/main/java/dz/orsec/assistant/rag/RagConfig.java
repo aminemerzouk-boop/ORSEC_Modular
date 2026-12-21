@@ -44,7 +44,7 @@ public record RagConfig(URI baseUri, Duration connectTimeout, Duration requestTi
             throw new IllegalArgumentException("Le fichier de configuration IA indiqué est absent.");
         }
         try {
-            return new RagConfig(URI.create(value(system, environment, local, "url", "ORSEC_AI_RAG_URL", "api.url", "http://127.0.0.1:8000")),
+            return new RagConfig(URI.create(value(system, environment, local, "url", "ORSEC_AI_RAG_URL", "api.url", "http://127.0.0.1:8001")),
                     seconds(value(system, environment, local, "connectTimeoutSeconds", "ORSEC_AI_CONNECT_TIMEOUT_SECONDS", "connect.timeout.seconds", "3")),
                     seconds(value(system, environment, local, "requestTimeoutSeconds", "ORSEC_AI_REQUEST_TIMEOUT_SECONDS", "request.timeout.seconds", "600")),
                     seconds(value(system, environment, local, "healthTimeoutSeconds", "ORSEC_AI_HEALTH_TIMEOUT_SECONDS", "health.timeout.seconds", "20")),

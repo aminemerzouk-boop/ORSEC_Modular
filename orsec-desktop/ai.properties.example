@@ -1,6 +1,6 @@
 # Copy to ai.properties beside the desktop launchers. No service starts automatically.
 # Root URL only. Remote hosts are intentionally rejected in this milestone.
-api.url=http://127.0.0.1:8000
+api.url=http://127.0.0.1:8001
 region=tichy
 connect.timeout.seconds=3
 request.timeout.seconds=600

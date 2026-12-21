@@ -209,13 +209,13 @@ public class RagClientIntegrationTest {
         try {
             Files.writeString(config, "");
             Properties system = new Properties(); system.setProperty("orsec.ai.config", config.toString());
-            yes(RagConfig.load(system, Map.of()).baseUri().getPort() == 8000, "built-in API port matches the documented local service");
-            Files.writeString(config, "api.url=http://127.0.0.1:8001\nrequest.timeout.seconds=12\n");
-            yes(RagConfig.load(system, Map.of()).baseUri().getPort() == 8001, "file configuration is loaded");
-            yes(RagConfig.load(system, Map.of("ORSEC_AI_RAG_URL", "http://127.0.0.1:8002")).baseUri().getPort() == 8002, "environment overrides file");
-            system.setProperty("orsec.ai.rag.url", "http://127.0.0.1:8003");
-            RagConfig loaded = RagConfig.load(system, Map.of("ORSEC_AI_RAG_URL", "http://127.0.0.1:8002"));
-            yes(loaded.baseUri().getPort() == 8003 && loaded.requestTimeout().getSeconds() == 12, "system property overrides environment while preserving other configured values");
+            yes(RagConfig.load(system, Map.of()).baseUri().getPort() == 8001, "built-in API port matches the documented local service");
+            Files.writeString(config, "api.url=http://127.0.0.1:8002\nrequest.timeout.seconds=12\n");
+            yes(RagConfig.load(system, Map.of()).baseUri().getPort() == 8002, "file configuration overrides the built-in host port");
+            yes(RagConfig.load(system, Map.of("ORSEC_AI_RAG_URL", "http://127.0.0.1:8003")).baseUri().getPort() == 8003, "environment overrides file");
+            system.setProperty("orsec.ai.rag.url", "http://127.0.0.1:8004");
+            RagConfig loaded = RagConfig.load(system, Map.of("ORSEC_AI_RAG_URL", "http://127.0.0.1:8003"));
+            yes(loaded.baseUri().getPort() == 8004 && loaded.requestTimeout().getSeconds() == 12, "system property overrides environment while preserving other configured values");
         } finally { Files.deleteIfExists(config); }
         System.out.println("ALL " + checks + " RAG HTTP CHECKS PASSED");
     }

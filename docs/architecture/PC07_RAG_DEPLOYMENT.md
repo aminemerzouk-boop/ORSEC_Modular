@@ -2,7 +2,7 @@
 
 ## État de ce jalon
 
-L'intégration locale JavaFX → FastAPI est implémentée. Le client refuse les hôtes distants et les redirections HTTP. Les ports publiés par le Compose existant restent 127.0.0.1:8000 pour l'API, 127.0.0.1:11434 pour Ollama et 127.0.0.1:6333 pour Qdrant. Le bind interne 0.0.0.0 d'un conteneur n'est pas une autorisation de publier le service sur le LAN.
+L'intégration locale JavaFX → FastAPI est implémentée. Le client refuse les hôtes distants et les redirections HTTP. Le port API publié par Compose est 127.0.0.1:8001 par défaut (variable ORSEC_API_PORT, port interne 8000); Ollama reste sur 127.0.0.1:11434 et Qdrant sur 127.0.0.1:6333. Le bind interne 0.0.0.0 d'un conteneur n'est pas une autorisation de publier le service sur le LAN.
 
 Un client de module qui exécute Java et le backend RAG local peut utiliser l'assistant sur la même machine. La configuration livrée n'autorise pas les autres clients de module à se connecter à une API RAG distante. Le service ORSEC partagé reste indépendant, sur ses propres ports et protocoles; il n'est pas un proxy pour le RAG.
 

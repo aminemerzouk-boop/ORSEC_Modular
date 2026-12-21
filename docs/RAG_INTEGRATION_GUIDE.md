@@ -41,13 +41,13 @@ Le montage existant documents/approved doit correspondre à votre installation d
 ## 2. Vérifier la disponibilité locale
 
 ```sh
-curl http://127.0.0.1:8000/health
+curl http://127.0.0.1:8001/health
 ```
 
 PowerShell :
 
 ```powershell
-Invoke-RestMethod http://127.0.0.1:8000/health
+Invoke-RestMethod http://127.0.0.1:8001/health
 ```
 
 Le JSON contient ready et services. Un résultat ready=true signifie que les contrôles actuels peuvent joindre Ollama et la collection Qdrant. Il ne prouve ni la présence du bon modèle, ni un index complet, ni la qualité ou l'approbation des documents. Un modèle manquant peut donc encore provoquer HTTP 503 lors d'une question.
@@ -56,15 +56,17 @@ Pour vérifier une vraie question en dehors de JavaFX, depuis PowerShell :
 
 ```powershell
 $body = @{ question = 'Quelles sont les responsabilités du plan ORSEC ?'; region = 'tichy' } | ConvertTo-Json
-Invoke-RestMethod -Uri http://127.0.0.1:8000/api/ask -Method Post -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 600
+Invoke-RestMethod -Uri http://127.0.0.1:8001/api/ask -Method Post -ContentType 'application/json; charset=utf-8' -Body ([System.Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 600
 ```
 
 ## 3. Configurer ORSEC
 
+Compose publie FastAPI sur `127.0.0.1:8001` par défaut, vers le port interne `8000` (`ORSEC_API_PORT` permet de changer le port hôte). L'URL de l'application Java doit utiliser le port hôte correspondant.
+
 Dans **orsec-desktop/**, copier ai.properties.example vers ai.properties si les valeurs par défaut doivent être modifiées :
 
 ```properties
-api.url=http://127.0.0.1:8000
+api.url=http://127.0.0.1:8001
 region=tichy
 connect.timeout.seconds=3
 request.timeout.seconds=600
