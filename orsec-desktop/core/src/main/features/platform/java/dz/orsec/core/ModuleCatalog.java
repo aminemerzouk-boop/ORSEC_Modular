@@ -215,6 +215,9 @@ public final class ModuleCatalog {
     /** Map old account post/module data into least-surprise module assignments before the old post field is discarded. */
     public static List<String> migrateLegacyAssignments(SecurityProfile profile, Role oldPost, Collection<String> oldCodes) {
         if (profile == SecurityProfile.PARTENAIRE_HUMANITAIRE) return List.of(SOLIDARITY);
+        boolean hadLegacyHumanitarianMeasure = oldCodes != null && oldCodes.stream()
+            .filter(Objects::nonNull)
+            .anyMatch(code -> code.trim().equalsIgnoreCase(measureCode(5)));
         LinkedHashSet<String> migrated = new LinkedHashSet<>();
         if (oldCodes != null) for (String code : oldCodes) {
             String canonical = canonicalCode(code);
@@ -225,6 +228,10 @@ public final class ModuleCatalog {
             }
         }
         if (oldPost != null) migrated.addAll(legacyModulesFor(oldPost));
+        // Earlier humanitarian accounts carried the numeric Measure 05 assignment. Preserve its
+        // access as the canonical Solidarity module when migrating command accounts off PC posts.
+        if (hadLegacyHumanitarianMeasure && profile == SecurityProfile.RESPONSABLE_CRISE
+            && oldPost != null && Set.of(Role.PC01, Role.PC06).contains(oldPost)) migrated.add(SOLIDARITY);
         migrated.retainAll(allowedFor(profile));
         if (migrated.isEmpty()) migrated.addAll(defaultFor(profile));
         return List.copyOf(migrated);

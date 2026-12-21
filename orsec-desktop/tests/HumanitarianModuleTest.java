@@ -128,13 +128,16 @@ public final class HumanitarianModuleTest {
             JsonArray accounts = JsonParser.parseString(Files.readString(accountFile)).getAsJsonArray();
             JsonArray partnerModules = accounts.get(0).getAsJsonObject().getAsJsonArray("modules");
             JsonArray commandModules = accounts.get(1).getAsJsonObject().getAsJsonArray("modules");
-            yes(partnerModules.size() == 1 && partnerModules.get(0).getAsString().equals(ModuleCatalog.HUMANITARIAN_MODULE),
-                "Existing partner Measure 05 assignment migrates to Solidarity and is persisted");
+            yes(partnerModules.size() == 1 && partnerModules.get(0).getAsString().equals(ModuleCatalog.HUMANITARIAN_MODULE)
+                && accounts.get(0).getAsJsonObject().get("sessionVersion").getAsInt() == 2,
+                "Existing partner Measure 05 assignment migrates to Solidarity, revokes old sessions, and is persisted");
             yes(commandModules.contains(ModuleCatalog.GENERAL_SECRETARIAT)
                 && commandModules.contains(ModuleCatalog.EXPERTISE)
+                && commandModules.contains(ModuleCatalog.SOLIDARITY)
                 && !commandModules.toString().contains("TICHY_MEASURE_05")
-                && !accounts.get(1).getAsJsonObject().has("post"),
-                "Legacy command assignments migrate to new module codes and discard the post field");
+                && !accounts.get(1).getAsJsonObject().has("post")
+                && accounts.get(1).getAsJsonObject().get("sessionVersion").getAsInt() == 2,
+                "Legacy command assignments migrate to canonical modules, preserve humanitarian access, revoke old sessions, and discard the post field");
         } finally {
             try (var paths = Files.walk(directory)) {
                 for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
