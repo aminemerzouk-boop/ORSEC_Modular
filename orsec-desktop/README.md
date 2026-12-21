@@ -55,6 +55,8 @@ Run `windows/START-TEACHER-DEMO.bat` to use a separate, fictional Tichy presenta
 
 ## Development and tests
 
+The current Secrétariat général drafting flow and the local recovery behavior for editorial text are described in [`docs/SG_AUTHORING.md`](docs/SG_AUTHORING.md). The source-grounded assessment and current desktop-toolchain limitations are recorded in [`../docs/architecture/SG_WORKSPACE_ASSESSMENT_2026-12-16.md`](../docs/architecture/SG_WORKSPACE_ASSESSMENT_2026-12-16.md).
+
 Start at [`AGENTS.md`](AGENTS.md), [`../AGENTS.md`](../AGENTS.md), [`../docs/MODULE_INDEX.md`](../docs/MODULE_INDEX.md), and the affected feature README. `architecture.json` is the feature/module ownership manifest; check it with:
 
 ```sh

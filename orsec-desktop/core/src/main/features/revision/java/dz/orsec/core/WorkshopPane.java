@@ -11,6 +11,7 @@ import java.time.*;
 import java.nio.file.*;
 import java.io.*;
 import java.util.*;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import static dz.orsec.core.TichyUi.*;
 import static dz.orsec.core.PlanWorkshop.*;
@@ -211,19 +212,55 @@ final class WorkshopPane extends VBox {
         final VBox rail=new VBox(2),main=new VBox(12),left=new VBox(9),right=new VBox(9);
         final Label context=text("","bureau-context"),stageLabel=text("","bureau-badge");
         final List<Button> links=new ArrayList<>();final ScrollPane scroll=new ScrollPane(main);
-        int view=-1;String drawn="",module=ModuleCatalog.HEALTH;Record p;State state;List<Record> h,mods;List<String> gaps;
+        int view=-1;String drawn="",module=ModuleCatalog.HEALTH,editorialNoticeKey="",editorialNotice="";Record p;State state;List<Record> h,mods;List<String> gaps;
+        BooleanSupplier editorCheckpoint=()->true;
+        final javafx.event.EventHandler<javafx.stage.WindowEvent> closeHandler=this::beforeWindowClose;
         Bureau(){
+            if(window!=null)window.addEventFilter(javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST,closeHandler);
             getStyleClass().add("bureau");Region space=new Region();HBox.setHgrow(space,Priority.ALWAYS);
-            HBox top=new HBox(12,text("ORSEC  /  Bureau de coordination","bureau-brand"),space,versions,button("Quitter la rédaction",()->exitOffice.run()));top.getStyleClass().add("bureau-top");top.setAlignment(javafx.geometry.Pos.CENTER_LEFT);setTop(top);
+            HBox top=new HBox(12,text("ORSEC  /  Bureau de coordination","bureau-brand"),space,versions,button("Quitter la rédaction",()->leaveOffice()));top.getStyleClass().add("bureau-top");top.setAlignment(javafx.geometry.Pos.CENTER_LEFT);setTop(top);
             rail.getStyleClass().add("bureau-rail");rail.getChildren().add(text("ESPACE DE TRAVAIL","rail-heading"));
             for(int i=0;i<menu.length;i++){int v=screens[i];Button b=button(menu[i],()->show(v));b.setMaxWidth(Double.MAX_VALUE);b.setWrapText(true);b.getStyleClass().add("rail-link");links.add(b);rail.getChildren().add(b);}
             rail.getChildren().add(text("Secrétaire général","rail-heading"));ScrollPane side=new ScrollPane(rail);side.setFitToWidth(true);side.setFitToHeight(true);side.setPrefWidth(209);side.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);side.getStyleClass().add("bureau-side");setLeft(side);
             scroll.setFitToWidth(true);scroll.setId("page-scroll");setCenter(scroll);main.getStyleClass().add("bureau-body");
         }
-        void show(int v){view=v;drawn="";scroll.setVvalue(0);render();}
-        void render(){p=versions.getValue();state=client.getState();String key=(p==null?"":p.id+"/"+p.version)+"/"+state.revision+"/"+client.queued()+"/"+view+"/"+module;if(key.equals(drawn))return;
-            // Keep an operator's in-progress form across unrelated network updates.
-            if(p!=null&&drawn.startsWith(p.id+"/"+p.version+"/")&&getScene()!=null&&getScene().getFocusOwner() instanceof TextInputControl)return;
+        private boolean checkpointEditor(){
+            try{return editorCheckpoint.getAsBoolean();}
+            catch(RuntimeException error){TichyUi.message(window,"Brouillon local",Objects.toString(error.getMessage(),"Enregistrement local impossible."));return false;}
+        }
+        private boolean confirmStaleDraft(int baseVersion,int currentVersion){
+            ButtonType apply=new ButtonType("Réappliquer à v"+currentVersion,ButtonBar.ButtonData.OK_DONE);
+            ButtonType cancel=new ButtonType("Annuler",ButtonBar.ButtonData.CANCEL_CLOSE);
+            Alert alert=new Alert(Alert.AlertType.CONFIRMATION,
+                "Ce brouillon local provient de la version v"+baseVersion+", tandis que le plan courant est en v"+currentVersion+". "
+                    +"Comparez le texte récupéré avec la section actuellement enregistrée, affichée sous l’éditeur. "
+                    +"Si vous continuez, le texte de l’éditeur remplacera cette section dans la version courante; aucune fusion automatique n’est effectuée.",
+                apply,cancel);
+            alert.initOwner(window);alert.setTitle("Réappliquer un brouillon ancien ?");
+            alert.setHeaderText("Vérification requise avant remplacement");
+            alert.getDialogPane().getStylesheets().add(TichyUi.class.getResource("retro.css").toExternalForm());
+            Appearance.inherit(alert.getDialogPane(),window);
+            return alert.showAndWait().orElse(cancel).equals(apply);
+        }
+        private void beforeWindowClose(javafx.stage.WindowEvent event){
+            if(!checkpointEditor())event.consume();
+            else if(window!=null)window.removeEventFilter(javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST,closeHandler);
+        }
+        void leaveOffice(){
+            if(!checkpointEditor())return;editorCheckpoint=()->true;
+            if(window!=null)window.removeEventFilter(javafx.stage.WindowEvent.WINDOW_CLOSE_REQUEST,closeHandler);
+            exitOffice.run();
+        }
+        void show(int v){if(!checkpointEditor())return;editorCheckpoint=()->true;view=v;drawn="";scroll.setVvalue(0);render();}
+        void render(){
+            if(!checkpointEditor())return;
+            Record selected=versions.getValue();State latest=client.getState();
+            String key=(selected==null?"":selected.id+"/"+selected.version)+"/"+latest.revision+"/"+client.queued()+"/"+view+"/"+module;
+            if(key.equals(drawn)){p=selected;state=latest;return;}
+            // Keep both the editor buffer and its original optimistic version while the operator is typing.
+            if(p!=null&&selected!=null&&p.id.equals(selected.id)&&p.version==selected.version
+                &&drawn.startsWith(p.id+"/"+p.version+"/")&&getScene()!=null&&getScene().getFocusOwner() instanceof TextInputControl)return;
+            p=selected;state=latest;
             drawn=key;main.getChildren().clear();left.getChildren().clear();right.getChildren().clear();
             int group=switch(view){case 3->2;case 7->6;case 10->9;case 13->1;case 14->0;case 15->-1;default->view;};
             for(int i=0;i<links.size();i++)links.get(i).pseudoClassStateChanged(javafx.css.PseudoClass.getPseudoClass("active"),screens[i]==group);
@@ -267,12 +304,85 @@ final class WorkshopPane extends VBox {
                     ListView<String> questions=new ListView<>();questions.getItems().setAll(q);questions.setPrefWidth(145);questions.setPrefHeight(260);
                     Label answer=text("","hint"),title=text("","section-title");Runnable selectQ=()->{int i=questions.getSelectionModel().getSelectedIndex();if(i>=0){title.setText(q[i]);answer.setText(f==null?"Contribution attendue":value(f.f(keys[i])));}};questions.getSelectionModel().selectedIndexProperty().addListener(o->selectQ.run());questions.getSelectionModel().selectFirst();
                     VBox field=card("Module • "+m.title,title,answer);HBox.setHgrow(field,Priority.ALWAYS);left.getChildren().add(card("Questionnaire",select,new HBox(9,questions,field)));
-                    TextArea wording=area(PlanWorkshop.moduleFieldValue(p,"editorial",module),3);if(draft){left.getChildren().add(card("Rédaction de la section",wording,action("Enregistrer la section",()->persist(p.copy().put(PlanWorkshop.moduleField("editorial",module),wording.getText()),p))));}
+                    String planId=p.id,moduleId=module,ownerKey=client.session()==null?"local-fixture:"+activeModule():client.session().accountId();
+                    String committed=PlanWorkshop.moduleFieldValue(p,"editorial",moduleId);
+                    EditorialDraftStore draftStore=new EditorialDraftStore(AppPaths.data().resolve("editorial-drafts"));
+                    EditorialDraftStore.Draft recovered=null;String recoveryError="";
+                    try{recovered=draftStore.load(ownerKey,planId,moduleId).orElse(null);}
+                    catch(IOException error){recoveryError=Objects.toString(error.getMessage(),"Lecture impossible.");}
+                    if(recovered!=null&&recovered.content().equals(committed)){
+                        try{draftStore.clear(ownerKey,planId,moduleId);recovered=null;}
+                        catch(IOException error){recoveryError="Brouillon identique au plan, mais impossible à nettoyer.";recovered=null;}
+                    }
+                    int draftBaseVersion=recovered==null?p.version:recovered.baseVersion();
+                    String initialText=recovered==null?committed:recovered.content();
+                    String statusText=recoveryError.isBlank()?"Texte actuellement présent dans le plan. Les nouvelles modifications seront conservées localement jusqu’à leur enregistrement explicite.":"Brouillon local non récupéré : "+recoveryError;
+                    String statusStyle=recoveryError.isBlank()?"hint":"warning";
+                    if(recovered==null&&recoveryError.isBlank()&&editorialNoticeKey.equals(planId+"/"+moduleId))
+                        statusText=editorialNotice+" File du module : "+client.queued()+" opération(s) en attente. Consultez Synchronisation pour vérifier le partage.";
+                    if(recovered!=null){
+                        String when=java.time.Instant.ofEpochMilli(recovered.savedAtEpochMillis()).atZone(java.time.ZoneId.systemDefault())
+                            .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss"));
+                        statusText=recovered.baseVersion()==p.version
+                            ?"Brouillon local récupéré · v"+recovered.baseVersion()+" · "+when+" · non intégré au plan."
+                            :"Brouillon local récupéré depuis v"+recovered.baseVersion()+" · la version courante est v"+p.version+". Comparez avant de l’enregistrer.";
+                        statusStyle=recovered.baseVersion()==p.version?"hint":"warning";
+                    }
+                    if(initialText.length()>EditorialDraftStore.MAX_CONTENT_CHARS){
+                        statusText+=" Le texte dépasse la limite de récupération locale ("+EditorialDraftStore.MAX_CONTENT_CHARS+" caractères); réduisez-le avant de poursuivre.";
+                        statusStyle="warning";
+                    }
+                    TextArea wording=area(initialText,10);wording.setMinHeight(250);
+                    wording.setAccessibleText("Texte éditorial du module "+m.title);
+                    wording.setTooltip(new Tooltip("Texte sauvegardé en local, non soumis avant l’action explicite. Limite de récupération : "+EditorialDraftStore.MAX_CONTENT_CHARS+" caractères."));
+                    wording.setTextFormatter(new TextFormatter<String>(change->change.getControlNewText().length()<=EditorialDraftStore.MAX_CONTENT_CHARS?change:null));
+                    Label editorialStatus=text(statusText,statusStyle);
+                    if(draft){
+                        boolean[] localDirty={false};
+                        javafx.animation.PauseTransition autosave=new javafx.animation.PauseTransition(javafx.util.Duration.millis(700));
+                        Runnable saveLocalDraft=()->{
+                            if(!localDirty[0])return;
+                            try{
+                                if(wording.getText().equals(committed))draftStore.clear(ownerKey,planId,moduleId);
+                                else draftStore.save(ownerKey,planId,moduleId,draftBaseVersion,wording.getText());
+                                localDirty[0]=false;
+                                editorialStatus.setText(draftBaseVersion==p.version
+                                    ?"Brouillon local enregistré · non intégré au plan et non synchronisé."
+                                    :"Brouillon local enregistré depuis v"+draftBaseVersion+" · non intégré au plan et non synchronisé. Version courante v"+p.version+"; comparez avant réapplication.");
+                            }catch(IOException|RuntimeException error){
+                                editorialStatus.setText("Échec de la sauvegarde locale : "+Objects.toString(error.getMessage(),"erreur inconnue")+". Vos modifications restent dans l’éditeur.");
+                            }
+                        };
+                        autosave.setOnFinished(event->saveLocalDraft.run());
+                        editorCheckpoint=()->{
+                            if(!localDirty[0])return true;
+                            autosave.stop();saveLocalDraft.run();return !localDirty[0];
+                        };
+                        wording.textProperty().addListener((observable,oldValue,newValue)->{
+                            localDirty[0]=true;editorialStatus.setText("Modifications non enregistrées · sauvegarde locale en attente…");autosave.playFromStart();
+                        });
+                        left.getChildren().add(card("Rédaction de la section",wording,editorialStatus,action("Enregistrer la section",()->{
+                            if(!checkpointEditor())return;
+                            if(draftBaseVersion!=p.version&&!confirmStaleDraft(draftBaseVersion,p.version))return;
+                            persist(p.copy().put(PlanWorkshop.moduleField("editorial",moduleId),wording.getText()),p);
+                            try{
+                                draftStore.clear(ownerKey,planId,moduleId);
+                                editorialNotice="Section enregistrée dans le plan local.";
+                            }catch(IOException error){editorialNotice="Section enregistrée dans le plan local, mais le fichier de récupération reste présent : "+error.getMessage();}
+                            editorialNoticeKey=planId+"/"+moduleId;drawn="";render();
+                        })));
+                        if(recovered!=null&&recovered.baseVersion()!=p.version)
+                            left.getChildren().add(card("Contenu actuellement enregistré dans la version courante",output(committed,4)));
+                    }else{
+                        editorCheckpoint=()->true;wording.setEditable(false);
+                        editorialStatus.setText("Cette version n’est plus modifiable. Créez une nouvelle révision pour poursuivre la rédaction. "+statusText);
+                        left.getChildren().add(card("Rédaction de la section · lecture seule",wording,editorialStatus));
+                    }
                     VBox help=card("Aide contextuelle",text(f==null||f.f("assembly").isBlank()?"Où l’équipe doit-elle se rassembler ?":"Point de rassemblement déclaré · "+f.f("assembly"),"hint"),button("Voir le brouillon",()->show(9)));if(f!=null){help.getChildren().add(button("Consulter la fiche source",()->read(f)));if(draft)help.getChildren().add(button("Proposer une formulation",()->wording.setText(f.detail+"\nMoyens déclarés · "+value(f.f("means"))+"\nRassemblement · "+value(f.f("assembly"))+"\nSource · "+f.id)));}right.getChildren().add(help);}
                 case 5->{VBox c=card("Chaîne de dépendances");for(Record r:h)if(r.f("workType").equals(RevisionFlow.SUPPORT)){Record a=RevisionFlow.linked(h,RevisionFlow.ACCEPT,r.id,"");c.getChildren().add(text(Portal.service(r.f("module")).shortName()+" → "+Portal.service(r.f("provider")).shortName()+"\n"+r.detail+" · "+(a==null?"Accord attendu":a.f("result")),"hint"));}if(c.getChildren().size()==1)c.getChildren().add(text("Aucune demande d’appui dans cette révision.","muted"));left.getChildren().add(c);right.getChildren().add(card("Contradictions à résoudre",text(String.join("\n",RevisionFlow.gaps(state,p)),"hint")));if(draft)right.getChildren().add(action("Demander un appui",()->support(p,mods)));}
                 case 6,7->{left.getChildren().add(card(view==6?"Points proposés automatiquement":"Point à traiter",output(agenda(state,p),8)));right.getChildren().add(card(view==6?"Ordre du jour validé":"Décision et action de suivi",text(view==6?(meet==null?"Convocation à préparer":meet.detail):(pv==null?"Procès-verbal à établir":pv.detail),"hint")));if(draft){if(view==6){TextArea items=area(agenda(state,p),5);DatePicker day=new DatePicker(LocalDate.now().plusDays(1));TextField hour=field("09:00");right.getChildren().add(card("Préparer la convocation",group("Points et participants",items),group("Date",day),group("Heure",hour),action("Valider et convoquer",()->{TichyPlan.check(day.getValue()!=null,"Indiquez la date.");LocalDateTime at=day.getValue().atTime(LocalTime.parse(hour.getText()));persist(PlanWorkshop.message(p,role,MEETING,"",ALL,items.getText()).put("date",at),null);})));}else right.getChildren().add(action("Consigner les décisions",()->minutes(p)));}if(pv!=null)right.getChildren().add(button("Lire le PV",()->read(pv)));}
                 case 8->{VBox c=card("Preuves demandées");for(String module:RevisionFlow.ROUTE_PROOF_MODULES){Record v=pv==null?null:RevisionFlow.linked(h,RevisionFlow.PROOF,pv.id,module);c.getChildren().add(text(Portal.service(module).shortName()+"\n"+(v==null?"Aucun constat déposé":RevisionFlow.evidenceText(v)),"hint"));}left.getChildren().add(c);right.getChildren().add(card("Prêt à publier ?",text(gaps.isEmpty()?"Concertation complète":String.join("\n",gaps),"hint")));if(pv!=null&&!pv.f("routeB").isBlank()){right.getChildren().add(button("Voir le tronçon B",()->TerritoryAtlas.inspectRoad(window,role,state,pv.f("routeB"))));if(draft)right.getChildren().add(action("Arrêter le trajet et le repli",()->finalRoute(p,pv,h)));}}
-                case 9->{ListView<String> toc=new ListView<>();toc.getItems().add("Généralités");mods.forEach(r->toc.getItems().add(r.title));toc.getItems().add("Cartes et décisions");toc.setPrefWidth(160);toc.setPrefHeight(345);TextArea extract=output("",12);HBox.setHgrow(extract,Priority.ALWAYS);toc.getSelectionModel().selectedIndexProperty().addListener((o,a,b)->{int n=b.intValue();if(n==0)extract.setText(p.detail+"\n"+p.f("source")+"\n"+p.f("pcf")+"\n"+p.f("pco"));else if(n>0&&n<=mods.size()){Record x=sheet(mods.get(n-1));extract.setText(x==null?"À confirmer":x.detail+"\n"+phaseSummary(x)+"\n"+x.f("means")+"\n"+PlanWorkshop.moduleFieldValue(p,"editorial",ModuleCatalog.moduleForMeasure(mods.get(n-1))));}else if(n>0)extract.setText(pv==null?"PV attendu":RevisionFlow.evidenceText(pv));});toc.getSelectionModel().selectFirst();left.getChildren().add(card("Sommaire et aperçu",new HBox(8,toc,extract)));var review=TichyPlanReview.inspect(state,p);right.getChildren().add(card("Export et contrôles",text(review.missing().isEmpty()?"Contrôles complets":String.join("\n",review.missing().stream().limit(5).toList()),"hint")));if(draft){right.getChildren().add(action("Exporter Word (brouillon)",this::exportWord));right.getChildren().add(button("Intégrer les contributions",()->persist(p.copy().put("compiled",signature(state,p)),p)));Button ready=action("Préparer pour visa APC",()->{Record r=p.copy();r.status=TichyPlan.READY;persist(r.put("reviewDigest",review.digest()),p);});ready.setDisable(!review.missing().isEmpty());right.getChildren().add(ready);}else right.getChildren().add(action("Exporter le Word contrôlé",this::exportWord));}
+                case 9->{ListView<String> toc=new ListView<>();toc.getItems().add("Généralités");mods.forEach(r->toc.getItems().add(r.title));toc.getItems().add("Cartes et décisions");toc.setPrefWidth(160);toc.setPrefHeight(345);TextArea extract=output("",12);HBox.setHgrow(extract,Priority.ALWAYS);toc.getSelectionModel().selectedIndexProperty().addListener((o,a,b)->{int n=b.intValue();if(n==0)extract.setText(p.detail+"\n"+p.f("source")+"\n"+p.f("pcf")+"\n"+p.f("pco"));else if(n>0&&n<=mods.size()){Record x=sheet(mods.get(n-1));extract.setText(x==null?"À confirmer":x.detail+"\n"+phaseSummary(x)+"\n"+x.f("means")+"\n"+PlanWorkshop.moduleFieldValue(p,"editorial",ModuleCatalog.moduleForMeasure(mods.get(n-1))));}else if(n>0)extract.setText(pv==null?"PV attendu":RevisionFlow.evidenceText(pv));});toc.getSelectionModel().selectFirst();left.getChildren().add(card("Sommaire et aperçu",new HBox(8,toc,extract)));var review=TichyPlanReview.inspect(state,p);right.getChildren().add(findingCard(review));if(draft){right.getChildren().add(action("Exporter Word (brouillon)",this::exportWord));right.getChildren().add(button("Intégrer les contributions",()->persist(p.copy().put("compiled",signature(state,p)),p)));Button ready=action("Préparer pour visa APC",()->{Record r=p.copy();r.status=TichyPlan.READY;persist(r.put("reviewDigest",review.digest()),p);});ready.setDisable(!review.findings().isEmpty());right.getChildren().add(ready);}else right.getChildren().add(action("Exporter le Word contrôlé",this::exportWord));}
                 case 10->{left.getChildren().add(card("Circuit d’approbation",text("1   APC   ·   "+value(p.f("apcref")),"section-title"),text("2   Daïra   ·   "+value(p.f("dairaref")),"section-title")));if(Set.of(TichyPlan.READY,TichyPlan.APC).contains(p.status))left.getChildren().add(action("Consigner le visa",this::visa));right.getChildren().add(card("Diffusion contrôlée",text(p.status,"insight")));if(p.status.equals(TichyPlan.APPROVED))right.getChildren().add(action("Diffuser la version",()->post(p,RevisionFlow.DISTRIBUTE,"","Version "+p.id+" à consulter.")));for(Record r:h)if(r.f("workType").equals(RevisionFlow.DISTRIBUTE))right.getChildren().add(text(r.id+" · "+Communications.missing(state,r).size()+" accusés attendus","hint"));}
                 case 11->{left.getChildren().add(card("Exercice / scénario",text(p.f("edition")+" · "+p.status,"hint")));if(p.status.equals(TichyPlan.APPROVED))left.getChildren().add(action("Lancer l’exercice",()->exercise(p,mods,null)));right.getChildren().add(card("Retour d’expérience",text("Actions liées à cette version","hint")));for(Record r:h)if(r.f("workType").equals(RevisionFlow.RUN)){left.getChildren().add(text(r.detail,"hint"));right.getChildren().add(button("Consigner un écart · "+r.id,()->exercise(p,mods,r)));}else if(r.f("workType").equals(RevisionFlow.GAP))right.getChildren().add(text(r.detail,"hint"));}
                 case 12->{TerritoryAtlas atlas=new TerritoryAtlas(window,role,state,client,changed,null);atlas.setPrefHeight(425);main.getChildren().remove(grid);main.getChildren().add(atlas);VBox obs=card("Observations liées à la version");for(Record x:h)if(!x.f("routeA").isBlank()||!x.f("routeB").isBlank())obs.getChildren().add(text(x.id+" · "+value(x.f("routeA"))+" → "+value(x.f("routeB")),"hint"));main.getChildren().add(obs);}
@@ -282,6 +392,47 @@ final class WorkshopPane extends VBox {
             }
             FlowPane foot=row();if(view>=0&&view<12){foot.getChildren().add(button("Précédente",()->show(view-1)));if(view<11)foot.getChildren().add(button("Étape suivante",()->show(view+1)));}
             foot.getChildren().addAll(button("Mes demandes",()->show(13)),button("Historique",()->show(14)),button("Centre d’actions",()->show(15)));main.getChildren().add(foot);
+        }
+        private VBox findingCard(TichyPlanReview.Review review){
+            String overview=review.findings().isEmpty()
+                ?"Aucun blocage détecté par les contrôles disponibles · cela ne garantit ni l’exhaustivité ni l’approbation du plan."
+                :review.findings().size()+" point(s) bloquant(s) pour la préparation · contrôles déterministes uniquement, sans analyse IA.";
+            ListView<TichyPlanReview.Finding> findings=new ListView<>();findings.getItems().setAll(review.findings());
+            findings.setAccessibleText("Résultats des contrôles déterministes de préparation");
+            findings.setPlaceholder(text("Aucun blocage détecté par les règles disponibles.","muted"));
+            findings.setPrefHeight(Math.min(360,Math.max(150,review.findings().size()*62)));
+            findings.setCellFactory(list->new ListCell<>(){
+                @Override protected void updateItem(TichyPlanReview.Finding finding,boolean empty){
+                    super.updateItem(finding,empty);setWrapText(true);
+                    setText(empty||finding==null?null:"BLOQUANT · "+categoryLabel(finding.category())+"\n"+finding.location()+" · "+finding.message());
+                }
+            });
+            Label detail=text("Sélectionnez un point pour afficher sa règle et son origine de détection.","hint");
+            findings.getSelectionModel().selectedItemProperty().addListener((observable,oldValue,finding)->{
+                if(finding==null){detail.setText("Sélectionnez un point pour afficher sa règle et son origine de détection.");return;}
+                String digest=finding.contentDigest();
+                detail.setText("Règle · "+finding.ruleId()+"\nContrôle d’origine · "+finding.detector()+"\nCible · "+finding.planId()+" v"+finding.planVersion()
+                    +" · empreinte "+digest.substring(0,Math.min(12,digest.length()))+"\n"+finding.message());
+            });
+            Button open=button("Ouvrir l’élément concerné",()->openFinding(findings.getSelectionModel().getSelectedItem()));
+            open.setDisable(true);open.disableProperty().bind(findings.getSelectionModel().selectedItemProperty().isNull());
+            return card("Contrôles déterministes · v"+p.version,text(overview,"hint"),findings,detail,open);
+        }
+        private String categoryLabel(TichyPlanReview.FindingCategory category){
+            return switch(category){
+                case ADMINISTRATIVE->"Administratif";case STRUCTURE->"Structure";case OPERATIONAL->"Opérationnel";
+                case CONTRIBUTION->"Contribution";case RESPONSIBILITY->"Responsabilité";case COORDINATION->"Coordination";case EVIDENCE->"Source / preuve";
+            };
+        }
+        private void openFinding(TichyPlanReview.Finding finding){
+            if(finding==null)return;
+            switch(finding.target()){
+                case PLAN->show(0);
+                case CONTRIBUTIONS->{if(ModuleCatalog.isModule(finding.module()))module=finding.module();show(1);}
+                case DEPENDENCIES->show(5);
+                case PROOFS->show(8);
+                case MEETING->show(finding.message().startsWith("Convoquer")?6:7);
+            }
         }
         Record sheet(Record m){return last(h,SHEET,ModuleCatalog.moduleForMeasure(m));}
         VBox card(String title,Node... children){VBox b=new VBox(10,text(title.toUpperCase(Locale.FRANCE),"bureau-caption"));b.getStyleClass().add("bureau-card");b.getChildren().addAll(children);b.setMinWidth(0);return b;}

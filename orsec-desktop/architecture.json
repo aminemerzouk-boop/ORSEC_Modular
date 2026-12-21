@@ -23,6 +23,7 @@
       "classes": [
         "PlanWorkshop",
         "RevisionFlow",
+        "EditorialDraftStore",
         "WorkshopPane",
         "PlanMapAnnex",
         "TrainingPlans",

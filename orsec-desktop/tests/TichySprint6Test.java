@@ -53,6 +53,17 @@ public final class TichySprint6Test {
             yes(!server.apply(Operation.edit(Role.PC01,premature,stored.version)).ok(),"cannot skip the review");
             TichyPlanReview.Review incomplete=TichyPlanReview.inspect(server.snapshot(),stored);
             yes(incomplete.missing().size()==38,"finds incomplete assignments in each phase");
+            String analysedPlanId=stored.id;int analysedPlanVersion=stored.version;
+            yes(incomplete.findings().size()==incomplete.missing().size()
+                &&incomplete.findings().stream().allMatch(f->f.readinessBlocking()&&f.planId().equals(analysedPlanId)
+                    &&f.planVersion()==analysedPlanVersion&&f.contentDigest().equals(incomplete.digest())),
+                "each deterministic blocker is structured and bound to the analysed plan snapshot");
+            yes(incomplete.findings().stream().anyMatch(f->f.category()==TichyPlanReview.FindingCategory.RESPONSIBILITY
+                &&f.target()==TichyPlanReview.FindingTarget.CONTRIBUTIONS&&f.module().equals(ModuleCatalog.PUBLIC_WORKS)),
+                "responsibility findings carry a canonical module navigation target");
+            String stableId=incomplete.findings().get(0).id();
+            yes(stableId.equals(TichyPlanReview.inspect(server.snapshot(),stored).findings().get(0).id()),
+                "finding identifiers are deterministic for the same plan snapshot");
             Record ready=stored.copy();ready.status=TichyPlan.READY;
             ready.put("reviewDigest",incomplete.digest());
             yes(!server.apply(Operation.edit(Role.PC01,ready,stored.version)).ok(),"incomplete version cannot be prepared");
@@ -65,7 +76,8 @@ public final class TichySprint6Test {
                 if(!reply.ok())throw new AssertionError(reply.detail);
             }
             TichyPlanReview.Review complete=TichyPlanReview.inspect(server.snapshot(),stored);
-            yes(complete.missing().isEmpty()&&complete.changes().size()>13,"complete directory and comparison with the base plan");
+            yes(complete.missing().isEmpty()&&complete.findings().isEmpty()&&complete.changes().size()>13,
+                "complete directory clears deterministic blockers and preserves comparison with the base plan");
             yes(!server.apply(Operation.edit(Role.PC01,ready,stored.version)).ok(),"rejects an outdated review snapshot");
             ready.put("reviewDigest",complete.digest());
             ok(server,Role.PC01,ready,stored);

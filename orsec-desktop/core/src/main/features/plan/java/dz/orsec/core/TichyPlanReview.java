@@ -26,25 +26,62 @@ final class TichyPlanReview {
             FIELDS.put("procedure"+i,"Procédure · "+TichyPlan.PHASES.get(i));
     }
 
-    record Review(List<String> missing, List<String> changes, String base, String digest) {}
+    enum FindingCategory { ADMINISTRATIVE, STRUCTURE, OPERATIONAL, CONTRIBUTION, RESPONSIBILITY, COORDINATION, EVIDENCE }
+    enum FindingTarget { PLAN, CONTRIBUTIONS, DEPENDENCIES, PROOFS, MEETING }
+    record Finding(String id,String ruleId,FindingCategory category,FindingTarget target,String module,
+                   String location,String message,String detector,String planId,int planVersion,
+                   String contentDigest,boolean readinessBlocking) {}
+    private record FindingSeed(String ruleId,FindingCategory category,FindingTarget target,String module,
+                               String location,String message,String detector) {}
+    private record PendingRoute(FindingCategory category,FindingTarget target,String module,String location) {}
+    record Review(List<String> missing,List<String> changes,String base,String digest,List<Finding> findings) {
+        Review {
+            missing=List.copyOf(missing);changes=List.copyOf(changes);findings=List.copyOf(findings);
+        }
+        Review(List<String> missing,List<String> changes,String base,String digest) {
+            this(missing,changes,base,digest,List.of());
+        }
+    }
 
     static Review inspect(State state,Record plan) {
         List<String> missing=new ArrayList<>(), changes=new ArrayList<>();
+        List<FindingSeed> findingSeeds=new ArrayList<>();
         Record origin=TichyPlan.version(state,plan.f("base"));
         if(origin==null)origin=TichyPlan.reference();
         List<Record> measures=TichyPlan.measures(state,plan);
         Map<String,Record> before=new LinkedHashMap<>();
         for(Record measure:TichyPlan.measures(state,origin))before.put(measure.f("code"),measure);
-        if(plan.title.isBlank())missing.add("Intitulé du plan");
+        if(plan.title.isBlank())block(missing,findingSeeds,"plan.title.required",FindingCategory.ADMINISTRATIVE,
+            FindingTarget.PLAN,"","Plan · intitulé","Intitulé du plan","TichyPlanReview.inspect");
         if(!plan.title.equals(origin.title))changes.add("Intitulé du plan");
         if(!plan.detail.equals(origin.detail))changes.add("Description générale");
         for(var field:FIELDS.entrySet()){
-            if(plan.f(field.getKey()).isBlank())missing.add(field.getValue());
+            if(plan.f(field.getKey()).isBlank()){
+                FindingCategory category=switch(field.getKey()){
+                    case "edition"->FindingCategory.ADMINISTRATIVE;
+                    case "source"->FindingCategory.EVIDENCE;
+                    case "pcf","pco"->FindingCategory.COORDINATION;
+                    case "logistics","procedure0","procedure1","procedure2"->FindingCategory.OPERATIONAL;
+                    default->FindingCategory.STRUCTURE;
+                };
+                block(missing,findingSeeds,"plan.field."+field.getKey()+".required",category,
+                    FindingTarget.PLAN,"","Plan · "+field.getValue(),field.getValue(),"TichyPlanReview.inspect");
+            }
             if(!plan.f(field.getKey()).equals(origin.f(field.getKey())))changes.add(field.getValue());
         }
         if("Oui".equals(plan.f("guided"))){
-            missing.addAll(PlanWorkshop.pending(state,plan));
-            if(!plan.f("compiled").equals(PlanWorkshop.signature(state,plan)))missing.add("Générer la synthèse des dernières contributions.");
+            List<String> reviewGaps=PlanWorkshop.pending(state,plan);
+            Set<String> revisionGaps=new HashSet<>(RevisionFlow.gaps(state,plan));
+            for(String gap:reviewGaps){
+                PendingRoute route=route(gap,measures);
+                String detector=revisionGaps.contains(gap)?"RevisionFlow.gaps":"PlanWorkshop.pending";
+                String rule=detector.equals("RevisionFlow.gaps")?"revisionflow.gap."+route.category().name().toLowerCase(Locale.ROOT)
+                    :"planworkshop.pending."+route.category().name().toLowerCase(Locale.ROOT);
+                block(missing,findingSeeds,rule,route.category(),route.target(),route.module(),route.location(),gap,detector);
+            }
+            if(!plan.f("compiled").equals(PlanWorkshop.signature(state,plan)))
+                block(missing,findingSeeds,"plan.contributions.signature.current",FindingCategory.CONTRIBUTION,
+                    FindingTarget.CONTRIBUTIONS,"","Contributions · synthèse","Générer la synthèse des dernières contributions.","PlanWorkshop.signature");
         }
         boolean active=false;
         for(Record measure:measures){
@@ -59,18 +96,61 @@ final class TichyPlanReview {
                 if(measure.f("lead"+i).isBlank())absent.add("responsable");
                 if(measure.f("deputy"+i).isBlank())absent.add("suppléant");
                 if(measure.f("contact"+i).isBlank())absent.add("contact");
-                if(!absent.isEmpty())missing.add(label+" / "+TichyPlan.PHASES.get(i)+" · "+String.join(", ",absent));
+                if(!absent.isEmpty()){
+                    String module=ModuleCatalog.moduleForMeasure(measure);
+                    String location=measure.title+" · "+TichyPlan.PHASES.get(i);
+                    String message=label+" / "+TichyPlan.PHASES.get(i)+" · "+String.join(", ",absent);
+                    block(missing,findingSeeds,"plan.measure.phase.assignment.required",FindingCategory.RESPONSIBILITY,
+                        FindingTarget.CONTRIBUTIONS,module,location,message,"TichyPlanReview.inspect");
+                }
             }
         }
         for(Record previous:before.values())changes.add(previous.f("code")+" · "+previous.title+" · supprimée");
-        if(!active)missing.add("Au moins une mesure en service");
+        if(!active)block(missing,findingSeeds,"plan.measure.active.required",FindingCategory.STRUCTURE,
+            FindingTarget.PLAN,"","Mesures · état de service","Au moins une mesure en service","TichyPlanReview.inspect");
         StringBuilder snapshot=new StringBuilder();
         append(snapshot,plan.id);append(snapshot,plan.title);append(snapshot,plan.detail);
         new TreeMap<>(plan.fields).forEach((key,value)->{
             if(!APPROVAL_FIELDS.contains(key)){append(snapshot,key);append(snapshot,value);}
         });
         for(Record measure:measures)append(snapshot,identity(measure));
-        return new Review(List.copyOf(missing),List.copyOf(changes),origin.f("edition"),Domain.digest(snapshot.toString()));
+        String digest=Domain.digest(snapshot.toString());
+        List<Finding> findings=findingSeeds.stream().map(seed->{
+            String id=Domain.digest(plan.id+"|"+plan.version+"|"+digest+"|"+seed.ruleId()+"|"+seed.location()+"|"+seed.message()).substring(0,24);
+            return new Finding(id,seed.ruleId(),seed.category(),seed.target(),seed.module(),seed.location(),seed.message(),
+                seed.detector(),plan.id,plan.version,digest,true);
+        }).toList();
+        return new Review(missing,changes,origin.f("edition"),digest,findings);
+    }
+
+    private static void block(List<String> missing,List<FindingSeed> findings,String ruleId,
+                               FindingCategory category,FindingTarget target,String module,String location,
+                               String message,String detector){
+        missing.add(message);
+        findings.add(new FindingSeed(ruleId,category,target,module,location,message,detector));
+    }
+
+    private static PendingRoute route(String message,List<Record> measures){
+        if(message.startsWith("Convoquer")||message.startsWith("Consigner les décisions"))
+            return new PendingRoute(FindingCategory.COORDINATION,FindingTarget.MEETING,"","Réunion de concertation");
+        if(message.startsWith("Accord attendu"))
+            return new PendingRoute(FindingCategory.COORDINATION,FindingTarget.DEPENDENCIES,"","Appui interservices");
+        if(message.startsWith("Confirmer le trajet")||message.startsWith("Revoir la décision")
+            ||message.startsWith("Secrétariat général · arrêter"))
+            return new PendingRoute(FindingCategory.EVIDENCE,FindingTarget.PROOFS,"","Preuves et arbitrage du trajet");
+        if(message.startsWith("Équipe déclarée deux fois"))
+            return new PendingRoute(FindingCategory.RESPONSIBILITY,FindingTarget.CONTRIBUTIONS,"","Affectations intermodules");
+        for(Record measure:measures){
+            if(!message.startsWith(measure.title))continue;
+            String module=ModuleCatalog.moduleForMeasure(measure);
+            if(message.contains("fiche attendue"))
+                return new PendingRoute(FindingCategory.CONTRIBUTION,FindingTarget.CONTRIBUTIONS,module,measure.title);
+            if(message.contains("objection à arbitrer"))
+                return new PendingRoute(FindingCategory.COORDINATION,FindingTarget.MEETING,module,measure.title);
+            if(message.contains("distinguer le titulaire"))
+                return new PendingRoute(FindingCategory.RESPONSIBILITY,FindingTarget.CONTRIBUTIONS,module,measure.title);
+        }
+        return new PendingRoute(FindingCategory.COORDINATION,FindingTarget.CONTRIBUTIONS,"","Concertation interservices");
     }
 
     private static String measureChanges(Record before,Record after) {

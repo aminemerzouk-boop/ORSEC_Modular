@@ -17,8 +17,8 @@ The runner compiles every test, executes each selected test in its own JVM/home,
 | Feature / module area | Existing relevant tests / regression coverage |
 |---|---|
 | shell | CoreSmokeTest, WorkspaceFlowTest, UxRegression, CompactLayoutTest, FireFormLayoutTest, FirePresentationTest, DemoChoiceTest |
-| plan | TichySprint6Test, TichySprint6UiTest, TichyUpgradeTest, RevisionWorkflowTest |
-| revision | RevisionWorkflowTest, Sprint7WorkshopTest, TichySprint6Test |
+| plan | TichySprint6Test (including snapshot-bound deterministic review findings), TichySprint6UiTest, TichyUpgradeTest, RevisionWorkflowTest |
+| revision | EditorialDraftStoreTest, RevisionWorkflowTest, Sprint7WorkshopTest, TichySprint6Test |
 | missions | CoreSmokeTest, WorkspaceFlowTest, Sprint4IntegrationTest, TichySprint6Test |
 | population | CoreSmokeTest, WorkspaceFlowTest, TichySprint6Test |
 | alerts | CoreSmokeTest, Sprint4RulesTest, TichySprint6Test, Sprint4IntegrationTest |

@@ -1,6 +1,6 @@
 # Plan ORSEC
 
-Plan/measure records, activation decisions, validation and export.
+Plan/measure records, activation decisions, validation and export. `TichyPlanReview` exposes the existing deterministic readiness checks as snapshot-bound findings (rule ID, category, detector, location and navigation target); the SG review view presents them without adding AI or persistence semantics.
 
 Source root: `java/`; retained package: `dz.orsec.core`.
 Classes: TichyPlan, TichyPlanPane, TichyPlanReview.
