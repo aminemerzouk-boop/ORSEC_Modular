@@ -30,6 +30,15 @@ public final class ModuleIdentityTest {
             ModuleCatalog.WATER, ModuleCatalog.EQUIPMENT, ModuleCatalog.TELECOMMUNICATIONS,
             ModuleCatalog.TRANSPORT, ModuleCatalog.EXPERTISE);
 
+        for (ModuleCatalog.Module module : ModuleCatalog.modules()) {
+            AccountSession assistantUser = session(SecurityProfile.ADMINISTRATEUR, module.code());
+            check(module.pages().contains("Assistant IA")
+                    && ModuleCatalog.canOpenPage(assistantUser, "Assistant IA"),
+                module.code() + " accounts can open the shared Assistant IA page");
+        }
+        check(ModuleCatalog.routeModule("Assistant IA").equals(ModuleCatalog.EXPERTISE),
+            "The shared Assistant IA page retains its canonical Expertise et bilan route");
+
         for (int index = 1; index <= measureModules.size(); index++) {
             String expected = measureModules.get(index - 1);
             Record seeded = TichyPlan.baseMeasure("IDENTITY-PLAN", index);

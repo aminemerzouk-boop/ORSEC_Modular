@@ -54,6 +54,6 @@ final class Portal {
         Group g=new Group(s);g.setScaleX(size/24d);g.setScaleY(size/24d);StackPane p=new StackPane(g);p.setAlignment(Pos.CENTER);p.setMinSize(size+6,size+6);p.setPrefSize(size+6,size+6);p.setMaxSize(size+6,size+6);p.setMouseTransparent(true);return p;
     }
     static String nav(String title){return switch(title){
-        case "Tableau de bord"->"grid";case "Communications","Alertes"->"message";case "Atlas territorial","Routes","Lieux & zones"->"map";
+        case "Tableau de bord"->"grid";case "Communications","Alertes","Assistant IA"->"message";case "Atlas territorial","Routes","Lieux & zones"->"map";
         case "Équipes","Personnel","Victimes","Parcours population","Espace humanitaire"->"people";case "Ressources"->"box";case "Simulation"->"arrow";case "Serveur","Synchronisation"->"radio";default->"file";};}
 }

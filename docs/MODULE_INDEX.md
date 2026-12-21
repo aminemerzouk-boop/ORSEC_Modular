@@ -21,6 +21,8 @@ Paths are relative to the repository root. The 14 account-assigned application m
 | `expertise-bilan` | Expertise et bilan | `orsec-desktop/module-expertise-bilan` · `orsec-desktop/windows/RUN-EXPERTISE-BILAN.bat` |
 | `secretariat-general` | Secrétariat général | `orsec-desktop/module-secretariat-general` · `orsec-desktop/windows/RUN-SECRETARIAT-GENERAL.bat` |
 
+Every module navigation includes **Assistant IA**. Its local tools retain the active module’s context and permissions; the documentary RAG tab is also reachable from each module.
+
 An account stores one or more module slugs plus a security profile; it has no PC/post assignment. Existing PC01–PC07 accounts are migrated to module assignments at account-directory load, and their legacy post field is not written back. PC/post labels that remain in historical records and workflow fixtures are compatibility/domain context, not account identity or authorization. New plan-revision correspondence, audience lists, minute/proof keys, and local draft paths use canonical module slugs; historical numeric measure codes, PC recipients/fields, PC-owned inventory rows, and old role-folder drafts are read only for compatibility.
 
 ## Shared feature ownership

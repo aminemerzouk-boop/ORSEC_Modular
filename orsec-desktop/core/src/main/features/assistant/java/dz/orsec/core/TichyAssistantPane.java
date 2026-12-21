@@ -109,7 +109,7 @@ final class TichyAssistantPane extends VBox {
             TabPane tabs=new TabPane(tab("Questions",questions()),tab("Simulation",simulation()),tab("Missions et moyens",recommendation()),
                 tab("Rechercher dans le plan",knowledge()),documentaryTab);
             assistantTabs=tabs;tabs.setId("orsec-assistant-tabs");
-            getChildren().add(page("Assistant ORSEC · Tichy","Simuler les défaillances, calculer les écarts et rechercher les fiches depuis ce poste.",
+            getChildren().add(page("Assistant IA ORSEC","Aide locale et documentaire, préparation d’exercices et consultation du plan pour le module actif.",
                 tabs,row(button("Ouvrir le RAG documentaire",this::openDocumentary))));
         }
         runs.valueProperty().addListener((o,a,b)->{
@@ -272,7 +272,7 @@ final class TichyAssistantPane extends VBox {
     }
 
     private Node questions(){
-        TextArea conversation=output("Assistant local de Tichy. Choisissez le plan et l’exercice, puis posez votre question.",13);
+        TextArea conversation=output("Assistant local ORSEC. Choisissez le plan et l’exercice, puis posez votre question.",13);
         TextField question=field("");
         question.setPromptText("Qui dirige le PCO ? Pourquoi manque-t-il des places ?");
         question.setPrefColumnCount(40);

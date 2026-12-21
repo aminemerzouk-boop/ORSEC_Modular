@@ -1,6 +1,6 @@
 # Assistants ORSEC
 
-La navigation Assistant IA ouvre le nouvel onglet RAG documentaire. Les onglets Questions, Simulation, Missions et moyens et Rechercher dans le plan restent disponibles et gardent leurs règles locales.
+L’entrée de navigation **Assistant IA** est disponible dans les 14 modules et ouvre l’onglet RAG documentaire. Les onglets Questions, Simulation, Missions et moyens et Rechercher dans le plan restent disponibles; les outils locaux utilisent le contexte et les permissions du module actif.
 
 | Fichiers | Responsabilité |
 |---|---|
