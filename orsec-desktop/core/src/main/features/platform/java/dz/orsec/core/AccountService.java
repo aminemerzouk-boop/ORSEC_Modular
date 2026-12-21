@@ -34,8 +34,23 @@ public final class AccountService {
     private static final Type LEGACY_ACCOUNT_LIST = new TypeToken<List<LegacyAccount>>() { }.getType();
 
     /** Read-only compatibility shape for upgrading stored accounts that still contain a PC post field. */
-    private static final class LegacyAccount extends Account {
-        Role post;
+    private static final class LegacyAccount {
+        public String id = UUID.randomUUID().toString();
+        public String username = "";
+        public String displayName = "";
+        public SecurityProfile profile = SecurityProfile.OBSERVATEUR;
+        public Role post;
+        public List<String> modules = new ArrayList<>();
+        public String organization = "";
+        public String personnelId = "";
+        public boolean active = true;
+        public String passwordSalt = "";
+        public String passwordVerifier = "";
+        public int failedAttempts;
+        public long lockedUntil;
+        public long sessionVersion = 1;
+        public long createdAt = System.currentTimeMillis();
+        public long updatedAt = System.currentTimeMillis();
     }
     private static final byte[] DUMMY_SALT = randomBytes(16);
     private static final byte[] DUMMY_HASH = derive("ORSEC-invalid-login-timing".toCharArray(), DUMMY_SALT);

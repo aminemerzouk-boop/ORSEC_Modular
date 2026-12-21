@@ -367,13 +367,13 @@ final class TichyPlanPane extends VBox {
         TextField title=field(r.title),org=field(r.f("organisation")),source=field(r.f("source")),maps=field(r.f("maps"));
         TextArea tasks=area(r.detail,3);
         List<String> measureModules=ModuleCatalog.modules().stream().map(ModuleCatalog.Module::code)
-            .filter(code->!code.equals(ModuleCatalog.GENERAL_SECRETARIAT)).toList();
+            .filter(moduleSlug->!moduleSlug.equals(ModuleCatalog.GENERAL_SECRETARIAT)).toList();
         String moduleCode=Objects.toString(ModuleCatalog.moduleForMeasure(r),ModuleCatalog.PUBLIC_WORKS);
         ComboBox<String> module=combo(measureModules,moduleCode);
         module.setConverter(new javafx.util.StringConverter<>(){
-            @Override public String toString(String code){return code==null?"":ModuleCatalog.label(code);}
+            @Override public String toString(String moduleSlug){return moduleSlug==null?"":ModuleCatalog.label(moduleSlug);}
             @Override public String fromString(String label){return measureModules.stream()
-                .filter(code->ModuleCatalog.label(code).equals(label)).findFirst().orElse(null);}
+                .filter(moduleSlug->ModuleCatalog.label(moduleSlug).equals(label)).findFirst().orElse(null);}
         });
         ComboBox<String> post=combo(List.of("PC02","PC03","PC04","PC05","PC06"),r.f("post").isBlank()?"PC06":r.f("post"));
         ComboBox<String> skill=combo(List.of("Sauvetage","Sécurité","Médical","Travaux","Logistique","Polyvalente"),r.f("specialty"));
