@@ -178,15 +178,18 @@ public final class ClientService {
     public String moduleCode() { return moduleCode; }
     public String moduleLabel() { return ModuleCatalog.label(moduleCode); }
     public Operation createOperation(Record record) {
-        if (localOnly) return Operation.create(role, record);
+        if (localOnly) return Operation.createLocalFixture(role, record);
         return Operation.create(moduleCode, record);
     }
     public Operation editOperation(Record record, int previousVersion) {
-        if (localOnly) return Operation.edit(role, record, previousVersion);
+        if (localOnly) return Operation.editLocalFixture(role, record, previousVersion);
         return Operation.edit(moduleCode, record, previousVersion);
     }
     public AccountSession session() { return account; }
     public boolean localOnly() { return localOnly; }
+    public boolean allowsLocalFixture(String kind) {
+        return localOnly && ServerEngine.allowedForLocalFixture(role, kind);
+    }
     public boolean forcedOffline() { return forcedOffline; }
     public boolean connected() { return connected; }
     public boolean authenticationRequired() { return authenticationRequired; }
@@ -260,7 +263,7 @@ public final class ClientService {
         if (operation == null || operation.record == null) throw new IllegalArgumentException("Opération de module invalide.");
         if (account == null) {
             if (!Objects.equals(operation.actor, role.name())) throw new IllegalArgumentException("Contexte local invalide.");
-            if (!ServerEngine.allowed(role, operation.record.kind)) throw new IllegalArgumentException("Action locale non autorisée.");
+            if (!ServerEngine.allowedForLocalFixture(role, operation.record.kind)) throw new IllegalArgumentException("Action locale non autorisée.");
         } else {
             // Existing domain editors still construct Role-tagged drafts. Normalize once at the
             // authenticated boundary so only the module slug is queued or sent over the wire.

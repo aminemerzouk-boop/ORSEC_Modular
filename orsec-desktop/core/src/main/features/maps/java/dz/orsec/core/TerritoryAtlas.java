@@ -251,7 +251,7 @@ final class TerritoryAtlas extends VBox {
 
     private boolean canCreate(String kind){
         if(client==null)return false;
-        if(client.localOnly())return ServerEngine.allowed(role,kind);
+        if(client.localOnly())return client.allowsLocalFixture(kind);
         Record draft=Record.of("POLICY-CHECK",kind,"Autorisation",role.name(),Catalog.states(kind).get(0),"",territory.getValue(),0,0);
         return PermissionPolicy.canWrite(client.session(),client.createOperation(draft),client.getState());
     }

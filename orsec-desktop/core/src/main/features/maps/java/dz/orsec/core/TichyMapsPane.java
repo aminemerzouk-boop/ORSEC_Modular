@@ -143,7 +143,7 @@ final class TichyMapsPane extends VBox {
 
 
     private boolean canCreate(String kind){
-        if(client.localOnly())return ServerEngine.allowed(role,kind);
+        if(client.localOnly())return client.allowsLocalFixture(kind);
         Record draft=Record.of("POLICY-CHECK",kind,"Autorisation",role.name(),Catalog.states(kind).get(0),"","Tichy",0,0);
         return PermissionPolicy.canWrite(client.session(),client.createOperation(draft),client.getState());
     }

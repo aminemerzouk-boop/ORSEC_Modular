@@ -50,7 +50,6 @@ public final class AccountService {
         public long lockedUntil;
         public long sessionVersion = 1;
         public long createdAt = System.currentTimeMillis();
-        public long updatedAt = System.currentTimeMillis();
     }
     private static final byte[] DUMMY_SALT = randomBytes(16);
     private static final byte[] DUMMY_HASH = derive("ORSEC-invalid-login-timing".toCharArray(), DUMMY_SALT);

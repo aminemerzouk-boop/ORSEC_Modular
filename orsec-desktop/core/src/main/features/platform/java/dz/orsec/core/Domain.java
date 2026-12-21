@@ -57,10 +57,24 @@ public final class Domain {
         public Record record=new Record();
         public long time=System.currentTimeMillis();
         public Operation(){}
-        /** Legacy fixture factory; ClientService replaces this identity with the selected module at its boundary. */
-        @Deprecated public static Operation create(Role role,Record r){Operation o=new Operation();o.actor=role.name();o.module=ModuleCatalog.legacyModuleFor(role);o.mode="CREATE";o.subject=r.id;o.record=r.copy();return o;}
-        /** Legacy fixture factory; ClientService replaces this identity with the selected module at its boundary. */
-        @Deprecated public static Operation edit(Role role,Record r,int previousVersion){Operation o=new Operation();o.actor=role.name();o.module=ModuleCatalog.legacyModuleFor(role);o.mode="EDIT";o.subject=r.id;o.record=r.copy();o.baseVersion=previousVersion;return o;}
+        /** Local-only compatibility adapter for domain fixtures; no account or network request may use this actor. */
+        public static Operation createLocalFixture(Role role,Record r){
+            Objects.requireNonNull(role,"role");
+            Operation o=create(ModuleCatalog.legacyModuleFor(role),r);
+            o.actor=role.name();
+            return o;
+        }
+        /** Local-only compatibility adapter for domain fixtures; no account or network request may use this actor. */
+        public static Operation editLocalFixture(Role role,Record r,int previousVersion){
+            Objects.requireNonNull(role,"role");
+            Operation o=edit(ModuleCatalog.legacyModuleFor(role),r,previousVersion);
+            o.actor=role.name();
+            return o;
+        }
+        /** Legacy fixture factory retained for older tests and local adapters. */
+        @Deprecated public static Operation create(Role role,Record r){return createLocalFixture(role,r);}
+        /** Legacy fixture factory retained for older tests and local adapters. */
+        @Deprecated public static Operation edit(Role role,Record r,int previousVersion){return editLocalFixture(role,r,previousVersion);}
         public static Operation create(String module,Record r){Operation o=new Operation();o.module=ModuleCatalog.require(module).code();o.actor=o.module;o.mode="CREATE";o.subject=r.id;o.record=r.copy();return o;}
         public static Operation edit(String module,Record r,int previousVersion){Operation o=new Operation();o.module=ModuleCatalog.require(module).code();o.actor=o.module;o.mode="EDIT";o.subject=r.id;o.record=r.copy();o.baseVersion=previousVersion;return o;}
     }

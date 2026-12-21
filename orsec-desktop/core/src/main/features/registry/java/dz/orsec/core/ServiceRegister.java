@@ -29,10 +29,7 @@ final class ServiceRegister extends VBox {
                 "Le responsable historique du registre est immuable.");
         } else {
             TichyPlan.check(r.owner.equals(actor.name()),"Responsable de registre invalide.");
-            String legacy=r.f("module").trim();
-            Role expected=legacy.matches("\\d+")||legacy.toUpperCase(Locale.ROOT).startsWith("TICHY_MEASURE_")
-                ?RevisionFlow.post(legacy.replaceFirst("(?i)^TICHY_MEASURE_", ""))
-                :ModuleCatalog.executionContext(module);
+            Role expected=ModuleCatalog.executionContext(module);
             TichyPlan.check(actor==expected,"Le module est rattaché à un autre service.");
         }
         TichyPlan.check(old==null||Objects.equals(module,ModuleCatalog.moduleForServiceRegister(old)),

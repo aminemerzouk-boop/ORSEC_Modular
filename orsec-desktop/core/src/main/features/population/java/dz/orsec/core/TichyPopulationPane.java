@@ -79,7 +79,7 @@ final class TichyPopulationPane extends VBox {
 
 
     private boolean canCreate(String kind){
-        if(client.localOnly())return ServerEngine.allowed(client.role(),kind);
+        if(client.localOnly())return client.allowsLocalFixture(kind);
         if(!Domain.KINDS.contains(kind))return false;
         Record draft=Record.of("POLICY-CHECK",kind,"Autorisation",client.role().name(),Catalog.states(kind).get(0),"","Tichy",0,0);
         return PermissionPolicy.canWrite(client.session(),client.createOperation(draft),client.getState());

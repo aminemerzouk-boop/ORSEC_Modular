@@ -1,6 +1,5 @@
 package dz.orsec.core;
 
-import dz.orsec.core.Domain.Operation;
 import dz.orsec.core.Domain.Record;
 import dz.orsec.core.Domain.Role;
 

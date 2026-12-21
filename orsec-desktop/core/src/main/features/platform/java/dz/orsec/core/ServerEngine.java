@@ -285,6 +285,11 @@ public final class ServerEngine {
  }
  private void admit(Record admission,Record old){Record target=state.get(admission.f("destinationId"));target.number+=admission.number;linkedUpdate(target);for(String id:Catalog.ids(admission.f("patientIds"))){Record v=state.get(id);v.put("destinationId",target.id);if(target.kind.equals("FACILITY")){v.put("facilityId",target.id);v.status="HOSPITALISÉ";}linkedUpdate(v);}state.log(admission.owner,"ACCUEIL CONFIRMÉ",admission.id+" / "+admission.f("missionId")+" / "+admission.f("eventId")+" / "+target.id+" / "+admission.number+" personnes");}
  private Result fail(String code,String text,int v){return new Result(code,text,state.revision,v);}
+ /** Local-only compatibility gate for role-based fixtures; production writes use module permissions. */
+ @SuppressWarnings("deprecation")
+ public static boolean allowedForLocalFixture(Role role,String kind){
+  return allowed(role,kind);
+ }
  /** Legacy fixture/domain adapter only; authenticated writes are gated by module policy. */
  @Deprecated public static boolean allowed(Role r,String kind){return switch(kind){
  case "REPORT"->r==Role.PC01||r==Role.PC07;

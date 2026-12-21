@@ -94,8 +94,8 @@ final class PlanWorkshop {
         switch(r.f("workType")){
             case SHEET -> {
                 String owner=moduleIdentity(r.f("module"));
-                Record module=modules(s,p).stream().filter(m->owner.equals(moduleIdentity(m.f("module")))
-                    ||owner.equals(moduleIdentity(m.f("code")))).findFirst().orElseThrow();
+                check(modules(s,p).stream().anyMatch(m->owner.equals(moduleIdentity(m.f("module")))
+                    ||owner.equals(moduleIdentity(m.f("code")))),"Le module ciblé est absent de cette version.");
                 boolean routedToCommand=ModuleCatalog.planRecipientModules(r.f("recipients")).contains(ModuleCatalog.GENERAL_SECRETARIAT);
                 check(RevisionFlow.moduleActor(role,owner,activeModule)&&routedToCommand,
                     "Cette fiche appartient au module affecté.");
