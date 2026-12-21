@@ -8,7 +8,9 @@ import java.util.concurrent.*;
 import java.util.function.Function;
 
 /** Asynchronous HTTP/JSON adapter; no JavaFX, database access, redirects or question logging. */
-public final class HttpRagClient implements DocumentAssistant {
+public final class HttpRagClient implements DocumentAssistant, ScenarioGenerator {
+    private static final int MAX_SCENARIO_BYTES = 48 * 1024;
+
     public enum Failure { UNAVAILABLE, TIMEOUT, HTTP, INVALID_RESPONSE }
 
     public static final class RagException extends RuntimeException {
@@ -46,6 +48,34 @@ public final class HttpRagClient implements DocumentAssistant {
         return exchange(request, HttpRagClient::answer);
     }
 
+    @Override public CompletableFuture<String> generateScenario(String prompt, String templateJson) {
+        if (prompt == null || prompt.isBlank() || prompt.codePointCount(0, prompt.length()) > 2000)
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Décrivez le scénario en 1 à 2000 caractères."));
+        if (templateJson == null || templateJson.isBlank()
+                || templateJson.getBytes(StandardCharsets.UTF_8).length > MAX_SCENARIO_BYTES)
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Le modèle de scénario est vide ou dépasse 48 Kio."));
+        JsonObject template;
+        try {
+            JsonElement parsed = JsonParser.parseString(templateJson);
+            if (!parsed.isJsonObject()) throw new IllegalArgumentException();
+            template = parsed.getAsJsonObject();
+            if (!template.has("schemaVersion") || !template.get("schemaVersion").getAsJsonPrimitive().isNumber()
+                    || template.get("schemaVersion").getAsInt() != 1
+                    || !template.has("exerciseOnly") || !template.get("exerciseOnly").getAsJsonPrimitive().isBoolean()
+                    || !template.get("exerciseOnly").getAsBoolean()) throw new IllegalArgumentException();
+        } catch (RuntimeException error) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Le modèle doit être un objet JSON de scénario DEMO version 1.", error));
+        }
+        JsonObject body = new JsonObject();
+        body.addProperty("prompt", prompt.strip());
+        body.add("template", template);
+        HttpRequest request = HttpRequest.newBuilder(config.baseUri().resolve("/api/scenario/generate"))
+                .timeout(config.requestTimeout()).header("Accept", "application/json")
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8)).build();
+        return exchange(request, HttpRagClient::scenarioJson);
+    }
+
     @Override public CompletableFuture<BackendHealth> health() {
         HttpRequest request = HttpRequest.newBuilder(config.baseUri().resolve("/health"))
                 .timeout(config.healthTimeout()).header("Accept", "application/json").GET().build();
@@ -57,7 +87,7 @@ public final class HttpRagClient implements DocumentAssistant {
                 HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         CompletableFuture<T> result = transport.handleAsync((response, failure) -> {
             if (failure != null) throw networkFailure(failure);
-            if (response.statusCode() != 200) throw httpFailure(response.statusCode());
+            if (response.statusCode() != 200) throw httpFailure(response.statusCode(), request.uri().getPath());
             try {
                 if (response.body().length() > 1_048_576) throw new IllegalArgumentException();
                 JsonElement element = JSON.fromJson(response.body(), JsonElement.class);
@@ -65,7 +95,7 @@ public final class HttpRagClient implements DocumentAssistant {
                 return parser.apply(element.getAsJsonObject());
             } catch (RuntimeException error) {
                 throw new RagException(Failure.INVALID_RESPONSE,
-                        "Réponse IA invalide ou incomplète. Vérifiez que l'URL correspond au backend RAG ORSEC.", 200);
+                        "Réponse IA invalide ou incomplète. Vérifiez que l'URL correspond au backend local ORSEC.", 200);
             }
         });
         result.whenComplete((value, error) -> { if (result.isCancelled()) transport.cancel(true); });
@@ -82,16 +112,32 @@ public final class HttpRagClient implements DocumentAssistant {
                 "API IA inaccessible. Vérifiez FastAPI, Docker et l'adresse locale configurée. Les autres fonctions ORSEC restent disponibles.", 0);
     }
 
-    private static RagException httpFailure(int status) {
+    private static RagException httpFailure(int status, String path) {
+        boolean scenario = path.equals("/api/scenario/generate");
         String message = switch (status) {
-            case 400, 422 -> "Question ou région refusée par l'API IA. Vérifiez la saisie et la région configurée.";
+            case 400, 422 -> scenario
+                    ? "Demande de scénario refusée. Saisissez une description de 1 à 2000 caractères et réessayez."
+                    : "Question ou région refusée par l'API IA. Vérifiez la saisie et la région configurée.";
             case 401, 403 -> "Accès à l'API IA refusé. Vérifiez la configuration du service.";
-            case 404 -> "Endpoint RAG absent. L'API attendue expose POST /api/ask.";
+            case 404 -> "Endpoint IA absent. Vérifiez que le backend expose /api/ask et /api/scenario/generate.";
             case 429 -> "Le service IA est occupé. Réessayez plus tard.";
-            case 503 -> "RAG indisponible : vérifiez Ollama, le modèle installé et Qdrant. Aucune réponse de remplacement n'a été générée.";
+            case 502 -> scenario
+                    ? "Le modèle local n'a pas renvoyé un scénario JSON utilisable. Réessayez avec une demande plus concise."
+                    : "Le service documentaire n'a pas pu produire une réponse exploitable.";
+            case 503 -> scenario
+                    ? "Génération IA locale indisponible : vérifiez Ollama et le modèle installé. Aucun scénario de remplacement n'a été créé."
+                    : "RAG indisponible : vérifiez Ollama, le modèle installé et Qdrant. Aucune réponse de remplacement n'a été générée.";
             default -> "Erreur du service IA. Vérifiez le backend avant de réessayer.";
         };
         return new RagException(Failure.HTTP, message + " (HTTP " + status + ")", status);
+    }
+
+    private static String scenarioJson(JsonObject root) {
+        JsonElement value = root.get("scenario");
+        if (value == null || !value.isJsonObject()) throw new IllegalArgumentException();
+        String json = value.getAsJsonObject().toString();
+        if (json.getBytes(StandardCharsets.UTF_8).length > MAX_SCENARIO_BYTES) throw new IllegalArgumentException();
+        return json;
     }
 
     private static DocumentAnswer answer(JsonObject root) {

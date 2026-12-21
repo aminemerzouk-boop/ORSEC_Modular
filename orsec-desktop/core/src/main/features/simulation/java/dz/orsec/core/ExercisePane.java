@@ -152,8 +152,8 @@ public final class ExercisePane extends VBox {
 
             VBox fields = new VBox(6,
                 UiKit.text("Complétez les informations, choisissez les modules requis et lancez l'aperçu. "
-                    + "L'assistant IA intégré répond aux questions documentaires; il ne génère pas de scénario. "
-                    + "Pour utiliser une IA externe, importez son JSON avec le bouton prévu.", "hint"),
+                    + "Pour une génération IA locale, ouvrez Assistant IA → Simulation, décrivez l'exercice puis enregistrez le JSON validé; revenez ici pour l'importer. "
+                    + "Le RAG documentaire reste dédié aux questions sur les documents. Les scénarios externes peuvent aussi être importés ici.", "hint"),
                 new Label("Titre du scénario"), titleField,
                 new Label("Aléa / type de situation"), hazardField,
                 new Label("Zone d'exercice"), areaField,

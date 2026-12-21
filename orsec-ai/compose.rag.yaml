@@ -16,6 +16,8 @@ services:
       RAG_SCROLL_CACHE_TTL_SECONDS: ${ORSEC_RAG_SCROLL_CACHE_TTL_SECONDS:-30}
       RAG_NUM_PREDICT: ${ORSEC_RAG_NUM_PREDICT:-280}
       RAG_NUM_CTX: ${ORSEC_RAG_NUM_CTX:-2048}
+      SCENARIO_NUM_PREDICT: ${ORSEC_SCENARIO_NUM_PREDICT:-2500}
+      SCENARIO_NUM_CTX: ${ORSEC_SCENARIO_NUM_CTX:-8192}
       COLLECTION: orsec_tichy_dev_v3
     volumes:
       - ./documents/approved:/data/approved:ro

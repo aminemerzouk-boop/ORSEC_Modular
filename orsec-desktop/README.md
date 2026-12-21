@@ -62,7 +62,7 @@ Maven alone does not execute historical main-method tests. Test matrix and recor
 
 ## Assistant documentaire intégré
 
-The former standalone Python backend was removed intentionally. The optional documentary assistant is under `../orsec-ai`; it uses FastAPI, Llama, Ollama, and Qdrant. Open **Assistant IA → RAG documentaire**. Local questions, plan calculations, documentary consultations, and simulations remain in their existing tabs.
+The former standalone Python backend was removed intentionally. The optional local AI service is under `../orsec-ai`; it uses FastAPI, Llama, Ollama, and Qdrant. Open **Assistant IA → RAG documentaire** for document questions or **Assistant IA → Simulation** to draft a fictional scenario JSON. Scenario generation calls a separate local model endpoint without retrieval or operational records; the desktop validates it with `SimulationScenario.parse` before enabling the JSON save action. Review the file and then use **Simulation → Importer un scénario JSON** to load it into a DEMO exercise.
 
 Copy `ai.properties.example` to `ai.properties` to customize the local URL and timeouts. The default is `http://127.0.0.1:8000`. Settings are read when the panel opens; connection errors remain visible in that panel and do not prevent ORSEC from starting. No Python or Docker process starts automatically.
 

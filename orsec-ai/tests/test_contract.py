@@ -1,4 +1,5 @@
 """Offline contract checks. All HTTP clients are replaced; no vector writes or models."""
+import json
 import unittest
 from unittest.mock import patch
 
@@ -11,6 +12,13 @@ def table(block=12, text='Première ligne: Unité | Responsable | Téléphone'):
     return {'id': str(block), 'score': 0.9, 'retrieval': 'exact_fiche', 'payload': {
         'region': 'tichy', 'kind': 'table', 'section': 'Fiche 09-07-س',
         'block': block, 'segment': 0, 'text': text, 'review_status': 'provisional'}}
+
+
+def scenario_template():
+    return {
+        'schemaVersion': 1, 'id': 'scenario-test', 'exerciseOnly': True,
+        'modules': [{'code': 'secours-evacuation'}], 'timeline': [{}, {}],
+    }
 
 
 class ContractTests(unittest.TestCase):
@@ -64,6 +72,44 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(result['citation_status'], 'retrieved_sources_not_claim_verified')
         self.assertEqual(result['citation_refs'], [])
         self.assertEqual(result['sources'][0]['ref'], 'TICHY-B12-S0')
+
+    def test_scenario_generation_uses_local_model_and_does_not_retrieve_or_mutate(self):
+        generated = scenario_template()
+        generated['title'] = 'Exercice fictif de test'
+        with patch.object(main, 'retrieve') as retrieve, patch.object(main, 'qdrant') as vectors, patch.object(main.httpx, 'Client') as client:
+            model = client.return_value.__enter__.return_value.post.return_value
+            model.json.return_value = {'response': json.dumps(generated, ensure_ascii=False)}
+            response = self.client.post('/api/scenario/generate', json={
+                'prompt': 'Crée un exercice fictif de test.', 'template': scenario_template()})
+        payload = client.return_value.__enter__.return_value.post.call_args.kwargs['json']
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['scenario'], generated)
+        self.assertEqual(response.json()['review_status'], 'unverified')
+        self.assertEqual(payload['format'], 'json')
+        self.assertIn('Crée un exercice fictif de test.', payload['prompt'])
+        self.assertEqual(payload['options']['num_ctx'], main.SCENARIO_NUM_CTX)
+        retrieve.assert_not_called()
+        vectors.assert_not_called()
+
+    def test_scenario_generation_rejects_blank_oversized_and_non_demo_requests(self):
+        template = scenario_template()
+        self.assertEqual(self.client.post('/api/scenario/generate', json={'prompt': ' ', 'template': template}).status_code, 422)
+        self.assertEqual(self.client.post('/api/scenario/generate', json={'prompt': 'x' * 2001, 'template': template}).status_code, 422)
+        template['exerciseOnly'] = False
+        self.assertEqual(self.client.post('/api/scenario/generate', json={'prompt': 'test', 'template': template}).status_code, 422)
+        template['exerciseOnly'] = True
+        template['oversizedTestField'] = 'x' * (48 * 1024)
+        self.assertEqual(self.client.post('/api/scenario/generate', json={'prompt': 'test', 'template': template}).status_code, 413)
+
+    def test_scenario_generation_rejects_invalid_model_json_and_reports_ollama_errors(self):
+        with patch.object(main.httpx, 'Client') as client:
+            client.return_value.__enter__.return_value.post.return_value.json.return_value = {'response': 'not JSON'}
+            self.assertEqual(self.client.post('/api/scenario/generate', json={
+                'prompt': 'test', 'template': scenario_template()}).status_code, 502)
+        with patch.object(main.httpx, 'Client') as client:
+            client.return_value.__enter__.return_value.post.side_effect = httpx.ConnectError('offline')
+            self.assertEqual(self.client.post('/api/scenario/generate', json={
+                'prompt': 'test', 'template': scenario_template()}).status_code, 503)
 
     def test_health_fails_closed_when_services_are_down(self):
         with patch.object(main.httpx, 'Client', side_effect=httpx.ConnectError('offline')), patch.object(main, 'qdrant', side_effect=httpx.ConnectError('offline')):

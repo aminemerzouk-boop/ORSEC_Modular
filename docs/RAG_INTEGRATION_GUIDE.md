@@ -1,4 +1,4 @@
-# Démarrer et utiliser l'assistant documentaire ORSEC
+# Démarrer et utiliser l'assistant IA local ORSEC
 
 Extraire le ZIP dans un nouveau dossier pour éviter de conserver d'anciennes classes compilées. Garder l'installation Docker et ses données persistantes existantes; aucun déplacement ou effacement de ces données n'est nécessaire.
 
@@ -85,7 +85,7 @@ Le délai question de dix minutes tient compte des appels successifs de recherch
 
 ## 4. Lancer et utiliser l'application
 
-Démarrer le service ORSEC partagé et ouvrir un client depuis un lanceur de module, conformément à [`orsec-desktop/README.md`](../orsec-desktop/README.md). Sous Windows, les lanceurs sont `START-ORSEC-SERVICE.bat` et `RUN-<MODULE>.bat`; sous Linux, utiliser `START-ORSEC-SERVICE-LINUX.sh` puis `RUN-LINUX.sh <module-slug>`. Le backend documentaire reste un service local distinct du service ORSEC; ses URL autorisées sont en boucle locale sur l'ordinateur qui exécute le client Java. Pour reconstruire, utiliser les scripts Maven existants. Si l'environnement Linux n'a pas encore ses dépendances natives, exécuter `BUILD-MAVEN-LINUX.sh` avec le cache Maven approprié.
+Démarrer le service ORSEC partagé et ouvrir un client depuis un lanceur de module, conformément à [`orsec-desktop/README.md`](../orsec-desktop/README.md). Sous Windows, les lanceurs sont `START-ORSEC-SERVICE.bat` et `RUN-<MODULE>.bat`; sous Linux, utiliser `START-ORSEC-SERVICE-LINUX.sh` puis `RUN-LINUX.sh <module-slug>`. Le backend IA reste un service local distinct du service ORSEC; ses URL autorisées sont en boucle locale sur l'ordinateur qui exécute le client Java. Pour reconstruire, utiliser les scripts Maven existants. Si l'environnement Linux n'a pas encore ses dépendances natives, exécuter `BUILD-MAVEN-LINUX.sh` avec le cache Maven approprié.
 
 1. Se connecter à un compte affecté au module voulu, puis ouvrir **Assistant IA**. L'onglet **RAG documentaire** est sélectionné.
 2. Consulter le statut; **Vérifier la connexion** relance GET /health.
@@ -94,15 +94,20 @@ Démarrer le service ORSEC partagé et ouvrir un client depuis un lanceur de mod
 5. Ouvrir **Sources documentaires retrouvées** pour lire référence, section, extrait et statut transmis. Le score de récupération n'est pas un taux de confiance. Les références DOCX par bloc ne sont pas des numéros de page.
 6. Pour les données opérationnelles, revenir aux onglets **Questions**, **Simulation**, **Missions et moyens** ou **Rechercher dans le plan**. Ces fonctions locales sont conservées.
 
-L'historique est en mémoire pour la session du module et survit à un changement de page. Il est effacé à l'ouverture d'une nouvelle session ou à la fermeture. Il n'est pas écrit sur disque; seule la question courante et la région sont envoyées au backend. Le RAG ne reçoit pas implicitement les dossiers, missions, stocks ou décisions ORSEC.
+### Générer un scénario JSON fictif
+
+Dans **Assistant IA → Simulation**, décrivez l'exercice (1–2000 caractères), lancez **Générer un scénario JSON**, puis relisez l'aperçu. La route distincte `POST /api/scenario/generate` utilise le modèle Ollama local sans interroger Qdrant; elle reçoit uniquement la demande et un modèle de départ de scénario. Aucun état, dossier, stock, mission ou décision ORSEC n'est transmis. Les réponses du modèle sont non vérifiées : `SimulationScenario.parse` applique la validation stricte de la version 1 et l'action **Enregistrer en JSON…** reste désactivée si le JSON ne respecte pas le contrat. L'enregistrement ne démarre pas de session et ne crée aucune donnée opérationnelle. Pour l'utiliser, ouvrez ensuite la page dédiée **Simulation → Importer un scénario JSON**; le service DEMO revalide encore le fichier avant de publier l'exercice. Le modèle n'est pas une source de procédures officielles : relisez, corrigez et faites valider les informations fictives avant l'exercice.
+
+L'historique documentaire est en mémoire pour la session du module et survit à un changement de page. Il est effacé à l'ouverture d'une nouvelle session ou à la fermeture. Il n'est pas écrit sur disque; seule la question courante et la région sont envoyées à `/api/ask`. Le RAG ne reçoit pas implicitement les dossiers, missions, stocks ou décisions ORSEC. La génération transmet séparément uniquement son prompt et son modèle de départ à `/api/scenario/generate`.
 
 ## 5. Erreurs et limites
 
 | Situation | Comportement |
 |---|---|
 | Docker/API arrêté | Message API inaccessible; ORSEC continue à fonctionner; question conservée. |
-| Ollama/Qdrant non prêts ou modèle absent | Statut de santé dégradé ou erreur HTTP 503; aucune réponse locale/générée de remplacement. |
+| Ollama/Qdrant non prêts ou modèle absent | Statut de santé dégradé ou erreur HTTP 503; aucune réponse locale/générée de remplacement pour le RAG. |
 | Aucun document trouvé / index vide | Réponse de non-disponibilité d'information, sans références inventées. |
+| Génération IA de scénario invalide / service local arrêté | Aucun fichier n'est enregistré; vérifiez le modèle Ollama, réduisez la demande si nécessaire et relancez. Le RAG documentaire reste indépendant. |
 | Réponse trop lente | Délai explicite; saisie réutilisable; pas de nouvelle tentative automatique coûteuse. |
 | JSON incorrect ou mauvais backend | Réponse invalide signalée; aucune réponse provenant d'un ancien contrat n'est affichée. |
 | URL distante ou configuration invalide | Fonction documentaire désactivée avec message; le démarrage et les autres fonctions restent disponibles. |

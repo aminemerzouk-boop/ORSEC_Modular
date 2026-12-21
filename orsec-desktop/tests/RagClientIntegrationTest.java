@@ -42,12 +42,13 @@ public class RagClientIntegrationTest {
         final HttpServer server;
         final ExecutorService executor;
         public volatile String response = evidence();
+        public volatile String scenarioResponse = "{\"scenario\":{}}";
         public volatile String health = "{\"services\":{\"ollama\":\"ok\",\"qdrant\":\"ok\"},\"ready\":true}";
-        public volatile int status = 200;
+        public volatile int status = 200, scenarioStatus = 200;
         public volatile long delay;
-        public final AtomicInteger asks = new AtomicInteger(), healths = new AtomicInteger();
-        public final AtomicReference<JsonObject> lastQuestion = new AtomicReference<>();
-        public final AtomicReference<String> contentType = new AtomicReference<>();
+        public final AtomicInteger asks = new AtomicInteger(), scenarios = new AtomicInteger(), healths = new AtomicInteger();
+        public final AtomicReference<JsonObject> lastQuestion = new AtomicReference<>(), lastScenario = new AtomicReference<>();
+        public final AtomicReference<String> contentType = new AtomicReference<>(), scenarioContentType = new AtomicReference<>();
         Fixture() throws IOException {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             executor = Executors.newCachedThreadPool(r -> { Thread t = new Thread(r, "rag-test-api"); t.setDaemon(true); return t; });
@@ -60,6 +61,14 @@ public class RagClientIntegrationTest {
                 if (!exchange.getRequestMethod().equals("POST")) { reply(exchange, 405, "{}", 0); return; }
                 if (status == 302) exchange.getResponseHeaders().set("Location", "http://192.0.2.1:8000/api/ask");
                 reply(exchange, status, response, delay);
+            });
+            server.createContext("/api/scenario/generate", exchange -> {
+                scenarios.incrementAndGet(); scenarioContentType.set(exchange.getRequestHeaders().getFirst("Content-Type"));
+                String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                lastScenario.set(JsonParser.parseString(body).getAsJsonObject());
+                if (!exchange.getRequestMethod().equals("POST")) { reply(exchange, 405, "{}", 0); return; }
+                if (scenarioStatus == 302) exchange.getResponseHeaders().set("Location", "http://192.0.2.1:8000/api/scenario/generate");
+                reply(exchange, scenarioStatus, scenarioResponse, delay);
             });
             server.start();
         }
@@ -117,6 +126,43 @@ public class RagClientIntegrationTest {
             answer = client.ask("question", "tichy").get(5, TimeUnit.SECONDS);
             yes(answer.requestedFiche() == null && answer.sources().get(0).score() == null, "nullable fields remain null");
 
+            SimulationScenario generatedScenario = SimulationScenario.authoringTemplate();
+            generatedScenario.title = "Exercice IA fictif · essai";
+            generatedScenario.description = "Crue simulée, sans donnée opérationnelle.";
+            String generatedJson = generatedScenario.toJson();
+            String templateJson = SimulationScenario.authoringTemplate().toJson();
+            fixture.scenarioResponse = "{\"scenario\":" + generatedJson + ",\"review_status\":\"unverified\"}";
+            String scenarioPrompt = "Créer un exercice fictif à Constantine · العربية";
+            String scenarioResult = client.generateScenario(scenarioPrompt, templateJson).get(5, TimeUnit.SECONDS);
+            JsonObject sentScenario = fixture.lastScenario.get();
+            yes(sentScenario.size() == 2 && sentScenario.get("prompt").getAsString().equals(scenarioPrompt)
+                    && sentScenario.getAsJsonObject("template").equals(JsonParser.parseString(templateJson).getAsJsonObject()),
+                    "POST /api/scenario/generate sends only the UTF-8 prompt and validated starter template");
+            yes(fixture.scenarioContentType.get().equals("application/json; charset=UTF-8"), "scenario request declares UTF-8 JSON");
+            yes(JsonParser.parseString(scenarioResult).getAsJsonObject().get("title").getAsString().equals(generatedScenario.title),
+                    "scenario object is returned intact for strict SimulationScenario validation");
+            fixture.scenarioStatus = 404;
+            yes(failure(client.generateScenario(scenarioPrompt, templateJson)).status() == 404, "missing generation endpoint fails without fallback");
+            fixture.scenarioStatus = 200;
+            for (String invalidScenario : List.of("{}", "{\"scenario\":[]}")) {
+                fixture.scenarioResponse = invalidScenario;
+                yes(failure(client.generateScenario(scenarioPrompt, templateJson)).failure() == HttpRagClient.Failure.INVALID_RESPONSE,
+                        "missing/non-object scenario response is rejected");
+            }
+            JsonObject oversizedScenario = new JsonObject();oversizedScenario.addProperty("content","x".repeat(49*1024));
+            fixture.scenarioResponse = "{\"scenario\":"+oversizedScenario+"}";
+            yes(failure(client.generateScenario(scenarioPrompt, templateJson)).failure() == HttpRagClient.Failure.INVALID_RESPONSE,
+                    "scenario response over 48 KiB is rejected before UI validation or saving");
+            fixture.scenarioResponse = "{\"scenario\":"+generatedJson+"}";
+            int previousScenarios = fixture.scenarios.get();
+            for (String invalidPrompt : List.of(" ","x".repeat(2001))) {
+                try { client.generateScenario(invalidPrompt,templateJson).get();throw new AssertionError(); }
+                catch (ExecutionException expected) { }
+            }
+            try { client.generateScenario(scenarioPrompt,"[]").get();throw new AssertionError(); }
+            catch (ExecutionException expected) { }
+            yes(fixture.scenarios.get()==previousScenarios,"blank/oversized prompts and invalid templates never reach the generator");
+
             for (int status : new int[]{400, 401, 403, 404, 422, 429, 500, 503, 302}) {
                 fixture.status = status;
                 HttpRagClient.RagException error = failure(client.ask("question", "tichy"));
@@ -161,8 +207,10 @@ public class RagClientIntegrationTest {
         }
         Path config = Files.createTempFile("orsec-ai-config-", ".properties");
         try {
-            Files.writeString(config, "api.url=http://127.0.0.1:8001\nrequest.timeout.seconds=12\n");
+            Files.writeString(config, "");
             Properties system = new Properties(); system.setProperty("orsec.ai.config", config.toString());
+            yes(RagConfig.load(system, Map.of()).baseUri().getPort() == 8000, "built-in API port matches the documented local service");
+            Files.writeString(config, "api.url=http://127.0.0.1:8001\nrequest.timeout.seconds=12\n");
             yes(RagConfig.load(system, Map.of()).baseUri().getPort() == 8001, "file configuration is loaded");
             yes(RagConfig.load(system, Map.of("ORSEC_AI_RAG_URL", "http://127.0.0.1:8002")).baseUri().getPort() == 8002, "environment overrides file");
             system.setProperty("orsec.ai.rag.url", "http://127.0.0.1:8003");

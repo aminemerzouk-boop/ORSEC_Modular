@@ -1,6 +1,6 @@
-# ORSEC document RAG (independent application)
+# ORSEC local AI: document RAG and scenario drafting
 
-Active implementation: backend/app/main.py, hybrid.py, keyword_rank.py, answering.py, common.py. Original application/config/data files and backup versions are preserved byte for byte. Empty rag.py/retrieval.py are placeholders. See ../docs/architecture/RAG_READINESS.md and AI_INTEGRATION_PLAN.md before desktop integration.
+Active implementation: backend/app/main.py, hybrid.py, keyword_rank.py, answering.py, common.py. `POST /api/ask` remains documentary RAG; `POST /api/scenario/generate` uses the local model to draft fictional scenario JSON without retrieval. Original application/config/data files and backup versions are preserved byte for byte. Empty rag.py/retrieval.py are placeholders. See ../docs/architecture/RAG_READINESS.md and AI_INTEGRATION_PLAN.md for the still-local deployment boundaries.
 
 ## Dependencies and execution
 
@@ -35,6 +35,6 @@ PowerShell: activate .venv/Scripts/Activate.ps1 and set `$env:PYTHONPATH='backen
 
 ## Intégration JavaFX du jalon courant
 
-Ce répertoire est l'unique backend IA de référence. Assistant IA → RAG documentaire appelle /api/ask et /health via un adaptateur Java asynchrone. L'ancien backend expérimental supprimé n'est pas requis et ne doit pas être restauré. Aucun code Python, modèle, collection ou réglage Compose n'a été modifié pour cette intégration.
+Ce répertoire est l'unique backend IA de référence. Assistant IA → RAG documentaire appelle /api/ask et /health; Assistant IA → Simulation appelle /api/scenario/generate pour une génération locale sans retrieval. Cette route reçoit uniquement le prompt utilisateur et un modèle de départ validé, ne lit aucun dossier ORSEC, et renvoie un brouillon non vérifié. Le desktop applique ensuite `SimulationScenario.parse`; une réponse invalide ne peut pas être enregistrée. L'ancien backend expérimental supprimé n'est pas requis et ne doit pas être restauré.
 
-Voir ../docs/RAG_INTEGRATION_GUIDE.md pour le démarrage local et les limites de /health, et ../docs/architecture/AI_INTEGRATION_PLAN.md pour les protections PC07/LAN restant à réaliser. La publication réseau reste strictement sur localhost.
+Voir ../docs/RAG_INTEGRATION_GUIDE.md pour le démarrage local, les contrats API et leurs limites, et ../docs/architecture/AI_INTEGRATION_PLAN.md pour les protections PC07/LAN restant à réaliser. La publication réseau reste strictement sur localhost.

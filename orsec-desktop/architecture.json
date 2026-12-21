@@ -136,7 +136,7 @@
     "dz.orsec.platform.config": "JDK only",
     "dz.orsec.platform.network": "JDK only",
     "dz.orsec.platform.cache": "JDK + java.sql + dz.orsec.core.Domain/Codec",
-    "dz.orsec.assistant.rag": "JDK + Gson; read-only FastAPI /api/ask and /health, local URLs only"
+    "dz.orsec.assistant.rag": "JDK + Gson; local-only FastAPI /api/ask, /api/scenario/generate, and /health; generated scenarios are validated by the desktop schema"
   },
   "modules": [
     {
