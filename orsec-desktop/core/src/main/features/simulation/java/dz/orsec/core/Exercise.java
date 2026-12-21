@@ -21,12 +21,40 @@ public final class Exercise {
  new Step("Consigne finale et accusés",Set.of("PC01","PC02","PC03","PC04","PC05","PC06","PC07"),"PC1 diffuse une Décision finale avec accusé demandé à tous les postes. Chaque destinataire l'ouvre et accuse réception."),
  new Step("Décision de levée",Set.of("PC01"),"Événement → Revue et levée ORSEC. Vérifiez les blocages, consignez autorité, référence, date, motif, relais hébergement et REX; décidez la levée puis la clôture."),
  new Step("Retour d'expérience",Set.of("PC07"),"Consultez le journal et le bilan d'exercice. PC7 valide la dernière étape; le plan préparé et les rapports sont conservés."));
- public static void actorBadges(javafx.scene.layout.FlowPane pane,State s){pane.getChildren().clear();Record x=current(s);if(x==null)return;for(Role r:Role.values()){boolean acting=step(x).actors().contains(r.name());javafx.scene.control.Label badge=new javafx.scene.control.Label("▣ "+r.name()+(acting?" · À VOUS":""));badge.setStyle("-fx-background-color:"+(acting?Appearance.defaultAccent(r):"#2c414f")+";-fx-text-fill:#ffffff;-fx-padding:4 8;-fx-background-radius:5;");javafx.scene.control.Tooltip.install(badge,new javafx.scene.control.Tooltip(r.title+(s.get(readyId(s,r))!=null?" · prêt":" · pas encore déclaré prêt")));pane.getChildren().add(badge);}}
+ public static void actorBadges(javafx.scene.layout.FlowPane pane,State s){
+  pane.getChildren().clear();Record x=current(s);if(x==null)return;
+  SimulationScenario scenario=scenario(x);
+  if(scenario!=null){
+   SimulationScenario.TimelineStep current=scenario.timeline.get(Math.max(0,Math.min(scenario.timeline.size()-1,x.number)));
+   for(SimulationScenario.ModuleParticipation participant:scenario.modules){
+    boolean acting=current.participantModules.contains(participant.code);
+    boolean ready=s.get(readyIdForRun(run(s),participant.code))!=null;
+    javafx.scene.control.Label badge=new javafx.scene.control.Label("▣ "+ModuleCatalog.label(participant.code)
+        +(participant.required?" · requis":" · appui")+(acting?" · actif":"")+(ready?" · prêt":""));
+    badge.setStyle("-fx-background-color:"+(acting?"#267a6b":"#2c414f")+";-fx-text-fill:#ffffff;-fx-padding:4 8;-fx-background-radius:5;");
+    javafx.scene.control.Tooltip.install(badge,new javafx.scene.control.Tooltip(participant.responsibility+(ready?" · présence confirmée":" · présence non confirmée")));
+    pane.getChildren().add(badge);
+   }
+   return;
+  }
+  for(Role r:Role.values()){boolean acting=step(x).actors().contains(r.name());javafx.scene.control.Label badge=new javafx.scene.control.Label("▣ "+r.name()+(acting?" · À VOUS":""));badge.setStyle("-fx-background-color:"+(acting?Appearance.defaultAccent(r):"#2c414f")+";-fx-text-fill:#ffffff;-fx-padding:4 8;-fx-background-radius:5;");javafx.scene.control.Tooltip.install(badge,new javafx.scene.control.Tooltip(r.title+(s.get(readyId(s,r))!=null?" · prêt":" · pas encore déclaré prêt")));pane.getChildren().add(badge);}
+ }
  public static Record current(State s){return s.get(ID);}public static String run(State s){Record x=current(s);return x==null?"":x.f("run");}
  public static Step step(Record x){return STEPS.get(Math.max(0,Math.min(STEPS.size()-1,x.number)));}
+ public static SimulationScenario scenario(Record x){return x==null||x.f("scenarioJson").isBlank()?null:SimulationScenario.parse(x.f("scenarioJson"));}
+ public static int stepCount(Record x){SimulationScenario data=scenario(x);return data==null?STEPS.size():data.timeline.size();}
+ public static String stepTitle(Record x){SimulationScenario data=scenario(x);return data==null?step(x).title():data.timeline.get(Math.max(0,Math.min(data.timeline.size()-1,x.number))).title;}
+ public static String instruction(Record x){SimulationScenario data=scenario(x);return data==null?step(x).instruction():data.timeline.get(Math.max(0,Math.min(data.timeline.size()-1,x.number))).instruction;}
+ public static List<String> participantModules(Record x){SimulationScenario data=scenario(x);if(data!=null)return List.copyOf(data.timeline.get(Math.max(0,Math.min(data.timeline.size()-1,x.number))).participantModules);return step(x).actors().stream().map(value->{try{return ModuleCatalog.legacyModuleFor(Role.valueOf(value));}catch(RuntimeException ignored){return "";}}).filter(value->!value.isBlank()).distinct().toList();}
+ public static Set<String> requiredModules(Record x){SimulationScenario data=scenario(x);return data==null?Set.of():data.requiredModules();}
+ public static Set<String> offlineModules(Record x){SimulationScenario data=scenario(x);return data==null?Set.of():Set.copyOf(data.timeline.get(Math.max(0,Math.min(data.timeline.size()-1,x.number))).simulatedOfflineModules);}
+ public static boolean isRequiredModule(Record x,String module){String canonical=ModuleCatalog.canonicalCode(module);return canonical!=null&&requiredModules(x).contains(canonical);}
  public static String readyId(State s,Role r){return "READY-"+run(s)+"-"+r;}
+ public static String readyIdForRun(String run,String module){return "READY-"+run+"-"+module;}
+ public static String readyId(State s,String module){return readyIdForRun(run(s),module);}
+ public static boolean custom(Record x){return scenario(x)!=null;}
  public static boolean confirmed(State s){Record x=current(s);return x!=null&&x.intField("serverStepNumber")==x.number&&x.f("serverStepDone").equals("Oui");}
- public static boolean done(State s){Record x=current(s);if(x==null)return false;Record e=s.get(FireDemo.EVENT);List<Record> ms=s.byKind("MISSION"),messages=s.byKind("MESSAGE");switch(x.number){
+ public static boolean done(State s){Record x=current(s);if(x==null)return false;SimulationScenario data=scenario(x);if(data!=null)return data.criterionMet(data.timeline.get(x.number).completion,s,run(s));Record e=s.get(FireDemo.EVENT);List<Record> ms=s.byKind("MISSION"),messages=s.byKind("MESSAGE");switch(x.number){
  case 0:return s.get(readyId(s,Role.PC07))!=null;
  case 1:return s.byKind("REPORT").size()>=3;
  case 2:return e!=null&&e.f("orsec").equals("Oui")&&Catalog.ids(e.f("reports")).size()>=3;
@@ -44,6 +72,8 @@ public final class Exercise {
  case 14:return e!=null&&e.status.equals("CLOS")&&e.f("orsecState").equals("LEVÉE");
  case 15:return true;default:return false;}}
  public static State seed(String scenario){State s=FireDemo.seed();if(scenario.equals("Inondation")){s.get("DEMO-RES-02-FPT").title="Pompe mobile d'épuisement · exercice";s.get("DEMO-RES-02-FPT").put("category","Pompe");s.get("DEMO-EQ-02-A").title="Secours nautiques Alpha";}if(scenario.equals("Séisme")){s.get("DEMO-EQ-02-A").title="Recherche et sauvetage Alpha";s.get("DEMO-RES-05-ENG").title="Engin de déblaiement · exercice";}return s;}
+ public static State seed(SimulationScenario scenario){Objects.requireNonNull(scenario,"scenario").validate();return scenario.seed();}
  public static Record newSession(String scenario){if(!SCENARIOS.contains(scenario))throw new IllegalArgumentException("Scénario inconnu");return Record.of(ID,"EXERCISE",scenario+" · exercice partagé","PC07","ACTIVE","Données fictives","Béjaïa",0,STEPS.size()).put("scenario",scenario).put("run",UUID.randomUUID().toString().substring(0,12)).put("startedAt",java.time.Instant.now());}
+ public static Record newSession(SimulationScenario scenario){Objects.requireNonNull(scenario,"scenario").validate();String json=scenario.toJson();return Record.of(ID,"EXERCISE",scenario.title+" · exercice partagé","PC01","ACTIVE","Données fictives · scénario importé et validé",scenario.area,0,scenario.timeline.size()).put("scenario",scenario.title).put("scenarioId",scenario.id).put("scenarioSource",scenario.source).put("scenarioJson",json).put("exerciseOnly","Oui").put("run",UUID.randomUUID().toString().substring(0,12)).put("startedAt",java.time.Instant.now());}
  public static Record adapt(Record r,State s){Record x=current(s);if(x==null||x.f("scenario").equals("Incendie"))return r;String scenario=x.f("scenario");r.title=r.title.replace("INCENDIE",scenario.toUpperCase()).replace("incendie",scenario.toLowerCase()).replace("Fumée dense près du dépôt",scenario.equals("Inondation")?"Montée des eaux dans le quartier":"Secousses et dégâts signalés").replace("Flammes et personnes bloquées","Personnes bloquées dans le secteur").replace("Débris sur la voie d’accès","Accès obstrué");if(r.kind.equals("REPORT")||r.kind.equals("EVENT")){r.put("type",scenario);r.detail=scenario.equals("Inondation")?"EXERCICE : crue et eaux dans les habitations à Ihaddaden. Six personnes à secourir, deux accès à sécuriser; soins et hébergement à organiser.":"EXERCICE : séisme, dégâts sur des habitations et débris à Ihaddaden. Six personnes à secourir, accès à sécuriser; soins et hébergement à organiser.";r.put("damage",scenario.equals("Inondation")?"Eaux, boue et accès coupés · fictif":"Débris et dégâts aux bâtiments · fictif");r.put("photo","").put("photoName","");}if(r.kind.equals("EVENT"))r.title=scenario.toUpperCase()+" · "+(scenario.equals("Inondation")?"Crue à Ihaddaden":"Dégâts à Ihaddaden");if(r.kind.equals("MISSION")&&r.owner.equals("PC02")){r.title=scenario.toUpperCase()+" · "+(scenario.equals("Inondation")?"Sauvetage et pompage":"Recherche et sauvetage");r.detail="EXERCICE : rechercher et secourir six personnes, enregistrer les fiches, transmettre les besoins santé et hébergement. "+(scenario.equals("Inondation")?"Zone inondée et accès boueux.":"Bâtiments endommagés et accès encombrés.");}r.detail=r.detail.replace("feu","sinistre").replace("incendie",scenario.toLowerCase());return r;}
 }

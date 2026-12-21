@@ -149,7 +149,7 @@ public final class ServerHost {
         if (!method(exchange, "GET")) return;
         AccountSession actor = authenticate(exchange);
         if (actor == null) return;
-        State visible = engine.snapshot();
+        State visible = engine.snapshotWithExerciseProgress();
         State filtered = PermissionPolicy.filterSnapshot(actor, visible);
         PermissionPolicy.redactVictimDetails(actor, filtered);
         if (PermissionPolicy.canReadVictims(actor) && filtered.byKind("PATIENT").size() > 0) {
@@ -213,8 +213,14 @@ public final class ServerHost {
             return;
         }
         Map<String, String> query = query(exchange.getRequestURI().getRawQuery());
+        String action=query.getOrDefault("action", "");
         String expectedRun = Objects.toString(exchange.getRequestHeaders().getFirst("X-ORSEC-RUN"), "");
-        Result result = engine.exercise(query.getOrDefault("action", ""), query.getOrDefault("scenario", ""), expectedRun);
+        String scenario=query.getOrDefault("scenario", "");
+        if(action.equals("start-json")){
+            try { scenario=new String(readLimited(exchange,SimulationScenario.MAX_JSON_BYTES),StandardCharsets.UTF_8); }
+            catch(IOException tooLarge){jsonError(exchange,413,"Le fichier de scénario dépasse la limite de taille autorisée.");return;}
+        }
+        Result result = engine.exercise(action,scenario,expectedRun);
         binary(exchange, result.code.equals("OK") ? 200 : 409, Codec.result(result));
     }
 

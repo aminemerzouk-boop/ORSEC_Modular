@@ -113,6 +113,15 @@ public final class PermissionPolicy {
                 && module.equals(ModuleCatalog.EXPERTISE);
         }
         if (proposed.kind.equals("EXERCISE_ACK")) {
+            Record exercise=Exercise.current(state);
+            if(Exercise.custom(exercise)){
+                String participant=ModuleCatalog.canonicalCode(proposed.f("module"));
+                boolean profileAllowed=Set.of(SecurityProfile.ADMINISTRATEUR,SecurityProfile.DIRECTEUR,
+                    SecurityProfile.RESPONSABLE_CRISE,SecurityProfile.COORDINATEUR,SecurityProfile.OPERATEUR).contains(account.profile);
+                return operation.mode.equals("CREATE")&&module.equals(participant)
+                    &&Exercise.isRequiredModule(exercise,participant)&&profileAllowed
+                    &&(account.profile!=SecurityProfile.OPERATEUR||!Objects.toString(account.personnelId,"").isBlank());
+            }
             return operation.mode.equals("CREATE") && module.equals(ModuleCatalog.EXPERTISE)
                 && Set.of(SecurityProfile.ADMINISTRATEUR, SecurityProfile.RESPONSABLE_CRISE).contains(account.profile);
         }

@@ -26,6 +26,10 @@ public final class ModuleCatalog {
     /** Compatibility name retained for old humanitarian-domain call sites; its persisted value is now the module slug. */
     public static final String HUMANITARIAN_MODULE = SOLIDARITY;
 
+    /** Modules whose current interfaces can receive and execute a field mission. */
+    public static final Set<String> MISSION_OWNER_MODULES = Set.of(
+        RESCUE, PUBLIC_SAFETY, HEALTH, SOLIDARITY, SHELTER, PUBLIC_WORKS, EQUIPMENT, TRANSPORT);
+
     private static final Map<Integer, String> MEASURE_MODULES = Map.ofEntries(
         Map.entry(1, RESCUE), Map.entry(2, PUBLIC_SAFETY), Map.entry(3, HEALTH),
         Map.entry(4, PUBLIC_INFORMATION), Map.entry(5, SOLIDARITY), Map.entry(6, ENERGY),
@@ -53,40 +57,40 @@ public final class ModuleCatalog {
     static {
         List<Module> rows = List.of(
             module(RESCUE, "Secours et évacuation", Role.PC02,
-                pages("Tableau de bord", "Rédaction du plan", "Missions", "Équipes", "Personnel", "Évacuations", "Carte SIG", "Atlas territorial", "Atlas Tichy"),
+                pages("Tableau de bord", "Rédaction du plan", "Missions", "Équipes", "Personnel", "Évacuations", "Carte SIG", "Atlas territorial", "Atlas Tichy", "Simulation"),
                 kinds("MISSION", "TEAM", "PERSON", "EVACUATION", "EXERCISE_ACK")),
             module(PUBLIC_SAFETY, "Sécurité publique", Role.PC03,
-                pages("Tableau de bord", "Rédaction du plan", "Routes", "Alertes", "Alertes historiques", "Carte SIG", "Lieux & zones", "Atlas Tichy"),
-                kinds("ROAD", "ALERT", TichyGeo.FEATURE, TerritoryAtlas.NOTE)),
+                pages("Tableau de bord", "Rédaction du plan", "Missions", "Routes", "Alertes", "Alertes historiques", "Carte SIG", "Lieux & zones", "Atlas Tichy", "Simulation"),
+                kinds("MISSION", "ROAD", "ALERT", TichyGeo.FEATURE, TerritoryAtlas.NOTE)),
             module(HEALTH, "Santé et salubrité", Role.PC04,
-                pages("Tableau de bord", "Rédaction du plan", "Missions", "Équipes", "Personnel", "Ressources", "Santé", "Victimes", "Parcours population", "Évacuations", "Carte SIG", "Atlas Tichy"),
+                pages("Tableau de bord", "Rédaction du plan", "Missions", "Équipes", "Personnel", "Ressources", "Santé", "Victimes", "Parcours population", "Évacuations", "Carte SIG", "Atlas Tichy", "Simulation"),
                 kinds("FACILITY", "PATIENT", "ADMISSION", CaseAssignments.KIND)),
             module(PUBLIC_INFORMATION, "Information du public", Role.PC07,
-                pages("Tableau de bord", "Rédaction du plan", "Signalements", "Alertes", "Alertes historiques", "Communications", "Messages"),
+                pages("Tableau de bord", "Rédaction du plan", "Signalements", "Alertes", "Alertes historiques", "Communications", "Messages", "Simulation"),
                 kinds("REPORT", "EVENT", "ALERT", TichyAlerts.CONTACT, "MESSAGE", "PIN", "RECEIPT")),
             module(SOLIDARITY, "Solidarité et ravitaillement", Role.PC06,
-                pages("Espace humanitaire", "Rédaction du plan", "Ressources", "Équipes", "Missions"),
+                pages("Espace humanitaire", "Rédaction du plan", "Ressources", "Équipes", "Missions", "Simulation"),
                 kinds("RESOURCE", "TEAM", "MISSION", HumanitarianModule.TASK_KIND, HumanitarianModule.UPDATE_KIND)),
             module(ENERGY, "Énergie", Role.PC05,
-                pages("Énergie", "Rédaction du plan", "Ressources", "Carte SIG", "Lieux & zones", "Atlas Tichy"),
+                pages("Énergie", "Rédaction du plan", "Ressources", "Carte SIG", "Lieux & zones", "Atlas Tichy", "Simulation"),
                 kinds("RESOURCE", "FACILITY", TichyGeo.FEATURE)),
             module(SHELTER, "Hébergement provisoire", Role.PC06,
-                pages("Tableau de bord", "Rédaction du plan", "Missions", "Équipes", "Personnel", "Ressources", "Hébergement", "Évacuations", "Victimes", "Parcours population", "Carte SIG", "Atlas Tichy"),
+                pages("Tableau de bord", "Rédaction du plan", "Missions", "Équipes", "Personnel", "Ressources", "Hébergement", "Évacuations", "Victimes", "Parcours population", "Carte SIG", "Atlas Tichy", "Simulation"),
                 kinds("SHELTER", "EVACUATION", "PATIENT", "ADMISSION", CaseAssignments.KIND)),
             module(PUBLIC_WORKS, "Travaux publics", Role.PC05,
-                pages("Rédaction du plan", "Routes", "Ressources", "Équipes", "Carte SIG", "Lieux & zones", "Atlas Tichy"),
-                kinds("ROAD", "RESOURCE", "TEAM", "PERSON", TichyGeo.FEATURE, TerritoryAtlas.NOTE)),
+                pages("Rédaction du plan", "Missions", "Routes", "Ressources", "Équipes", "Carte SIG", "Lieux & zones", "Atlas Tichy", "Simulation"),
+                kinds("MISSION", "ROAD", "RESOURCE", "TEAM", "PERSON", TichyGeo.FEATURE, TerritoryAtlas.NOTE)),
             module(WATER, "Eau potable", Role.PC06,
-                pages("Eau potable", "Rédaction du plan", "Ressources", "Carte SIG", "Lieux & zones", "Atlas Tichy"),
+                pages("Eau potable", "Rédaction du plan", "Ressources", "Carte SIG", "Lieux & zones", "Atlas Tichy", "Simulation"),
                 kinds("RESOURCE", "FACILITY", TichyGeo.FEATURE)),
             module(EQUIPMENT, "Équipements et matériels", Role.PC05,
-                pages("Rédaction du plan", "Ressources", "Équipes", "Personnel", "Missions"),
+                pages("Rédaction du plan", "Ressources", "Équipes", "Personnel", "Missions", "Simulation"),
                 kinds("RESOURCE", "TEAM", "PERSON", "MISSION")),
             module(TELECOMMUNICATIONS, "Liaison et télécommunications", Role.PC07,
-                pages("Communications", "Rédaction du plan", "Messages", "Alertes", "Synchronisation"),
+                pages("Communications", "Rédaction du plan", "Messages", "Alertes", "Synchronisation", "Simulation"),
                 kinds("MESSAGE", "PIN", "RECEIPT", "ALERT", TichyAlerts.CONTACT)),
             module(TRANSPORT, "Transport", Role.PC03,
-                pages("Rédaction du plan", "Missions", "Routes", "Évacuations", "Carte SIG", "Atlas Tichy"),
+                pages("Rédaction du plan", "Missions", "Routes", "Évacuations", "Carte SIG", "Atlas Tichy", "Simulation"),
                 kinds("MISSION", "ROAD", "EVACUATION", "TEAM", "RESOURCE")),
             module(EXPERTISE, "Expertise et bilan", Role.PC01,
                 pages("Tableau de bord", "Rédaction du plan", "Journal", "Audit de sécurité", "Simulation", "Exercices historiques", "Assistant IA"),
@@ -95,7 +99,7 @@ public final class ModuleCatalog {
             module(GENERAL_SECRETARIAT, "Secrétariat général — rédaction", Role.PC01,
                 pages("Rédaction du plan", "Gestion du plan ORSEC", "Plan ORSEC Tichy", "Plan d'urgence",
                     "Plans historiques", "Tableau de bord", "Signalements", "Événements", "Missions", "Comptes rendus",
-                    "Alertes", "Alertes historiques", "Communications", "Messages", "Atlas Tichy", "Gestion des comptes", "Paramètres", "Synchronisation", "Serveur"),
+                    "Alertes", "Alertes historiques", "Communications", "Messages", "Atlas Tichy", "Gestion des comptes", "Paramètres", "Synchronisation", "Serveur", "Simulation"),
                 kinds("PLAN", TichyPlan.PLAN, TichyPlan.MEASURE, TichyPlan.DECISION, "ALERT", TichyAlerts.CONTACT,
                     ServiceRegister.KIND, "AUDIT_CORRECTION"))
         );
@@ -106,6 +110,7 @@ public final class ModuleCatalog {
         LinkedHashMap<String, String> routes = new LinkedHashMap<>();
         for (Module module : rows) for (String page : module.pages()) routes.putIfAbsent(page, module.code());
         routes.put("Rédaction du plan", GENERAL_SECRETARIAT);
+        routes.put("Simulation", EXPERTISE);
         ROUTE_MODULE = Collections.unmodifiableMap(routes);
 
         EnumMap<Role, String> oldPostModules = new EnumMap<>(Role.class);
@@ -172,6 +177,14 @@ public final class ModuleCatalog {
     public static String label(String code) { return find(code).map(Module::label).orElse("Module ORSEC"); }
     public static Set<String> moduleCodes() { return MODULES.keySet(); }
     public static boolean isModule(String code) { return MODULES.containsKey(canonicalCode(code)); }
+    public static boolean isMissionOwner(String code) { return MISSION_OWNER_MODULES.contains(canonicalCode(code)); }
+    public static String missionOwner(Record record) {
+        if (record == null || !record.kind.equals("MISSION")) return null;
+        String declared = canonicalCode(record.f("module"));
+        if (declared != null) return declared;
+        String legacy = moduleOwner(record.owner);
+        return isMissionOwner(legacy) ? legacy : null;
+    }
     public static Role executionContext(String code) { return require(code).executionContext(); }
 
     /** Valid module choices depend on the account's security profile, never on a PC/post selector. */
@@ -408,6 +421,14 @@ public final class ModuleCatalog {
 
     public static String moduleForRecord(Record record) {
         if (record == null) return null;
+        if (record.kind.equals("MISSION")) {
+            String owner = missionOwner(record);
+            if (owner != null) return owner;
+        }
+        if (Set.of("TEAM", "PERSON", "RESOURCE", "FACILITY", "SHELTER", "EXERCISE_ACK").contains(record.kind)) {
+            String declared = canonicalCode(record.f("module"));
+            if (declared != null) return declared;
+        }
         return switch (record.kind) {
             case "REPORT", "EVENT" -> PUBLIC_INFORMATION;
             case "MISSION" -> RESCUE;
@@ -453,10 +474,18 @@ public final class ModuleCatalog {
         for (Module module : MODULES.values()) {
             if (module.recordKinds().contains(record.kind)) modules.add(module.code());
         }
+        if (Set.of("MISSION", "TEAM", "PERSON", "RESOURCE", "FACILITY", "SHELTER", "EXERCISE_ACK").contains(record.kind)) {
+            String declared = canonicalCode(record.f("module"));
+            if (declared != null) modules.add(declared);
+        }
         switch (record.kind) {
             case "REPORT" -> modules.add(GENERAL_SECRETARIAT); // Command may review reports without owning their intake.
             case "EVENT" -> modules.addAll(MODULES.keySet()); // Shared incident context; write rules remain module-specific.
-            case "MISSION" -> modules.addAll(Set.of(RESCUE, SOLIDARITY, TRANSPORT, EQUIPMENT, GENERAL_SECRETARIAT));
+            case "MISSION" -> {
+                modules.addAll(MISSION_OWNER_MODULES);
+                modules.add(GENERAL_SECRETARIAT);
+            }
+            case "EXERCISE", "EXERCISE_ACK" -> modules.addAll(MODULES.keySet());
             case "RESOURCE" -> modules.addAll(Set.of(SOLIDARITY, ENERGY, PUBLIC_WORKS, WATER, EQUIPMENT));
             case "TEAM", "PERSON" -> modules.addAll(Set.of(RESCUE, SOLIDARITY, PUBLIC_WORKS, EQUIPMENT, TRANSPORT));
             case "EVACUATION", "PATIENT", "ADMISSION" -> modules.addAll(Set.of(HEALTH, SHELTER, RESCUE));
@@ -480,7 +509,18 @@ public final class ModuleCatalog {
         LinkedHashSet<String> writable = new LinkedHashSet<>(modulesForRecord(record));
         switch (record.kind) {
             case "EVENT" -> writable.retainAll(Set.of(GENERAL_SECRETARIAT, EXPERTISE));
-            case "MISSION" -> writable.retainAll(Set.of(RESCUE, SOLIDARITY, TRANSPORT, EQUIPMENT, GENERAL_SECRETARIAT));
+            case "MISSION" -> {
+                String owner = missionOwner(record);
+                Set<String> allowed = new LinkedHashSet<>();
+                if (owner == null) allowed.addAll(MISSION_OWNER_MODULES);
+                else if (isMissionOwner(owner)) allowed.add(owner);
+                allowed.add(GENERAL_SECRETARIAT);
+                writable.retainAll(allowed);
+            }
+            case "TEAM", "PERSON", "RESOURCE" -> {
+                String owner = canonicalCode(record.f("module"));
+                if (owner != null) writable.retainAll(Set.of(owner));
+            }
             case "FACILITY" -> writable.retainAll(Set.of(HEALTH, GENERAL_SECRETARIAT));
             case "SHELTER" -> writable.retainAll(Set.of(SHELTER, GENERAL_SECRETARIAT));
             case "EVACUATION" -> writable.retainAll(Set.of(RESCUE, SHELTER, TRANSPORT, GENERAL_SECRETARIAT));
@@ -501,7 +541,11 @@ public final class ModuleCatalog {
             }
             case "PLAN", TichyPlan.PLAN, TichyPlan.DECISION -> writable.retainAll(Set.of(GENERAL_SECRETARIAT));
             case "AUDIT_CORRECTION", TichyExercise.RUN, TichyExercise.REVIEW, TichyExercise.CHECK,
-                 "EXERCISE", "EXERCISE_ACK" -> writable.retainAll(Set.of(EXPERTISE));
+                 "EXERCISE" -> writable.retainAll(Set.of(EXPERTISE));
+            case "EXERCISE_ACK" -> {
+                String module = canonicalCode(record.f("module"));
+                writable.retainAll(module == null ? Set.of(EXPERTISE) : Set.of(module));
+            }
             case "REPORT" -> writable.retainAll(Set.of(PUBLIC_INFORMATION));
             case "MESSAGE" -> {
                 if (!record.f("workPlan").isBlank()) {

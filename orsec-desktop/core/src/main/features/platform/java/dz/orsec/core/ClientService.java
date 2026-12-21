@@ -66,7 +66,7 @@ public final class ClientService {
             this.account.token(), this.moduleCode, this::authenticationRejected);
         resolveExerciseFile();
         load();
-        forcedOffline = Files.exists(offlineFile());
+        forcedOffline = Files.exists(offlineFile()) || account != null && Files.exists(legacyRoleOfflineFile());
         if (forcedOffline) last = "Hors ligne · session déjà authentifiée · cache du module conservé";
     }
 
@@ -251,7 +251,7 @@ public final class ClientService {
         if (localOnly && !value) { forcedOffline = false; last = "Local uniquement · aucune authentification réseau"; return; }
         try {
             if (value) { Files.createDirectories(dbFile.getParent()); Files.writeString(offlineFile(), "offline"); }
-            else Files.deleteIfExists(offlineFile());
+            else { Files.deleteIfExists(offlineFile()); if(account!=null)Files.deleteIfExists(legacyRoleOfflineFile()); }
         } catch (IOException e) { throw new IllegalStateException("Impossible de conserver l’état réseau local", e); }
         forcedOffline = value;
         if (value) { connected = false; last = "Hors ligne · session authentifiée · " + pending.size() + " en attente"; }
@@ -419,12 +419,21 @@ public final class ClientService {
                     }
                     remote = first; rebuild(); persist(); batch = new ArrayList<>(pending); inFlight.clear(); batch.forEach(operation -> inFlight.add(operation.opId));
                     Record exercise = Exercise.current(remote);
-                    if (exercise != null && exercise.status.equals("ACTIVE") && exercise.number == 9
-                        && Set.of(Role.PC02, Role.PC05).contains(role) && !cutApplied.equals(run)
-                        && !Files.exists(dbFile.resolveSibling(role + "-cut-applied"))) {
-                        Files.writeString(dbFile.resolveSibling(role + "-cut-applied"), run); cutApplied = run;
-                        forceOffline(true); connected = false;
-                        return last = "Coupure d’exercice · travail local · reconnecter après le bilan";
+                    if (exercise != null && exercise.status.equals("ACTIVE")) {
+                        if (Exercise.custom(exercise)) {
+                            String cutKey=run+"-"+exercise.number;
+                            Path marker=dbFile.resolveSibling(moduleCode+"-cut-applied-"+exercise.number);
+                            if(Exercise.offlineModules(exercise).contains(moduleCode)&&!forcedOffline
+                                &&!cutApplied.equals(cutKey)&&!Files.exists(marker)){
+                                Files.writeString(marker,cutKey);cutApplied=cutKey;forceOffline(true);connected=false;
+                                return last="Coupure d’exercice pour "+ModuleCatalog.label(moduleCode)+" · opérations gardées dans son cache · reconnecter après l'injection";
+                            }
+                        }else if(exercise.number==9&&Set.of(Role.PC02,Role.PC05).contains(role)
+                            &&!cutApplied.equals(run)&&!Files.exists(dbFile.resolveSibling(role+"-cut-applied"))){
+                            Files.writeString(dbFile.resolveSibling(role+"-cut-applied"),run);cutApplied=run;
+                            forceOffline(true);connected=false;
+                            return last="Coupure d’exercice · travail local · reconnecter après le bilan";
+                        }
                     }
                 }
                 for (Operation operation : batch) {
@@ -503,14 +512,29 @@ public final class ClientService {
     }
 
     public String exercise(String action, String scenario) {
+        return exerciseRequest(action, scenario, false);
+    }
+
+    public String startExercise(SimulationScenario scenario) {
+        try { return exerciseRequest("start-json", Objects.requireNonNull(scenario).toJson(), true); }
+        catch (RuntimeException error) { return "Scénario refusé : " + Objects.toString(error.getMessage(), "validation impossible"); }
+    }
+
+    private String exerciseRequest(String action, String payload, boolean jsonBody) {
         if (closed || sessionExpired()) return "Session service ORSEC fermée ou expirée; reconnectez-vous en ligne.";
         if (localOnly || account == null || !moduleCode.equals(ModuleCatalog.EXPERTISE)
             || account.profile() != SecurityProfile.ADMINISTRATEUR) return "Commande réservée à un administrateur du module Expertise et bilan.";
+        if (jsonBody && payload.getBytes(StandardCharsets.UTF_8).length > SimulationScenario.MAX_JSON_BYTES)
+            return "Scénario refusé : le fichier dépasse la limite de taille.";
         synchronized (syncLock) {
             try {
-                String path = "/api/exercise?action=" + URLEncoder.encode(action, StandardCharsets.UTF_8)
-                    + "&scenario=" + URLEncoder.encode(scenario, StandardCharsets.UTF_8);
-                HttpResponse<byte[]> response = http.send(builder(path).POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofByteArray());
+                String path = "/api/exercise?action=" + URLEncoder.encode(action, StandardCharsets.UTF_8);
+                if (!jsonBody) path += "&scenario=" + URLEncoder.encode(payload, StandardCharsets.UTF_8);
+                HttpRequest.Builder request = builder(path);
+                if (jsonBody) request.header("Content-Type", "application/json; charset=utf-8")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8));
+                else request.POST(HttpRequest.BodyPublishers.noBody());
+                HttpResponse<byte[]> response = http.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
                 if (response.statusCode() == 401) { authenticationRejected(); return last; }
                 if (response.statusCode() != 200) return "Commande refusée : HTTP " + response.statusCode() + " · " + resultDetail(response);
                 return Codec.result(response.body()).detail;
@@ -619,7 +643,8 @@ public final class ClientService {
     }
 
     private Path pointer() { return accountDirectory.resolve("last-exercise"); }
-    private Path offlineFile() { return dbFile.resolveSibling(role + "-offline"); }
+    private Path offlineFile() { return dbFile.resolveSibling((account==null?role.name():moduleCode)+"-offline"); }
+    private Path legacyRoleOfflineFile() { return dbFile.resolveSibling(role+"-offline"); }
     private Path exerciseFile(String run) { return accountDirectory.resolve("exercises").resolve(run).resolve(moduleCode + ".sqlite"); }
 
     private void migrateLegacyCache(Role actor) throws IOException {
@@ -643,7 +668,7 @@ public final class ClientService {
 
     private synchronized void load() {
         try {
-            dz.orsec.platform.cache.SqliteCache.load(dbFile, remote, pending);
+            remote = dz.orsec.platform.cache.SqliteCache.load(dbFile, remote, pending);
             if (account != null) {
                 boolean normalized = false;
                 for (Operation operation : pending) {

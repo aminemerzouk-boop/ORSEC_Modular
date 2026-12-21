@@ -40,6 +40,7 @@ public final class ServerEngine {
   }catch(Exception e){return e.getMessage();}
  }
  public synchronized State snapshot(){return state.copy();}
+ public synchronized State snapshotWithExerciseProgress(){State copy=state.copy();Record exercise=Exercise.current(copy);if(exercise!=null)exercise.put("serverStepDone",Exercise.done(state)?"Oui":"Non").put("serverStepNumber",exercise.number);return copy;}
  public synchronized State snapshotFor(Role role){State copy=state.copy();Record exercise=Exercise.current(copy);if(exercise!=null)exercise.put("serverStepDone",Exercise.done(state)?"Oui":"Non").put("serverStepNumber",exercise.number);if(role!=Role.PC02&&role!=Role.PC04){for(Record r:copy.byKind("PATIENT")){r.title="Prise en charge anonymisée";r.detail="";String event=r.f("eventId"),mission=r.f("missionId"),needs=r.f("needs"),destination=r.f("destinationId");r.fields.clear();r.put("eventId",event).put("missionId",mission).put("needs",needs).put("destinationId",destination).put("exerciseId",TichyPlan.scope(state.get(r.id)));}}if(role!=Role.PC01)for(Record m:copy.byKind(TichyPlan.MEASURE))m.fields.keySet().removeIf(k->k.startsWith("contact")||k.startsWith("lead")||k.startsWith("deputy"));
  copy.records.values().removeIf(r->r.kind.equals("MESSAGE")&&!Communications.addressed(r,role)
      ||TichyAlerts.tracked(r)&&role!=Role.PC01&&(r.status.equals(TichyAlerts.DRAFT)||!Communications.recipients(r).contains(role.name()))
@@ -131,13 +132,40 @@ public final class ServerEngine {
   HumanitarianModule.validate(state,role,r,old,principal);
   if(r.kind.equals("AUDIT_CORRECTION"))validateAuditCorrection(r,old);
   validateTichyScope(r,old);
-  if(r.kind.equals("EXERCISE_ACK")){require(old==null&&r.owner.equals(role.name())&&r.id.equals(Exercise.readyId(state,role)),"Présence d’exercice invalide");}
+  if(r.kind.equals("EXERCISE_ACK")){
+   Record session=Exercise.current(state);String participant=ModuleCatalog.canonicalCode(r.f("module"));
+   if(Exercise.custom(session)){
+    require(old==null&&session.status.equals("ACTIVE")&&participant!=null
+        &&Exercise.isRequiredModule(session,participant)
+        &&role==ModuleCatalog.executionContext(participant)
+        &&r.owner.equals(role.name())
+        &&r.id.equals(Exercise.readyIdForRun(Exercise.run(state),participant)),
+        "Présence de module invalide pour cette session d’exercice.");
+   }else{
+    require(old==null&&r.owner.equals(role.name())&&r.id.equals(Exercise.readyId(state,role)),"Présence d’exercice invalide");
+   }
+  }
 
   require(r.number>=0&&r.capacity>=0,"Les nombres doivent être positifs");
   require(Catalog.states(r.kind).contains(r.status),"État inconnu pour ce dossier");
   require(r.fields.size()<=100&&r.detail.length()<=16000,"Dossier trop volumineux");
   for(var e:r.fields.entrySet())require(e.getKey().length()<=80&&e.getValue().length()<=(e.getKey().equals("photo")?60000:16000),"Champ trop long");
   try{Role.valueOf(r.owner);}catch(Exception e){throw new IllegalArgumentException("Organisme invalide");}
+  if(r.kind.equals("MISSION")&&!r.f("module").isBlank()){
+   String missionModule=ModuleCatalog.canonicalCode(r.f("module"));
+   require(missionModule!=null&&ModuleCatalog.isMissionOwner(missionModule)
+       &&ModuleCatalog.executionContext(missionModule).name().equals(r.owner),
+       "Le module responsable de la mission doit être canonique et correspondre au contexte d'exécution.");
+   if(old!=null){String previousModule=ModuleCatalog.canonicalCode(old.f("module"));if(previousModule!=null)require(previousModule.equals(missionModule),"Le module propriétaire d'une mission est immuable.");else require(ModuleCatalog.moduleOwner(old.owner).equals(missionModule),"Le module propriétaire historique d'une mission ne peut pas être modifié.");}
+  }
+  if(r.kind.equals("TEAM")||r.kind.equals("PERSON")||r.kind.equals("RESOURCE")||r.kind.equals("FACILITY")||r.kind.equals("SHELTER")){
+   if(!r.f("module").isBlank()){
+    String recordModule=ModuleCatalog.canonicalCode(r.f("module"));
+    require(recordModule!=null&&ModuleCatalog.executionContext(recordModule).name().equals(r.owner),
+        "Le module responsable du dossier doit être canonique et correspondre à son contexte d'exécution.");
+    if(old!=null)require(old.f("module").equals(recordModule),"Le module propriétaire du dossier est immuable.");
+   }
+  }
   if(role!=Role.PC01){
    if(Set.of("RESOURCE","TEAM","PERSON","FACILITY","SHELTER","PATIENT","EVACUATION").contains(r.kind)&&!(r.kind.equals("PATIENT")&&role==Role.PC04&&old!=null)){
     require(r.owner.equals(role.name())&&(old==null||old.owner.equals(role.name())),"Le dossier appartient à un autre organisme");
@@ -182,8 +210,8 @@ public final class ServerEngine {
    if(old==null){require(r.number==0&&r.f("report").isBlank()&&r.f("result").isBlank()&&r.f("departure").isBlank()&&r.f("arrival").isBlank(),"Le suivi initial est renseigné par l’organisme responsable");}if(old==null)require(Set.of("À AFFECTER","AFFECTÉE").contains(r.status),"Une nouvelle mission commence à affecter ou affectée");
    else require(Catalog.transition(old.status,r.status),"Transition impossible : "+old.status+" → "+r.status);
    if(!Catalog.closed(r)){
-    for(String id:Catalog.ids(r.f("teams"))){Record t=ref(id,"TEAM");require(t.owner.equals(r.owner),"Équipe d'un autre organisme");require(!t.status.equals("INDISPONIBLE")&&!TichyExercise.fails(state,t,"TP","Équipe sans réponse")&&!Catalog.teamBusy(state,id,r.id),"Équipe indisponible : "+t.title);}
-    for(var a:Catalog.allocations(r).entrySet()){Record res=ref(a.getKey(),"RESOURCE");require(res.owner.equals(r.owner),"Ressource d'un autre organisme");require(!Set.of("EN MAINTENANCE","HORS SERVICE").contains(res.status),"Ressource indisponible : "+res.title);require(a.getValue()>0&&a.getValue()<=TichyInventory.free(state,res,r.id),"Stock insuffisant : "+res.title);}
+    for(String id:Catalog.ids(r.f("teams"))){Record t=ref(id,"TEAM");require(t.owner.equals(r.owner),"Équipe d'un autre organisme");String teamModule=ModuleCatalog.canonicalCode(t.f("module"));if(teamModule==null)teamModule=ModuleCatalog.moduleOwner(t.owner);String ownerModule=ModuleCatalog.missionOwner(r);require(ownerModule!=null&&ownerModule.equals(teamModule),"Équipe rattachée à un autre module canonique");require(!t.status.equals("INDISPONIBLE")&&!TichyExercise.fails(state,t,"TP","Équipe sans réponse")&&!Catalog.teamBusy(state,id,r.id),"Équipe indisponible : "+t.title);}
+    for(var a:Catalog.allocations(r).entrySet()){Record res=ref(a.getKey(),"RESOURCE");require(res.owner.equals(r.owner),"Ressource d'un autre organisme");String resourceModule=ModuleCatalog.canonicalCode(res.f("module"));if(resourceModule==null)resourceModule=ModuleCatalog.moduleOwner(res.owner);String ownerModule=ModuleCatalog.missionOwner(r);require(ownerModule!=null&&ownerModule.equals(resourceModule),"Ressource rattachée à un autre module canonique");require(!Set.of("EN MAINTENANCE","HORS SERVICE").contains(res.status),"Ressource indisponible : "+res.title);require(a.getValue()>0&&a.getValue()<=TichyInventory.free(state,res,r.id),"Stock insuffisant : "+res.title);}
    }
    if(!Set.of("À AFFECTER","ANNULÉE").contains(r.status))require(!r.f("teams").isBlank(),"Affectez au moins une équipe");
    if(r.status.equals("TERMINÉE"))require(!r.f("result").isBlank()&&!r.f("report").isBlank(),"Résultat et compte rendu obligatoires pour terminer");
@@ -312,10 +340,52 @@ public final class ServerEngine {
  default->false;};}
  private void persist()throws IOException{if(postgres!=null){postgres.save(state);return;}Files.createDirectories(file.toAbsolutePath().getParent());Path tmp=file.resolveSibling(file.getFileName()+".tmp");Files.write(tmp,Codec.state(state));restrictPrivateFile(tmp);try{Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}catch(AtomicMoveNotSupportedException e){Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING);}restrictPrivateFile(file);}
  public synchronized Result exercise(String action,String scenario,String expectedRun){
-  State before=state;try{Record x=Exercise.current(state);require(expectedRun.equals(Exercise.run(state)),"Exercice modifié : synchronisez");state=state.copy();x=Exercise.current(state);
-   switch(action){case "start"->{require(AppPaths.fire(),"Démarrez PC07 en profil DEMO séparé avant un exercice");if(x!=null&&file!=null){Path history=file.toAbsolutePath().getParent().resolve("exercise-history");Files.createDirectories(history);restrictPrivateDirectory(history);Path archived=history.resolve(x.f("run")+".bin");Files.write(archived,Codec.state(state));restrictPrivateFile(archived);}state=Exercise.seed(scenario);x=Exercise.newSession(scenario);state.records.put(x.id,x);}case "pause"->{require(x!=null&&x.status.equals("ACTIVE"),"Exercice non actif");x.status="PAUSE";}case "resume"->{require(x!=null&&x.status.equals("PAUSE"),"Exercice non suspendu");x.status="ACTIVE";}case "stop"->{require(x!=null,"Aucun exercice");x.status="ARRÊTÉ";}case "next"->{require(x!=null&&x.status.equals("ACTIVE"),"Exercice non actif");require(Exercise.done(state),"Actions attendues non confirmées par le serveur");if(x.number==Exercise.STEPS.size()-1)x.status="TERMINÉ";else x.number++;}case "jump"->{require(AppPaths.fire()&&x!=null,"Session DEMO requise");require(Set.of("ACTIVE","PAUSE","TERMINÉ").contains(x.status),"Exercice arrêté");int target=Integer.parseInt(scenario);require(target>=1&&target<=Exercise.STEPS.size(),"Étape inconnue");x.put("jumpFrom",x.number+1).put("jumpAt",java.time.Instant.now()).put("validatedBefore",target-1);x.number=target-1;x.status="ACTIVE";}default->throw new IllegalArgumentException("Commande inconnue");}
-   x.version++;x.updated=System.currentTimeMillis();state.revision++;state.log("PC07","EXERCICE "+action,x.f("run")+" / "+x.title+" / étape "+(x.number+1));persist();return new Result("OK","Exercice partagé mis à jour",state.revision,x.version);
-  }catch(Exception e){state=before;return new Result("INVALID",e.getMessage(),state.revision,0);}}
+  State before=state;
+  try{
+   Record x=Exercise.current(state);
+   require(expectedRun.equals(Exercise.run(state)),"Exercice modifié : synchronisez");
+   state=state.copy();
+   x=Exercise.current(state);
+   switch(action){
+    case "start","start-json"->{
+     require(AppPaths.fire(),"Démarrez le service dans un contexte DEMO isolé avant un exercice");
+     if(x!=null&&file!=null){
+      Path history=file.toAbsolutePath().getParent().resolve("exercise-history");
+      Files.createDirectories(history);restrictPrivateDirectory(history);
+      Path archived=history.resolve(x.f("run")+".bin");
+      Files.write(archived,Codec.state(state));restrictPrivateFile(archived);
+     }
+     if(action.equals("start-json")){
+      SimulationScenario imported=SimulationScenario.parse(scenario);
+      state=Exercise.seed(imported);x=Exercise.newSession(imported);
+     }else{
+      state=Exercise.seed(scenario);x=Exercise.newSession(scenario);
+     }
+     state.records.put(x.id,x);
+    }
+    case "pause"->{require(x!=null&&x.status.equals("ACTIVE"),"Exercice non actif");x.status="PAUSE";}
+    case "resume"->{require(x!=null&&x.status.equals("PAUSE"),"Exercice non suspendu");x.status="ACTIVE";}
+    case "stop"->{require(x!=null,"Aucun exercice");x.status="ARRÊTÉ";}
+    case "next"->{
+     require(x!=null&&x.status.equals("ACTIVE"),"Exercice non actif");
+     require(Exercise.done(state),"Actions attendues non confirmées par le serveur");
+     if(x.number==Exercise.stepCount(x)-1)x.status="TERMINÉ";else x.number++;
+    }
+    case "jump"->{
+     require(AppPaths.fire()&&x!=null,"Session DEMO requise");
+     require(Set.of("ACTIVE","PAUSE","TERMINÉ").contains(x.status),"Exercice arrêté");
+     int target=Integer.parseInt(scenario);int count=Exercise.stepCount(x);
+     require(target>=1&&target<=count,"Étape inconnue");
+     x.put("jumpFrom",x.number+1).put("jumpAt",java.time.Instant.now()).put("validatedBefore",target-1);
+     x.number=target-1;x.status="ACTIVE";
+    }
+    default->throw new IllegalArgumentException("Commande inconnue");
+   }
+   x.version++;x.updated=System.currentTimeMillis();state.revision++;
+   state.log("EXPERTISE","EXERCICE "+action,x.f("run")+" / "+x.title+" / étape "+(x.number+1));
+   persist();return new Result("OK","Exercice partagé mis à jour",state.revision,x.version);
+  }catch(Exception e){state=before;return new Result("INVALID",e.getMessage(),state.revision,0);}
+ }
  public synchronized void reset(){State before=state;state=seed();try{if(!AppPaths.fire())TrainingPlans.install(state);persist();}catch(Exception e){state=before;throw new IllegalStateException(e);}}
  private static void add(State s,Record r){s.records.put(r.id,r);}
  private static State seed(){
