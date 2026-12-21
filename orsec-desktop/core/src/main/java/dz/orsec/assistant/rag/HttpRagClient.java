@@ -115,7 +115,8 @@ public final class HttpRagClient implements DocumentAssistant, ScenarioGenerator
                 HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         CompletableFuture<T> result = transport.handleAsync((response, failure) -> {
             if (failure != null) throw networkFailure(failure);
-            if (response.statusCode() != 200) throw httpFailure(response.statusCode(), request.uri().getPath());
+            if (response.statusCode() != 200)
+                throw httpFailure(response.statusCode(), request.uri().getPath(), response.body());
             try {
                 if (response.body().length() > 1_048_576) throw new IllegalArgumentException();
                 JsonElement element = JSON.fromJson(response.body(), JsonElement.class);
@@ -140,24 +141,68 @@ public final class HttpRagClient implements DocumentAssistant, ScenarioGenerator
                 "API IA inaccessible. Vérifiez FastAPI, Docker et l'adresse locale configurée. Les autres fonctions ORSEC restent disponibles.", 0);
     }
 
-    private static RagException httpFailure(int status, String path) {
+    private static RagException httpFailure(int status, String path, String responseBody) {
         boolean scenario = path.equals("/api/scenario/generate");
         String message = switch (status) {
             case 400, 422 -> scenario
-                    ? "Demande de scénario refusée. Saisissez une description de 1 à 2000 caractères et réessayez."
+                    ? "L'API locale a refusé la demande. Vérifiez la description, le modèle de départ et les exemples."
                     : "Question ou région refusée par l'API IA. Vérifiez la saisie et la région configurée.";
             case 401, 403 -> "Accès à l'API IA refusé. Vérifiez la configuration du service.";
             case 404 -> "Endpoint IA absent. Vérifiez que le backend expose /api/ask et /api/scenario/generate.";
             case 429 -> "Le service IA est occupé. Réessayez plus tard.";
             case 502 -> scenario
-                    ? "Le modèle local n'a pas renvoyé un scénario JSON utilisable. Réessayez avec une demande plus concise."
+                    ? "Le modèle local n'a pas renvoyé un scénario JSON utilisable."
                     : "Le service documentaire n'a pas pu produire une réponse exploitable.";
             case 503 -> scenario
                     ? "Génération IA locale indisponible : vérifiez Ollama et le modèle installé. Aucun scénario de remplacement n'a été créé."
                     : "RAG indisponible : vérifiez Ollama, le modèle installé et Qdrant. Aucune réponse de remplacement n'a été générée.";
             default -> "Erreur du service IA. Vérifiez le backend avant de réessayer.";
         };
+        String detail = (scenario && (status == 422 || status == 502)) ? apiDetail(responseBody) : "";
+        if (!detail.isBlank()) message += " Détail du backend : " + detail;
         return new RagException(Failure.HTTP, message + " (HTTP " + status + ")", status);
+    }
+
+    /** Extracts only FastAPI's `detail` field; never echoes the complete response or submitted example data. */
+    private static String apiDetail(String responseBody) {
+        if (responseBody == null || responseBody.isBlank() || responseBody.length() > 65536) return "";
+        try {
+            JsonElement parsed = JSON.fromJson(responseBody, JsonElement.class);
+            if (parsed == null || !parsed.isJsonObject()) return "";
+            JsonElement detail = parsed.getAsJsonObject().get("detail");
+            if (detail == null || detail.isJsonNull()) return "";
+            String value;
+            if (detail.isJsonPrimitive() && detail.getAsJsonPrimitive().isString()) {
+                value = detail.getAsString();
+            } else if (detail.isJsonArray()) {
+                List<String> issues = new ArrayList<>();
+                for (JsonElement item : detail.getAsJsonArray()) {
+                    if (!item.isJsonObject()) continue;
+                    JsonObject issue = item.getAsJsonObject();
+                    String description = issue.has("msg") && issue.get("msg").isJsonPrimitive()
+                            ? issue.get("msg").getAsString() : "";
+                    List<String> location = new ArrayList<>();
+                    if (issue.has("loc") && issue.get("loc").isJsonArray()) {
+                        for (JsonElement part : issue.getAsJsonArray("loc")) {
+                            if (part.isJsonPrimitive() && !part.getAsString().equals("body"))
+                                location.add(part.getAsString());
+                        }
+                    }
+                    if (!description.isBlank()) {
+                        String path = String.join(".", location);
+                        issues.add(path.isBlank() ? description : path + ": " + description);
+                    }
+                    if (issues.size() == 2) break;
+                }
+                value = String.join("; ", issues);
+            } else {
+                return "";
+            }
+            value = value.replace('\r', ' ').replace('\n', ' ').replace('\t', ' ').strip();
+            return value.length() <= 240 ? value : value.substring(0, 240) + "…";
+        } catch (RuntimeException ignored) {
+            return "";
+        }
     }
 
     private static String scenarioJson(JsonObject root) {

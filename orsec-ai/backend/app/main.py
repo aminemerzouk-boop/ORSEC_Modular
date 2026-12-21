@@ -39,7 +39,7 @@ def _keep_alive_value(value: str):
 
 NUM_PREDICT = _int_setting("RAG_NUM_PREDICT", 280, 32, 1024)
 NUM_CTX = _int_setting("RAG_NUM_CTX", 2048, 256, 8192)
-SCENARIO_NUM_PREDICT = _int_setting("SCENARIO_NUM_PREDICT", 2500, 256, 4096)
+SCENARIO_NUM_PREDICT = _int_setting("SCENARIO_NUM_PREDICT", 4096, 256, 4096)
 SCENARIO_NUM_CTX = _int_setting("SCENARIO_NUM_CTX", 8192, 2048, 16384)
 CHAT_KEEP_ALIVE = _keep_alive_value(os.getenv("CHAT_KEEP_ALIVE", "0").strip() or "0")
 MAX_SCENARIO_JSON_BYTES = 48 * 1024
@@ -311,20 +311,29 @@ def generate_scenario(request: ScenarioRequest):
             if not isinstance(model_result, dict):
                 raise ValueError("Invalid Ollama response")
             raw = model_result.get("response", "")
+            done_reason = model_result.get("done_reason")
     except (httpx.HTTPError, ValueError, TypeError) as exc:
         raise HTTPException(status_code=503, detail="Local scenario generation unavailable") from exc
 
     if not isinstance(raw, str):
-        raise HTTPException(status_code=502, detail="Model response was not text")
+        raise HTTPException(status_code=502, detail="Le modèle local n’a pas renvoyé de texte JSON.")
     try:
         scenario = json.loads(raw)
-        if not isinstance(scenario, dict) or scenario.get("exerciseOnly") is not True:
-            raise ValueError("not an exercise-only JSON object")
+    except json.JSONDecodeError as exc:
+        detail = ("Le modèle a atteint sa limite de génération; le JSON est probablement tronqué. "
+                  "Augmentez SCENARIO_NUM_PREDICT ou raccourcissez le scénario demandé."
+                  if done_reason == "length" else "Le modèle local a renvoyé un JSON mal formé ou incomplet.")
+        raise HTTPException(status_code=502, detail=detail) from exc
+    if not isinstance(scenario, dict):
+        raise HTTPException(status_code=502, detail="La réponse du modèle doit être un objet JSON, pas une liste ou une valeur simple.")
+    if scenario.get("exerciseOnly") is not True:
+        raise HTTPException(status_code=502, detail="Le JSON du modèle doit contenir exerciseOnly: true à la racine.")
+    try:
         normalized = json.dumps(scenario, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-    except (json.JSONDecodeError, TypeError, ValueError) as exc:
-        raise HTTPException(status_code=502, detail="Model did not return a valid exercise-only JSON object") from exc
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail="Le JSON du modèle contient des valeurs non finies ou non valides.") from exc
     if len(normalized.encode("utf-8")) > MAX_SCENARIO_JSON_BYTES:
-        raise HTTPException(status_code=502, detail="Generated scenario exceeds 48 KiB")
+        raise HTTPException(status_code=502, detail="Le scénario généré dépasse la limite de 48 Kio.")
     return {
         "scenario": scenario,
         "generation_method": "local_model_unvalidated",

@@ -120,6 +120,7 @@ class ContractTests(unittest.TestCase):
         self.assertIn('Pour chaque objet de zones', payload['prompt'])
         self.assertIn('name, posture, location, objective', payload['prompt'])
         self.assertIn('jamais dans title', payload['prompt'])
+        self.assertEqual(payload['options']['num_predict'], main.SCENARIO_NUM_PREDICT)
         self.assertEqual(payload['options']['num_ctx'], main.SCENARIO_NUM_CTX)
         self.assertEqual(legacy_response.status_code, 200)
         retrieve.assert_not_called()
@@ -159,10 +160,16 @@ class ContractTests(unittest.TestCase):
             'prompt': 'test', 'template': template, 'examples': [large_valid_example] * 13}).status_code, 413)
 
     def test_scenario_generation_rejects_invalid_model_json_and_reports_ollama_errors(self):
-        with patch.object(main.httpx, 'Client') as client:
-            client.return_value.__enter__.return_value.post.return_value.json.return_value = {'response': 'not JSON'}
-            self.assertEqual(self.client.post('/api/scenario/generate', json={
-                'prompt': 'test', 'template': scenario_template()}).status_code, 502)
+        for model_reply, expected_detail in (
+            ({'response': 'not JSON'}, 'JSON mal formé'),
+            ({'response': '{', 'done_reason': 'length'}, 'limite de génération'),
+        ):
+            with patch.object(main.httpx, 'Client') as client:
+                client.return_value.__enter__.return_value.post.return_value.json.return_value = model_reply
+                response = self.client.post('/api/scenario/generate', json={
+                    'prompt': 'test', 'template': scenario_template()})
+            self.assertEqual(response.status_code, 502)
+            self.assertIn(expected_detail, response.json()['detail'])
         with patch.object(main.httpx, 'Client') as client:
             client.return_value.__enter__.return_value.post.side_effect = httpx.ConnectError('offline')
             self.assertEqual(self.client.post('/api/scenario/generate', json={

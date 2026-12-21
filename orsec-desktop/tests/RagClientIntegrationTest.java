@@ -147,6 +147,18 @@ public class RagClientIntegrationTest {
             yes(fixture.scenarioContentType.get().equals("application/json; charset=UTF-8"), "scenario request declares UTF-8 JSON");
             yes(JsonParser.parseString(scenarioResult).getAsJsonObject().get("title").getAsString().equals(generatedScenario.title),
                     "scenario object is returned intact for strict SimulationScenario validation");
+            fixture.scenarioStatus = 422;
+            fixture.scenarioResponse = "{\"detail\":[{\"loc\":[\"body\",\"examples\",0],\"msg\":\"Input should be a valid string\"}]}";
+            yes(failure(client.generateScenario(scenarioPrompt, templateJson)).getMessage()
+                    .contains("examples.0: Input should be a valid string"),
+                    "scenario API validation details are surfaced instead of blaming the user prompt");
+            fixture.scenarioStatus = 502;
+            fixture.scenarioResponse = "{\"detail\":\"Le modèle a atteint sa limite de génération.\"}";
+            yes(failure(client.generateScenario(scenarioPrompt, templateJson)).getMessage()
+                    .contains("Le modèle a atteint sa limite de génération."),
+                    "scenario model diagnostics are surfaced in the UI status");
+            fixture.scenarioStatus = 200;
+            fixture.scenarioResponse = "{\"scenario\":" + generatedJson + "}";
             fixture.scenarioStatus = 404;
             yes(failure(client.generateScenario(scenarioPrompt, templateJson)).status() == 404, "missing generation endpoint fails without fallback");
             fixture.scenarioStatus = 200;
