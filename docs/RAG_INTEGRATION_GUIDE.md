@@ -87,7 +87,7 @@ Le délai question de dix minutes tient compte des appels successifs de recherch
 
 ## 4. Lancer et utiliser l'application
 
-Démarrer le service ORSEC partagé et ouvrir un client depuis un lanceur de module, conformément à [`orsec-desktop/README.md`](../orsec-desktop/README.md). Sous Windows, les lanceurs sont `START-ORSEC-SERVICE.bat` et `RUN-<MODULE>.bat`; sous Linux, utiliser `START-ORSEC-SERVICE-LINUX.sh` puis `RUN-LINUX.sh <module-slug>`. Le backend IA reste un service local distinct du service ORSEC; ses URL autorisées sont en boucle locale sur l'ordinateur qui exécute le client Java. Pour reconstruire, utiliser les scripts Maven existants. Si l'environnement Linux n'a pas encore ses dépendances natives, exécuter `BUILD-MAVEN-LINUX.sh` avec le cache Maven approprié.
+Démarrer le service ORSEC partagé et ouvrir un client depuis un lanceur de module, conformément à [`orsec-desktop/README.md`](../orsec-desktop/README.md). Sous Windows, `orsec-desktop/START-ORSEC.bat` lance le mode normal et `orsec-desktop/START-ORSEC-SIMULATION.bat` le mode isolé; les lanceurs de module sont regroupés sous `orsec-desktop/windows/RUN-<MODULE>.bat`. Sous Linux, utiliser `START-ORSEC-SERVICE-LINUX.sh` puis `RUN-LINUX.sh <module-slug>`. Le backend IA reste un service local distinct du service ORSEC; ses URL autorisées sont en boucle locale sur l'ordinateur qui exécute le client Java. Pour reconstruire, utiliser les scripts Maven existants. Si l'environnement Linux n'a pas encore ses dépendances natives, exécuter `BUILD-MAVEN-LINUX.sh` avec le cache Maven approprié.
 
 1. Se connecter à un compte affecté au module voulu, puis ouvrir **Assistant IA**. L'onglet **RAG documentaire** est sélectionné.
 2. Consulter le statut; **Vérifier la connexion** relance GET /health.

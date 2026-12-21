@@ -41,8 +41,12 @@ public final class ServerHost {
         if (serverDirectory == null) throw new IllegalArgumentException("Le chemin du service ORSEC doit avoir un dossier parent.");
         try { Files.createDirectories(serverDirectory); restrictPrivateDirectory(serverDirectory); }
         catch (IOException error) { throw new IllegalStateException("Dossier de données du service ORSEC indisponible.", error); }
+        boolean seedSimulationAccounts = Boolean.getBoolean("orsec.demo.seedModuleAccounts");
+        if (seedSimulationAccounts && !AppPaths.fire()) {
+            throw new IllegalStateException("Les comptes prédéfinis sont réservés au profil de simulation isolé.");
+        }
         engine = new ServerEngine(stateFile);
-        accounts = new AccountService(serverDirectory);
+        accounts = new AccountService(serverDirectory, seedSimulationAccounts);
         media = new MediaArchive(serverDirectory.resolve("media"));
     }
 

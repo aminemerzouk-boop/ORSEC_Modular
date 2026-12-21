@@ -6,20 +6,20 @@ Paths are relative to the repository root. The 14 account-assigned application m
 
 | Account module slug | Interface | Maven project / Windows launcher |
 |---|---|---|
-| `secours-evacuation` | Secours et évacuation | `orsec-desktop/module-secours-evacuation` · `RUN-SECOURS-EVACUATION.bat` |
-| `securite-publique` | Sécurité publique | `orsec-desktop/module-securite-publique` · `RUN-SECURITE-PUBLIQUE.bat` |
-| `sante-salubrite` | Santé et salubrité | `orsec-desktop/module-sante-salubrite` · `RUN-SANTE-SALUBRITE.bat` |
-| `information-public` | Information du public | `orsec-desktop/module-information-public` · `RUN-INFORMATION-PUBLIC.bat` |
-| `solidarite-ravitaillement` | Solidarité et ravitaillement | `orsec-desktop/module-solidarite-ravitaillement` · `RUN-SOLIDARITE-RAVITAILLEMENT.bat` |
-| `energie` | Énergie | `orsec-desktop/module-energie` · `RUN-ENERGIE.bat` |
-| `hebergement-provisoire` | Hébergement provisoire | `orsec-desktop/module-hebergement-provisoire` · `RUN-HEBERGEMENT-PROVISOIRE.bat` |
-| `travaux-publics` | Travaux publics | `orsec-desktop/module-travaux-publics` · `RUN-TRAVAUX-PUBLICS.bat` |
-| `eau-potable` | Eau potable | `orsec-desktop/module-eau-potable` · `RUN-EAU-POTABLE.bat` |
-| `equipements-materiels` | Équipements et matériels | `orsec-desktop/module-equipements-materiels` · `RUN-EQUIPEMENTS-MATERIELS.bat` |
-| `liaison-telecommunications` | Liaison et télécommunications | `orsec-desktop/module-liaison-telecommunications` · `RUN-LIAISON-TELECOMMUNICATIONS.bat` |
-| `transport` | Transport | `orsec-desktop/module-transport` · `RUN-TRANSPORT.bat` |
-| `expertise-bilan` | Expertise et bilan | `orsec-desktop/module-expertise-bilan` · `RUN-EXPERTISE-BILAN.bat` |
-| `secretariat-general` | Secrétariat général | `orsec-desktop/module-secretariat-general` · `RUN-SECRETARIAT-GENERAL.bat` |
+| `secours-evacuation` | Secours et évacuation | `orsec-desktop/module-secours-evacuation` · `orsec-desktop/windows/RUN-SECOURS-EVACUATION.bat` |
+| `securite-publique` | Sécurité publique | `orsec-desktop/module-securite-publique` · `orsec-desktop/windows/RUN-SECURITE-PUBLIQUE.bat` |
+| `sante-salubrite` | Santé et salubrité | `orsec-desktop/module-sante-salubrite` · `orsec-desktop/windows/RUN-SANTE-SALUBRITE.bat` |
+| `information-public` | Information du public | `orsec-desktop/module-information-public` · `orsec-desktop/windows/RUN-INFORMATION-PUBLIC.bat` |
+| `solidarite-ravitaillement` | Solidarité et ravitaillement | `orsec-desktop/module-solidarite-ravitaillement` · `orsec-desktop/windows/RUN-SOLIDARITE-RAVITAILLEMENT.bat` |
+| `energie` | Énergie | `orsec-desktop/module-energie` · `orsec-desktop/windows/RUN-ENERGIE.bat` |
+| `hebergement-provisoire` | Hébergement provisoire | `orsec-desktop/module-hebergement-provisoire` · `orsec-desktop/windows/RUN-HEBERGEMENT-PROVISOIRE.bat` |
+| `travaux-publics` | Travaux publics | `orsec-desktop/module-travaux-publics` · `orsec-desktop/windows/RUN-TRAVAUX-PUBLICS.bat` |
+| `eau-potable` | Eau potable | `orsec-desktop/module-eau-potable` · `orsec-desktop/windows/RUN-EAU-POTABLE.bat` |
+| `equipements-materiels` | Équipements et matériels | `orsec-desktop/module-equipements-materiels` · `orsec-desktop/windows/RUN-EQUIPEMENTS-MATERIELS.bat` |
+| `liaison-telecommunications` | Liaison et télécommunications | `orsec-desktop/module-liaison-telecommunications` · `orsec-desktop/windows/RUN-LIAISON-TELECOMMUNICATIONS.bat` |
+| `transport` | Transport | `orsec-desktop/module-transport` · `orsec-desktop/windows/RUN-TRANSPORT.bat` |
+| `expertise-bilan` | Expertise et bilan | `orsec-desktop/module-expertise-bilan` · `orsec-desktop/windows/RUN-EXPERTISE-BILAN.bat` |
+| `secretariat-general` | Secrétariat général | `orsec-desktop/module-secretariat-general` · `orsec-desktop/windows/RUN-SECRETARIAT-GENERAL.bat` |
 
 An account stores one or more module slugs plus a security profile; it has no PC/post assignment. Existing PC01–PC07 accounts are migrated to module assignments at account-directory load, and their legacy post field is not written back. PC/post labels that remain in historical records and workflow fixtures are compatibility/domain context, not account identity or authorization. New plan-revision correspondence, audience lists, minute/proof keys, and local draft paths use canonical module slugs; historical numeric measure codes, PC recipients/fields, PC-owned inventory rows, and old role-folder drafts are read only for compatibility.
 

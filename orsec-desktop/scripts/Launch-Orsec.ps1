@@ -64,7 +64,7 @@ if (-not (Test-Path -LiteralPath $compiledClass) -or -not (Test-Path -LiteralPat
  $compiler = Join-Path (Split-Path -Parent $runtimeExe) 'javac.exe'
  if (-not (Test-Path -LiteralPath $compiler)) { throw 'JDK requis pour compiler ORSEC.' }
  $env:PATH = (Split-Path -Parent $runtimeExe) + ';' + $env:PATH
- & cmd.exe /c BUILD-OFFLINE-WINDOWS.bat
+ & cmd.exe /c windows\BUILD-OFFLINE-WINDOWS.bat
  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 if ($Tests) {
@@ -74,7 +74,7 @@ if ($Tests) {
  $testSources = Get-ChildItem -LiteralPath 'tests' -Filter '*.java' | ForEach-Object { $_.FullName }
  & $compiler '-encoding' 'UTF-8' '--release' '17' '-cp' 'build\classes;lib\windows\*;lib\shared\*' '-d' 'build\test-classes' @testSources
  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
- foreach ($suite in @('SimulationFixTest','SimulationFixUiTest','Sprint4IntegrationTest','Sprint4UiTest','Sprint4RulesTest','ScenarioImportTest','CoreSmokeTest','WorkspaceFlowTest','MapIntegrationTest','dz.orsec.core.TichySprint6Test','dz.orsec.core.TichySprint6UiTest','dz.orsec.core.Sprint7WorkshopTest','dz.orsec.core.RevisionWorkflowTest','dz.orsec.core.HumanitarianModuleTest','dz.orsec.core.ModuleIdentityTest','MediaArchiveClientTest')) {
+ foreach ($suite in @('SimulationAccountSeedTest','SimulationFixTest','SimulationFixUiTest','Sprint4IntegrationTest','Sprint4UiTest','Sprint4RulesTest','ScenarioImportTest','CoreSmokeTest','WorkspaceFlowTest','MapIntegrationTest','dz.orsec.core.TichySprint6Test','dz.orsec.core.TichySprint6UiTest','dz.orsec.core.Sprint7WorkshopTest','dz.orsec.core.RevisionWorkflowTest','dz.orsec.core.HumanitarianModuleTest','dz.orsec.core.ModuleIdentityTest','MediaArchiveClientTest')) {
   & $runtimeExe '-cp' 'build\test-classes;build\classes;lib\windows\*;lib\shared\*' $suite
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
  }

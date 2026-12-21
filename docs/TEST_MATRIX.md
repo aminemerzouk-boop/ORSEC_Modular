@@ -5,8 +5,8 @@ Run from `orsec-desktop` with a JDK 21 installation (sources target Java 17), Ma
 ```sh
 mvn package
 python3 scripts/check-architecture.py
-# Dependencies: use BUILD-MAVEN-LINUX.sh or BUILD-MAVEN-WINDOWS.bat first.
-python3 scripts/run-tests.py CoreSmokeTest InfrastructureCompatibilityTest HumanitarianModuleTest ModuleIdentityTest
+# Dependencies: use BUILD-MAVEN-LINUX.sh or windows/BUILD-MAVEN-WINDOWS.bat first.
+python3 scripts/run-tests.py CoreSmokeTest InfrastructureCompatibilityTest HumanitarianModuleTest ModuleIdentityTest SimulationAccountSeedTest
 python3 scripts/run-tests.py
 # For a headless Linux host, supply a separately installed compatible Monocle JAR:
 python3 scripts/run-tests.py --monocle /absolute/path/openjfx-monocle-21.0.2.jar
@@ -26,7 +26,7 @@ The runner compiles every test, executes each selected test in its own JVM/home,
 | simulation | SimulationFixTest, SimulationFixUiTest, Sprint4IntegrationTest, Sprint4RulesTest, Sprint4UiTest, TichySprint6Test |
 | assistant | TichySprint6Test, RagClientIntegrationTest, RagAssistantUiTest, DatabaseIntegrationTest (disposable DB only) |
 | registry | Sprint7WorkshopTest, RevisionWorkflowTest, ModuleIdentityTest |
-| platform / authorization | InfrastructureCompatibilityTest, CoreSmokeTest, HumanitarianModuleTest, ModuleIdentityTest, Sprint4IntegrationTest, DatabaseIntegrationTest (disposable DB only) |
+| platform / authorization | InfrastructureCompatibilityTest, CoreSmokeTest, HumanitarianModuleTest, ModuleIdentityTest, SimulationAccountSeedTest, Sprint4IntegrationTest, DatabaseIntegrationTest (disposable DB only) |
 | module launch matrix | `InfrastructureCompatibilityTest` and `scripts/check-architecture.py` verify launcher/backend registration; manually open all 14 module launchers against the shared service after preparing runtime dependencies. |
 | RAG | `orsec-ai/backend/tests/test_contract.py` contains offline API/provenance/retrieval checks with service HTTP mocked. Existing app/fiche_test.py is a manual service utility, including write commands; not a safe unittest suite. |
 

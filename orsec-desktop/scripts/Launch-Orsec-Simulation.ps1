@@ -14,7 +14,7 @@ if ($occupied) {
 }
 
 $serviceScript = Join-Path $PSScriptRoot 'Launch-Orsec-Service.ps1'
-$serviceArguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $serviceScript + '" -Demo'
+$serviceArguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $serviceScript + '" -Demo -SeedSimulationAccounts'
 $serviceProcess = Start-Process -FilePath 'powershell.exe' -ArgumentList $serviceArguments `
     -WorkingDirectory $projectRoot -PassThru
 
