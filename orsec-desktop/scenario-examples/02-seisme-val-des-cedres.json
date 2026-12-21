@@ -1,0 +1,242 @@
+{
+  "schemaVersion": 1,
+  "id": "seisme-val-cedres",
+  "title": "Séisme fictif à Val-des-Cèdres",
+  "language": "fr-DZ",
+  "source": "Exemple pédagogique entièrement fictif",
+  "exerciseOnly": true,
+  "hazardType": "Séisme",
+  "description": "Un séisme fictif est ressenti dans le bourg imaginaire de Val-des-Cèdres. Des informations contradictoires sont injectées pour travailler la coordination.",
+  "area": "Bourg fictif de Val-des-Cèdres",
+  "durationMinutes": 210,
+  "safetyNotice": "Scénario fictif pour exercice encadré uniquement. Ne constitue pas une procédure ni une consigne opérationnelle.",
+  "weather": {
+    "summary": "Ciel dégagé simulé",
+    "wind": "Vent modéré simulé",
+    "temperature": "18 °C simulés",
+    "conditions": "Données fictives de l’exercice."
+  },
+  "modules": [
+    {
+      "code": "secours-evacuation",
+      "required": true,
+      "responsibility": "Mise en situation et suivi des reconnaissances"
+    },
+    {
+      "code": "sante-salubrite",
+      "required": false,
+      "responsibility": "Besoins de prise en charge fictifs"
+    },
+    {
+      "code": "securite-publique",
+      "required": false,
+      "responsibility": "Gestion des zones de jeu"
+    },
+    {
+      "code": "expertise-bilan",
+      "required": false,
+      "responsibility": "Suivi du déroulement et retour d’expérience"
+    }
+  ],
+  "objectives": [
+    "Distinguer les informations confirmées des signalements à vérifier.",
+    "Coordonner les demandes d’appui entre modules."
+  ],
+  "zones": [
+    {
+      "id": "z-seisme-val-cedre",
+      "name": "Place des Tilleuls",
+      "posture": "Secteur de jeu",
+      "location": "Centre fictif du bourg",
+      "objective": "Partager les informations de simulation sans action sur un site réel.",
+      "notes": "Lieu fictif."
+    }
+  ],
+  "populationGroups": [
+    {
+      "id": "p-seisme-val-cedre",
+      "label": "Personnes fictives à orienter",
+      "kind": "evacuees",
+      "count": 12,
+      "triage": "",
+      "needs": "Besoins décrits uniquement pour le jeu.",
+      "injuryProfile": "",
+      "missionRef": "m-seisme-val-cedre",
+      "notes": "Groupe entièrement fictif."
+    }
+  ],
+  "teams": [
+    {
+      "id": "t-seisme-val-cedre",
+      "name": "Cellule de reconnaissance B",
+      "module": "secours-evacuation",
+      "people": 4,
+      "specialty": "Équipe pédagogique fictive",
+      "notes": "Aucun engagement opérationnel réel."
+    }
+  ],
+  "resources": [
+    {
+      "id": "x-seisme-val-cedre",
+      "title": "Cartes de secteur fictives",
+      "module": "secours-evacuation",
+      "category": "Support pédagogique",
+      "quantity": 4,
+      "unit": "lot",
+      "notes": "Moyen de jeu uniquement."
+    }
+  ],
+  "facilities": [],
+  "shelters": [],
+  "reports": [
+    {
+      "id": "r-seisme-val-cedre",
+      "title": "Signalement fictif",
+      "source": "Facilitateur de jeu",
+      "minutesFromStart": 20,
+      "area": "Bourg fictif de Val-des-Cèdres",
+      "detail": "Un observateur de jeu rapporte des fissures fictives et des besoins à préciser.",
+      "reliability": "Information de scénario à vérifier",
+      "personsAtRisk": 12,
+      "injured": 0,
+      "injuryProfile": "",
+      "eventRef": "e-seisme-val-cedre"
+    }
+  ],
+  "events": [
+    {
+      "id": "e-seisme-val-cedre",
+      "title": "Séisme fictif à Val-des-Cèdres",
+      "type": "Séisme",
+      "phase": "Intervention",
+      "area": "Bourg fictif de Val-des-Cèdres",
+      "detail": "Une fiche de scénario décrit des dommages fictifs à deux bâtiments de décor et une coupure simulée de voie.",
+      "severity": 3,
+      "reportRefs": [
+        "r-seisme-val-cedre"
+      ],
+      "activationPlans": [],
+      "activationAuthority": "",
+      "decisionReference": "",
+      "decisionReason": ""
+    }
+  ],
+  "missions": [
+    {
+      "id": "m-seisme-val-cedre",
+      "title": "Reconnaissance de bâtiments de décor",
+      "module": "secours-evacuation",
+      "eventRef": "e-seisme-val-cedre",
+      "objective": "Comparer les signalements fictifs et transmettre les incertitudes au coordinateur de l’exercice.",
+      "priority": "Prioritaire",
+      "peopleRequired": 4,
+      "zoneRefs": [
+        "z-seisme-val-cedre"
+      ],
+      "supportModules": [
+        "sante-salubrite",
+        "securite-publique",
+        "expertise-bilan"
+      ],
+      "teamRefs": [
+        "t-seisme-val-cedre"
+      ],
+      "resourceRefs": [
+        "x-seisme-val-cedre"
+      ],
+      "resourceRequirements": "Cartes de secteur fictives",
+      "expectedOutcome": "Une synthèse fictive partagée et relue."
+    }
+  ],
+  "timeline": [
+    {
+      "id": "s-seisme-val-c-1",
+      "title": "Briefing initial",
+      "minutesFromStart": 0,
+      "durationMinutes": 30,
+      "briefing": "Rappelez les consignes de sécurité réelle du lieu et le caractère entièrement simulé des dommages.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "secours-evacuation",
+        "sante-salubrite",
+        "securite-publique",
+        "expertise-bilan"
+      ],
+      "expectedActions": [
+        "Les participants identifient leurs rôles."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "participants-ready"
+      }
+    },
+    {
+      "id": "s-seisme-val-c-2",
+      "title": "Signalements croisés",
+      "minutesFromStart": 45,
+      "durationMinutes": 30,
+      "briefing": "Remettez deux fiches de signalement fictives qui ne concordent pas.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "secours-evacuation",
+        "sante-salubrite",
+        "securite-publique",
+        "expertise-bilan"
+      ],
+      "expectedActions": [
+        "Les sources sont qualifiées et les informations non confirmées restent signalées."
+      ],
+      "reportRefs": [
+        "r-seisme-val-cedre"
+      ],
+      "eventRefs": [
+        "e-seisme-val-cedre"
+      ],
+      "missionRefs": [
+        "m-seisme-val-cedre"
+      ],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    },
+    {
+      "id": "s-seisme-val-c-3",
+      "title": "Synthèse intermodules",
+      "minutesFromStart": 150,
+      "durationMinutes": 30,
+      "briefing": "Demandez une synthèse des besoins et des incertitudes de l’exercice.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "secours-evacuation",
+        "sante-salubrite",
+        "securite-publique",
+        "expertise-bilan"
+      ],
+      "expectedActions": [
+        "Une synthèse commune est partagée."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    }
+  ],
+  "successCriteria": [
+    "Les informations fictives sont partagées avec leur source et leur niveau de vérification.",
+    "Les actions de jeu sont distinguées des activités réelles."
+  ],
+  "debriefQuestions": [
+    "Quelles informations restaient incertaines ?",
+    "Quels échanges entre modules pourraient être clarifiés ?"
+  ],
+  "facilitatorNotes": [
+    "Utiliser uniquement des cartes et fiches fictives; ne pas déclencher d’action réelle."
+  ]
+}

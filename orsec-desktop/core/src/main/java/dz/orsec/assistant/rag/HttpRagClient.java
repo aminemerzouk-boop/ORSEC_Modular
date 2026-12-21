@@ -10,6 +10,8 @@ import java.util.function.Function;
 /** Asynchronous HTTP/JSON adapter; no JavaFX, database access, redirects or question logging. */
 public final class HttpRagClient implements DocumentAssistant, ScenarioGenerator {
     private static final int MAX_SCENARIO_BYTES = 48 * 1024;
+    private static final int MAX_EXAMPLES = 24;
+    private static final long MAX_EXAMPLE_BYTES = 512L * 1024;
 
     public enum Failure { UNAVAILABLE, TIMEOUT, HTTP, INVALID_RESPONSE }
 
@@ -48,7 +50,7 @@ public final class HttpRagClient implements DocumentAssistant, ScenarioGenerator
         return exchange(request, HttpRagClient::answer);
     }
 
-    @Override public CompletableFuture<String> generateScenario(String prompt, String templateJson) {
+    @Override public CompletableFuture<String> generateScenario(String prompt, String templateJson, List<String> exampleJson) {
         if (prompt == null || prompt.isBlank() || prompt.codePointCount(0, prompt.length()) > 2000)
             return CompletableFuture.failedFuture(new IllegalArgumentException("Décrivez le scénario en 1 à 2000 caractères."));
         if (templateJson == null || templateJson.isBlank()
@@ -66,9 +68,35 @@ public final class HttpRagClient implements DocumentAssistant, ScenarioGenerator
         } catch (RuntimeException error) {
             return CompletableFuture.failedFuture(new IllegalArgumentException("Le modèle doit être un objet JSON de scénario DEMO version 1.", error));
         }
+        if (exampleJson == null || exampleJson.size() > MAX_EXAMPLES)
+            return CompletableFuture.failedFuture(new IllegalArgumentException("La bibliothèque doit contenir au plus 24 exemples validés."));
+        JsonArray examples = new JsonArray();
+        long exampleBytes = 0;
+        try {
+            for (String example : exampleJson) {
+                if (example == null || example.isBlank()
+                        || example.getBytes(StandardCharsets.UTF_8).length > MAX_SCENARIO_BYTES)
+                    throw new IllegalArgumentException("Un exemple est vide ou dépasse 48 Kio.");
+                JsonElement parsed = JsonParser.parseString(example);
+                if (!parsed.isJsonObject()) throw new IllegalArgumentException("Un exemple doit être un objet JSON.");
+                JsonObject scenario = parsed.getAsJsonObject();
+                if (!scenario.has("schemaVersion") || !scenario.get("schemaVersion").getAsJsonPrimitive().isNumber()
+                        || scenario.get("schemaVersion").getAsInt() != 1
+                        || !scenario.has("exerciseOnly") || !scenario.get("exerciseOnly").getAsJsonPrimitive().isBoolean()
+                        || !scenario.get("exerciseOnly").getAsBoolean())
+                    throw new IllegalArgumentException("Chaque exemple doit être un scénario DEMO version 1.");
+                exampleBytes += example.getBytes(StandardCharsets.UTF_8).length;
+                if (exampleBytes > MAX_EXAMPLE_BYTES)
+                    throw new IllegalArgumentException("Les exemples dépassent la limite cumulée de 512 Kio.");
+                examples.add(scenario);
+            }
+        } catch (RuntimeException error) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("La bibliothèque d’exemples n’est pas valide : " + error.getMessage(), error));
+        }
         JsonObject body = new JsonObject();
         body.addProperty("prompt", prompt.strip());
         body.add("template", template);
+        body.add("examples", examples);
         HttpRequest request = HttpRequest.newBuilder(config.baseUri().resolve("/api/scenario/generate"))
                 .timeout(config.requestTimeout()).header("Accept", "application/json")
                 .header("Content-Type", "application/json; charset=UTF-8")

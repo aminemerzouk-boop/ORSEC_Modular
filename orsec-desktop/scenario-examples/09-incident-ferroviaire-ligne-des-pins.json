@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "id": "incident-ferroviaire-pins",
+  "title": "Incident ferroviaire fictif sur la ligne des Pins",
+  "language": "fr-DZ",
+  "source": "Exemple pédagogique entièrement fictif",
+  "exerciseOnly": true,
+  "hazardType": "Incident ferroviaire",
+  "description": "Un scénario de table décrit un incident fictif entre deux gares inventées. Aucun train ni site ferroviaire réel ne participe à l’exercice.",
+  "area": "Ligne imaginaire des Pins",
+  "durationMinutes": 180,
+  "safetyNotice": "Scénario fictif pour exercice encadré uniquement. Ne constitue pas une procédure ni une consigne opérationnelle.",
+  "weather": {
+    "summary": "Brume légère fictive",
+    "wind": "Vent calme",
+    "temperature": "11 °C simulés",
+    "conditions": "Données fictives de l’exercice."
+  },
+  "modules": [
+    {
+      "code": "transport",
+      "required": true,
+      "responsibility": "Coordination de trajets de jeu"
+    },
+    {
+      "code": "secours-evacuation",
+      "required": false,
+      "responsibility": "Suivi de personnes fictives"
+    },
+    {
+      "code": "sante-salubrite",
+      "required": false,
+      "responsibility": "Recueil des besoins simulés"
+    },
+    {
+      "code": "information-public",
+      "required": false,
+      "responsibility": "Messages d’exercice aux participants"
+    }
+  ],
+  "objectives": [
+    "Partager une image de situation à partir de sources clairement attribuées.",
+    "Coordonner les besoins fictifs et les messages aux participants."
+  ],
+  "zones": [
+    {
+      "id": "z-incident-ferrovi",
+      "name": "Gare des Pins",
+      "posture": "Secteur de jeu",
+      "location": "Gare entièrement imaginaire",
+      "objective": "Partager les informations de simulation sans action sur un site réel.",
+      "notes": "Lieu fictif."
+    }
+  ],
+  "populationGroups": [
+    {
+      "id": "p-incident-ferrovi",
+      "label": "Voyageurs fictifs du scénario",
+      "kind": "evacuees",
+      "count": 21,
+      "triage": "",
+      "needs": "Besoins décrits uniquement pour le jeu.",
+      "injuryProfile": "",
+      "missionRef": "m-incident-ferrovi",
+      "notes": "Groupe entièrement fictif."
+    }
+  ],
+  "teams": [
+    {
+      "id": "t-incident-ferrovi",
+      "name": "Cellule mobilité I",
+      "module": "transport",
+      "people": 4,
+      "specialty": "Équipe pédagogique fictive",
+      "notes": "Aucun engagement opérationnel réel."
+    }
+  ],
+  "resources": [
+    {
+      "id": "x-incident-ferrovi",
+      "title": "Plans de lignes fictifs",
+      "module": "transport",
+      "category": "Support pédagogique",
+      "quantity": 3,
+      "unit": "lot",
+      "notes": "Moyen de jeu uniquement."
+    }
+  ],
+  "facilities": [],
+  "shelters": [],
+  "reports": [
+    {
+      "id": "r-incident-ferrovi",
+      "title": "Signalement fictif",
+      "source": "Facilitateur de jeu",
+      "minutesFromStart": 20,
+      "area": "Ligne imaginaire des Pins",
+      "detail": "Le facilitateur transmet un décompte fictif qui sera corrigé lors de l’étape suivante.",
+      "reliability": "Information de scénario à vérifier",
+      "personsAtRisk": 21,
+      "injured": 0,
+      "injuryProfile": "",
+      "eventRef": "e-incident-ferrovi"
+    }
+  ],
+  "events": [
+    {
+      "id": "e-incident-ferrovi",
+      "title": "Incident ferroviaire fictif sur la ligne des Pins",
+      "type": "Incident ferroviaire",
+      "phase": "Intervention",
+      "area": "Ligne imaginaire des Pins",
+      "detail": "Une fiche décrit une immobilisation fictive entre deux lieux inventés, sans personne ni matériel réel en danger.",
+      "severity": 3,
+      "reportRefs": [
+        "r-incident-ferrovi"
+      ],
+      "activationPlans": [],
+      "activationAuthority": "",
+      "decisionReference": "",
+      "decisionReason": ""
+    }
+  ],
+  "missions": [
+    {
+      "id": "m-incident-ferrovi",
+      "title": "Consolidation des trajets simulés",
+      "module": "transport",
+      "eventRef": "e-incident-ferrovi",
+      "objective": "Mettre en commun les informations de déplacement fictives et préciser les points restant à confirmer.",
+      "priority": "Prioritaire",
+      "peopleRequired": 4,
+      "zoneRefs": [
+        "z-incident-ferrovi"
+      ],
+      "supportModules": [
+        "secours-evacuation",
+        "sante-salubrite",
+        "information-public"
+      ],
+      "teamRefs": [
+        "t-incident-ferrovi"
+      ],
+      "resourceRefs": [
+        "x-incident-ferrovi"
+      ],
+      "resourceRequirements": "Plans de lignes fictifs",
+      "expectedOutcome": "Une synthèse fictive partagée et relue."
+    }
+  ],
+  "timeline": [
+    {
+      "id": "s-incident-fer-1",
+      "title": "Mise en situation",
+      "minutesFromStart": 0,
+      "durationMinutes": 30,
+      "briefing": "Rappelez que les gares, la ligne et l’incident sont inventés.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "transport",
+        "secours-evacuation",
+        "sante-salubrite",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Les limites de l’exercice sont comprises."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "participants-ready"
+      }
+    },
+    {
+      "id": "s-incident-fer-2",
+      "title": "Décompte corrigé",
+      "minutesFromStart": 40,
+      "durationMinutes": 30,
+      "briefing": "Remplacez le premier décompte fictif par une version mise à jour.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "transport",
+        "secours-evacuation",
+        "sante-salubrite",
+        "information-public"
+      ],
+      "expectedActions": [
+        "La correction est diffusée avec sa source.",
+        "Les modules partagent les besoins simulés."
+      ],
+      "reportRefs": [
+        "r-incident-ferrovi"
+      ],
+      "eventRefs": [
+        "e-incident-ferrovi"
+      ],
+      "missionRefs": [
+        "m-incident-ferrovi"
+      ],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    },
+    {
+      "id": "s-incident-fer-3",
+      "title": "Synthèse participants",
+      "minutesFromStart": 130,
+      "durationMinutes": 30,
+      "briefing": "Demandez un résumé des informations confirmées dans le jeu.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "transport",
+        "secours-evacuation",
+        "sante-salubrite",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Une synthèse commune est produite."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    }
+  ],
+  "successCriteria": [
+    "Les informations fictives sont partagées avec leur source et leur niveau de vérification.",
+    "Les actions de jeu sont distinguées des activités réelles."
+  ],
+  "debriefQuestions": [
+    "Quelles informations restaient incertaines ?",
+    "Quels échanges entre modules pourraient être clarifiés ?"
+  ],
+  "facilitatorNotes": [
+    "Utiliser uniquement des cartes et fiches fictives; ne pas déclencher d’action réelle."
+  ]
+}

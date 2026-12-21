@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "id": "feu-bois-brumes",
+  "title": "Feu de végétation fictif au Bois des Brumes",
+  "language": "fr-DZ",
+  "source": "Exemple pédagogique entièrement fictif",
+  "exerciseOnly": true,
+  "hazardType": "Incendie",
+  "description": "Deux départs de feu sont évoqués dans des cartes de jeu. Aucun feu n’est allumé; les participants travaillent sur la circulation des signalements.",
+  "area": "Bois imaginaire des Brumes",
+  "durationMinutes": 210,
+  "safetyNotice": "Scénario fictif pour exercice encadré uniquement. Ne constitue pas une procédure ni une consigne opérationnelle.",
+  "weather": {
+    "summary": "Temps sec fictif",
+    "wind": "Vent de secteur est simulé",
+    "temperature": "31 °C fictifs",
+    "conditions": "Données fictives de l’exercice."
+  },
+  "modules": [
+    {
+      "code": "secours-evacuation",
+      "required": true,
+      "responsibility": "Coordination des reconnaissances simulées"
+    },
+    {
+      "code": "securite-publique",
+      "required": false,
+      "responsibility": "Suivi des accès fictifs"
+    },
+    {
+      "code": "transport",
+      "required": false,
+      "responsibility": "Propositions de circulation de jeu"
+    },
+    {
+      "code": "information-public",
+      "required": false,
+      "responsibility": "Messages d’exercice et rectifications"
+    }
+  ],
+  "objectives": [
+    "Comparer les signalements reçus et leur niveau de fiabilité.",
+    "Évaluer les échanges entre les équipes de jeu."
+  ],
+  "zones": [
+    {
+      "id": "z-feu-bois-brumes",
+      "name": "Lisière nord",
+      "posture": "Secteur de jeu",
+      "location": "Boisement fictif des Brumes",
+      "objective": "Partager les informations de simulation sans action sur un site réel.",
+      "notes": "Lieu fictif."
+    }
+  ],
+  "populationGroups": [
+    {
+      "id": "p-feu-bois-brumes",
+      "label": "Promeneurs fictifs à localiser dans le jeu",
+      "kind": "evacuees",
+      "count": 9,
+      "triage": "",
+      "needs": "Besoins décrits uniquement pour le jeu.",
+      "injuryProfile": "",
+      "missionRef": "m-feu-bois-brumes",
+      "notes": "Groupe entièrement fictif."
+    }
+  ],
+  "teams": [
+    {
+      "id": "t-feu-bois-brumes",
+      "name": "Équipe d’observation E",
+      "module": "secours-evacuation",
+      "people": 4,
+      "specialty": "Équipe pédagogique fictive",
+      "notes": "Aucun engagement opérationnel réel."
+    }
+  ],
+  "resources": [
+    {
+      "id": "x-feu-bois-brumes",
+      "title": "Cartes de lisière",
+      "module": "secours-evacuation",
+      "category": "Support pédagogique",
+      "quantity": 3,
+      "unit": "lot",
+      "notes": "Moyen de jeu uniquement."
+    }
+  ],
+  "facilities": [],
+  "shelters": [],
+  "reports": [
+    {
+      "id": "r-feu-bois-brumes",
+      "title": "Signalement fictif",
+      "source": "Facilitateur de jeu",
+      "minutesFromStart": 20,
+      "area": "Bois imaginaire des Brumes",
+      "detail": "Une fiche de jeu mentionne deux points de fumée fictifs et une localisation approximative.",
+      "reliability": "Information de scénario à vérifier",
+      "personsAtRisk": 9,
+      "injured": 0,
+      "injuryProfile": "",
+      "eventRef": "e-feu-bois-brumes"
+    }
+  ],
+  "events": [
+    {
+      "id": "e-feu-bois-brumes",
+      "title": "Feu de végétation fictif au Bois des Brumes",
+      "type": "Incendie",
+      "phase": "Intervention",
+      "area": "Bois imaginaire des Brumes",
+      "detail": "Le facilitateur décrit une évolution fictive sur une carte; aucun combustible ou flamme ne sont présents.",
+      "severity": 3,
+      "reportRefs": [
+        "r-feu-bois-brumes"
+      ],
+      "activationPlans": [],
+      "activationAuthority": "",
+      "decisionReference": "",
+      "decisionReason": ""
+    }
+  ],
+  "missions": [
+    {
+      "id": "m-feu-bois-brumes",
+      "title": "Synthèse des signalements fictifs",
+      "module": "secours-evacuation",
+      "eventRef": "e-feu-bois-brumes",
+      "objective": "Consolider les observations simulées et communiquer les incertitudes au point de coordination.",
+      "priority": "Prioritaire",
+      "peopleRequired": 4,
+      "zoneRefs": [
+        "z-feu-bois-brumes"
+      ],
+      "supportModules": [
+        "securite-publique",
+        "transport",
+        "information-public"
+      ],
+      "teamRefs": [
+        "t-feu-bois-brumes"
+      ],
+      "resourceRefs": [
+        "x-feu-bois-brumes"
+      ],
+      "resourceRequirements": "Cartes de lisière",
+      "expectedOutcome": "Une synthèse fictive partagée et relue."
+    }
+  ],
+  "timeline": [
+    {
+      "id": "s-feu-bois-bru-1",
+      "title": "Rappel sécurité",
+      "minutesFromStart": 0,
+      "durationMinutes": 30,
+      "briefing": "Confirmez que l’exercice se déroule sans feu, sans fumée et sans déplacement vers un site dangereux.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "secours-evacuation",
+        "securite-publique",
+        "transport",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Le point de rassemblement est rappelé."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "participants-ready"
+      }
+    },
+    {
+      "id": "s-feu-bois-bru-2",
+      "title": "Évolution sur carte",
+      "minutesFromStart": 40,
+      "durationMinutes": 30,
+      "briefing": "Ajoutez un second signalement fictif puis une correction de localisation.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "secours-evacuation",
+        "securite-publique",
+        "transport",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Les sources des signalements sont tracées.",
+        "La correction est diffusée aux modules concernés."
+      ],
+      "reportRefs": [
+        "r-feu-bois-brumes"
+      ],
+      "eventRefs": [
+        "e-feu-bois-brumes"
+      ],
+      "missionRefs": [
+        "m-feu-bois-brumes"
+      ],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    },
+    {
+      "id": "s-feu-bois-bru-3",
+      "title": "Retour d’expérience",
+      "minutesFromStart": 155,
+      "durationMinutes": 30,
+      "briefing": "Comparez les délais et les formulations des transmissions simulées.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "secours-evacuation",
+        "securite-publique",
+        "transport",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Deux pistes d’amélioration sont formulées."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    }
+  ],
+  "successCriteria": [
+    "Les informations fictives sont partagées avec leur source et leur niveau de vérification.",
+    "Les actions de jeu sont distinguées des activités réelles."
+  ],
+  "debriefQuestions": [
+    "Quelles informations restaient incertaines ?",
+    "Quels échanges entre modules pourraient être clarifiés ?"
+  ],
+  "facilitatorNotes": [
+    "Utiliser uniquement des cartes et fiches fictives; ne pas déclencher d’action réelle."
+  ]
+}

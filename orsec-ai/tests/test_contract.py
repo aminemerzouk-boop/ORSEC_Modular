@@ -21,6 +21,28 @@ def scenario_template():
     }
 
 
+def scenario_example():
+    modules = ['secours-evacuation']
+    step = lambda title, minute, completion: {
+        'id': f'example-step-{minute}', 'title': title, 'minutesFromStart': minute,
+        'briefing': 'Situation fictive de test.', 'instruction': 'Action de jeu uniquement.',
+        'participantModules': modules, 'expectedActions': ['Partager une synthèse fictive.'],
+        'completion': {'type': completion},
+    }
+    return {
+        'schemaVersion': 1, 'id': 'example-flood', 'title': 'Exemple fictif de crue',
+        'language': 'fr-DZ', 'source': 'Test', 'exerciseOnly': True,
+        'hazardType': 'Inondation', 'description': 'Exercice entièrement fictif.',
+        'area': 'Lieu de test imaginaire', 'durationMinutes': 120, 'safetyNotice': 'Exercice uniquement.',
+        'weather': {},
+        'modules': [{'code': modules[0], 'required': True, 'responsibility': 'Coordination fictive.'}],
+        'objectives': ['Coordonner les informations de jeu.'], 'zones': [], 'populationGroups': [],
+        'teams': [], 'resources': [], 'facilities': [], 'shelters': [], 'reports': [], 'events': [],
+        'missions': [], 'timeline': [step('Briefing', 0, 'participants-ready'), step('Bilan', 60, 'manual')],
+        'successCriteria': ['Partager une synthèse fictive.'], 'debriefQuestions': [], 'facilitatorNotes': [],
+    }
+
+
 class ContractTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(main.app)
@@ -76,17 +98,22 @@ class ContractTests(unittest.TestCase):
     def test_scenario_generation_uses_local_model_and_does_not_retrieve_or_mutate(self):
         generated = scenario_template()
         generated['title'] = 'Exercice fictif de test'
+        example = scenario_example()
         with patch.object(main, 'retrieve') as retrieve, patch.object(main, 'qdrant') as vectors, patch.object(main.httpx, 'Client') as client:
             model = client.return_value.__enter__.return_value.post.return_value
             model.json.return_value = {'response': json.dumps(generated, ensure_ascii=False)}
             response = self.client.post('/api/scenario/generate', json={
-                'prompt': 'Crée un exercice fictif de test.', 'template': scenario_template()})
+                'prompt': 'Crée un exercice fictif de test.', 'template': scenario_template(),
+                'examples': [json.dumps(example, ensure_ascii=False)]})
         payload = client.return_value.__enter__.return_value.post.call_args.kwargs['json']
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()['scenario'], generated)
         self.assertEqual(response.json()['review_status'], 'unverified')
+        self.assertEqual(response.json()['examples_used'], 1)
         self.assertEqual(payload['format'], 'json')
         self.assertIn('Crée un exercice fictif de test.', payload['prompt'])
+        self.assertIn('Exemple fictif de crue', payload['prompt'])
+        self.assertIn('EXEMPLES STRUCTURELS', payload['prompt'])
         self.assertEqual(payload['options']['num_ctx'], main.SCENARIO_NUM_CTX)
         retrieve.assert_not_called()
         vectors.assert_not_called()
@@ -100,6 +127,29 @@ class ContractTests(unittest.TestCase):
         template['exerciseOnly'] = True
         template['oversizedTestField'] = 'x' * (48 * 1024)
         self.assertEqual(self.client.post('/api/scenario/generate', json={'prompt': 'test', 'template': template}).status_code, 413)
+
+    def test_scenario_generation_rejects_invalid_examples_and_bounds_the_example_context(self):
+        template = scenario_template()
+        valid = json.dumps(scenario_example(), ensure_ascii=False)
+        for example in ('not JSON', '{}', json.dumps({**scenario_example(), 'exerciseOnly': False}),
+                        json.dumps({**scenario_example(), 'schemaVersion': 2})):
+            response = self.client.post('/api/scenario/generate', json={
+                'prompt': 'test', 'template': template, 'examples': [example]})
+            self.assertEqual(response.status_code, 422)
+
+        oversized = {**scenario_example(), 'description': 'x' * (48 * 1024)}
+        self.assertEqual(self.client.post('/api/scenario/generate', json={
+            'prompt': 'test', 'template': template,
+            'examples': [json.dumps(oversized)]}).status_code, 422)
+        self.assertEqual(self.client.post('/api/scenario/generate', json={
+            'prompt': 'test', 'template': template, 'examples': [valid] * (main.MAX_SCENARIO_EXAMPLES + 1)}).status_code, 422)
+
+        large_valid_example = scenario_example()
+        large_valid_example['facilitatorNotes'] = ['x' * 1000] * 40
+        large_json = json.dumps(large_valid_example, separators=(',', ':'))
+        self.assertLessEqual(len(large_json.encode('utf-8')), main.MAX_SCENARIO_JSON_BYTES)
+        self.assertEqual(self.client.post('/api/scenario/generate', json={
+            'prompt': 'test', 'template': template, 'examples': [large_json] * 13}).status_code, 413)
 
     def test_scenario_generation_rejects_invalid_model_json_and_reports_ollama_errors(self):
         with patch.object(main.httpx, 'Client') as client:

@@ -131,13 +131,19 @@ public class RagClientIntegrationTest {
             generatedScenario.description = "Crue simulée, sans donnée opérationnelle.";
             String generatedJson = generatedScenario.toJson();
             String templateJson = SimulationScenario.authoringTemplate().toJson();
+            SimulationScenario exampleScenario = SimulationScenario.authoringTemplate();
+            exampleScenario.title = "Exemple fictif de référence";
+            String exampleJson = exampleScenario.toJson();
             fixture.scenarioResponse = "{\"scenario\":" + generatedJson + ",\"review_status\":\"unverified\"}";
             String scenarioPrompt = "Créer un exercice fictif à Constantine · العربية";
-            String scenarioResult = client.generateScenario(scenarioPrompt, templateJson).get(5, TimeUnit.SECONDS);
+            String scenarioResult = client.generateScenario(scenarioPrompt, templateJson, List.of(exampleJson)).get(5, TimeUnit.SECONDS);
             JsonObject sentScenario = fixture.lastScenario.get();
-            yes(sentScenario.size() == 2 && sentScenario.get("prompt").getAsString().equals(scenarioPrompt)
-                    && sentScenario.getAsJsonObject("template").equals(JsonParser.parseString(templateJson).getAsJsonObject()),
-                    "POST /api/scenario/generate sends only the UTF-8 prompt and validated starter template");
+            yes(sentScenario.size() == 3 && sentScenario.get("prompt").getAsString().equals(scenarioPrompt)
+                    && sentScenario.getAsJsonObject("template").equals(JsonParser.parseString(templateJson).getAsJsonObject())
+                    && sentScenario.getAsJsonArray("examples").size() == 1
+                    && sentScenario.getAsJsonArray("examples").get(0).getAsJsonObject()
+                        .equals(JsonParser.parseString(exampleJson).getAsJsonObject()),
+                    "POST /api/scenario/generate sends the UTF-8 prompt, starter template and validated example JSONs");
             yes(fixture.scenarioContentType.get().equals("application/json; charset=UTF-8"), "scenario request declares UTF-8 JSON");
             yes(JsonParser.parseString(scenarioResult).getAsJsonObject().get("title").getAsString().equals(generatedScenario.title),
                     "scenario object is returned intact for strict SimulationScenario validation");
@@ -161,7 +167,9 @@ public class RagClientIntegrationTest {
             }
             try { client.generateScenario(scenarioPrompt,"[]").get();throw new AssertionError(); }
             catch (ExecutionException expected) { }
-            yes(fixture.scenarios.get()==previousScenarios,"blank/oversized prompts and invalid templates never reach the generator");
+            try { client.generateScenario(scenarioPrompt,templateJson,List.of("{}" )).get();throw new AssertionError(); }
+            catch (ExecutionException expected) { }
+            yes(fixture.scenarios.get()==previousScenarios,"blank/oversized prompts, invalid templates and invalid examples never reach the generator");
 
             for (int status : new int[]{400, 401, 403, 404, 422, 429, 500, 503, 302}) {
                 fixture.status = status;

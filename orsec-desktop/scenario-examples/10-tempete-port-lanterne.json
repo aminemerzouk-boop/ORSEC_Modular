@@ -1,0 +1,260 @@
+{
+  "schemaVersion": 1,
+  "id": "tempete-port-lanterne",
+  "title": "Tempête fictive à Port-Lanterne",
+  "language": "fr-DZ",
+  "source": "Exemple pédagogique entièrement fictif",
+  "exerciseOnly": true,
+  "hazardType": "Catastrophe climatique",
+  "description": "Une tempête fictive est représentée par des cartes et des messages injectés dans un exercice de coordination sans sortie sur le terrain.",
+  "area": "Port imaginaire de Port-Lanterne",
+  "durationMinutes": 225,
+  "safetyNotice": "Scénario fictif pour exercice encadré uniquement. Ne constitue pas une procédure ni une consigne opérationnelle.",
+  "weather": {
+    "summary": "Rafales et pluie dans le scénario",
+    "wind": "Rafales fictives",
+    "temperature": "13 °C simulés",
+    "conditions": "Données fictives de l’exercice."
+  },
+  "modules": [
+    {
+      "code": "securite-publique",
+      "required": true,
+      "responsibility": "Gestion des accès de jeu"
+    },
+    {
+      "code": "hebergement-provisoire",
+      "required": false,
+      "responsibility": "Accueil fictif"
+    },
+    {
+      "code": "solidarite-ravitaillement",
+      "required": false,
+      "responsibility": "Recensement des moyens pédagogiques"
+    },
+    {
+      "code": "energie",
+      "required": false,
+      "responsibility": "Suivi d’installations fictives"
+    },
+    {
+      "code": "information-public",
+      "required": false,
+      "responsibility": "Messages de simulation"
+    }
+  ],
+  "objectives": [
+    "Coordonner des informations évolutives entre plusieurs modules.",
+    "Préparer une synthèse claire des impacts fictifs et des incertitudes."
+  ],
+  "zones": [
+    {
+      "id": "z-tempete-port-lan",
+      "name": "Quai des Lanternes",
+      "posture": "Secteur de jeu",
+      "location": "Port de décor imaginaire",
+      "objective": "Partager les informations de simulation sans action sur un site réel.",
+      "notes": "Lieu fictif."
+    }
+  ],
+  "populationGroups": [
+    {
+      "id": "p-tempete-port-lan",
+      "label": "Personnes fictives à accueillir",
+      "kind": "evacuees",
+      "count": 19,
+      "triage": "",
+      "needs": "Besoins décrits uniquement pour le jeu.",
+      "injuryProfile": "",
+      "missionRef": "m-tempete-port-lan",
+      "notes": "Groupe entièrement fictif."
+    }
+  ],
+  "teams": [
+    {
+      "id": "t-tempete-port-lan",
+      "name": "Cellule d’accueil J",
+      "module": "solidarite-ravitaillement",
+      "people": 4,
+      "specialty": "Équipe pédagogique fictive",
+      "notes": "Aucun engagement opérationnel réel."
+    }
+  ],
+  "resources": [
+    {
+      "id": "x-tempete-port-lan",
+      "title": "Lots de coordination de table",
+      "module": "solidarite-ravitaillement",
+      "category": "Support pédagogique",
+      "quantity": 7,
+      "unit": "lot",
+      "notes": "Moyen de jeu uniquement."
+    }
+  ],
+  "facilities": [],
+  "shelters": [
+    {
+      "id": "sh-tempete-port-l",
+      "title": "Salle fictive du Phare",
+      "module": "hebergement-provisoire",
+      "capacity": 60,
+      "occupied": 0,
+      "notes": "Lieu fictif de table."
+    }
+  ],
+  "reports": [
+    {
+      "id": "r-tempete-port-lan",
+      "title": "Signalement fictif",
+      "source": "Facilitateur de jeu",
+      "minutesFromStart": 20,
+      "area": "Port imaginaire de Port-Lanterne",
+      "detail": "Un message simulé demande une mise à jour de la capacité du lieu d’accueil.",
+      "reliability": "Information de scénario à vérifier",
+      "personsAtRisk": 19,
+      "injured": 0,
+      "injuryProfile": "",
+      "eventRef": "e-tempete-port-lan"
+    }
+  ],
+  "events": [
+    {
+      "id": "e-tempete-port-lan",
+      "title": "Tempête fictive à Port-Lanterne",
+      "type": "Catastrophe climatique",
+      "phase": "Intervention",
+      "area": "Port imaginaire de Port-Lanterne",
+      "detail": "Une carte de jeu signale des rafales et une indisponibilité fictive d’un quai de décor.",
+      "severity": 3,
+      "reportRefs": [
+        "r-tempete-port-lan"
+      ],
+      "activationPlans": [],
+      "activationAuthority": "",
+      "decisionReference": "",
+      "decisionReason": ""
+    }
+  ],
+  "missions": [
+    {
+      "id": "m-tempete-port-lan",
+      "title": "Point fictif des moyens d’accueil",
+      "module": "solidarite-ravitaillement",
+      "eventRef": "e-tempete-port-lan",
+      "objective": "Rassembler les informations de disponibilité reçues et signaler les champs manquants.",
+      "priority": "Prioritaire",
+      "peopleRequired": 4,
+      "zoneRefs": [
+        "z-tempete-port-lan"
+      ],
+      "supportModules": [
+        "securite-publique",
+        "hebergement-provisoire",
+        "energie"
+      ],
+      "teamRefs": [
+        "t-tempete-port-lan"
+      ],
+      "resourceRefs": [
+        "x-tempete-port-lan"
+      ],
+      "resourceRequirements": "Lots de coordination de table",
+      "expectedOutcome": "Une synthèse fictive partagée et relue."
+    }
+  ],
+  "timeline": [
+    {
+      "id": "s-tempete-port-1",
+      "title": "Briefing météo fictif",
+      "minutesFromStart": 0,
+      "durationMinutes": 30,
+      "briefing": "Présentez les cartes comme des éléments de scénario; aucun déplacement n’est demandé.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "securite-publique",
+        "hebergement-provisoire",
+        "solidarite-ravitaillement",
+        "energie",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Les limites et la durée du jeu sont comprises."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "participants-ready"
+      }
+    },
+    {
+      "id": "s-tempete-port-2",
+      "title": "Capacité à confirmer",
+      "minutesFromStart": 55,
+      "durationMinutes": 30,
+      "briefing": "Injectez une information partielle sur un lieu d’accueil fictif.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "securite-publique",
+        "hebergement-provisoire",
+        "solidarite-ravitaillement",
+        "energie",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Les capacités sont marquées comme à confirmer.",
+        "Les modules échangent une synthèse."
+      ],
+      "reportRefs": [
+        "r-tempete-port-lan"
+      ],
+      "eventRefs": [
+        "e-tempete-port-lan"
+      ],
+      "missionRefs": [
+        "m-tempete-port-lan"
+      ],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    },
+    {
+      "id": "s-tempete-port-3",
+      "title": "Fin de séquence",
+      "minutesFromStart": 170,
+      "durationMinutes": 30,
+      "briefing": "Faites produire un bilan concis des décisions simulées.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "securite-publique",
+        "hebergement-provisoire",
+        "solidarite-ravitaillement",
+        "energie",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Les décisions de jeu sont distinguées des actions réelles."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    }
+  ],
+  "successCriteria": [
+    "Les informations fictives sont partagées avec leur source et leur niveau de vérification.",
+    "Les actions de jeu sont distinguées des activités réelles."
+  ],
+  "debriefQuestions": [
+    "Quelles informations restaient incertaines ?",
+    "Quels échanges entre modules pourraient être clarifiés ?"
+  ],
+  "facilitatorNotes": [
+    "Utiliser uniquement des cartes et fiches fictives; ne pas déclencher d’action réelle."
+  ]
+}

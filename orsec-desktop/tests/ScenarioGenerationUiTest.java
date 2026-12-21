@@ -43,7 +43,16 @@ public final class ScenarioGenerationUiTest {
 
     public static void main(String[] args)throws Exception{
         System.setProperty("orsec.demo","false");
-        System.setProperty("user.home",Files.createTempDirectory("orsec-scenario-ui-").toString());
+        String previousExamplesDirectory=System.getProperty("orsec.scenario.examples.dir");
+        String previousHome=System.getProperty("user.home");
+        Path testHome=Files.createTempDirectory("orsec-scenario-ui-");
+        Path examplesDirectory=Files.createTempDirectory("orsec-scenario-ui-examples-");
+        System.setProperty("user.home",testHome.toString());
+        System.setProperty("orsec.scenario.examples.dir",examplesDirectory.toString());
+        SimulationScenario example=SimulationScenario.authoringTemplate();
+        example.title="Exemple fictif chargé depuis le dossier";
+        Files.writeString(examplesDirectory.resolve("exemple-valide.json"),example.toJson());
+        Files.writeString(examplesDirectory.resolve("exemple-invalide.json"),"not JSON");
         Platform.startup(()->Platform.setImplicitExit(false));
         ClientService client=new ClientService(Role.PC01);
         byte[] before=Codec.state(client.getState());
@@ -65,9 +74,19 @@ public final class ScenarioGenerationUiTest {
                 tabs.getSelectionModel().select(tabs.getTabs().stream().filter(tab->tab.getText().equals("Simulation")).findFirst().orElseThrow());
                 TitledPane creator=(TitledPane)pane.lookup("#assistant-scenario-generator");
                 yes(creator.isExpanded(),"scenario prompt and actions are visible by default in Assistant IA → Simulation");
+                yes(node("assistant-scenario-prepare-examples") instanceof Button,
+                    "the French example-preparation action is available in the scenario creator");
             });
             run(()->{
                 ((TextArea)node("assistant-scenario-prompt")).setText("Créer un exercice fictif de crue à Constantine, en français.");
+                ((Button)node("assistant-scenario-generate")).fire();
+                yes(((Label)node("assistant-scenario-status")).getText().contains("Préparez d’abord"),
+                    "generation requires the example folder to be validated first");
+                yes(fixture.scenarios.get()==0,"generation is not sent before examples are prepared");
+                ((Button)node("assistant-scenario-prepare-examples")).fire();
+                String prepared=((Label)node("assistant-scenario-examples-status")).getText();
+                yes(prepared.contains("1 scénario validé")&&prepared.contains("invalide"),
+                    "preparation strictly validates valid files and reports invalid JSON files");
                 ((Button)node("assistant-scenario-generate")).fire();
                 yes(((Button)node("assistant-scenario-generate")).isDisabled(),"generation starts asynchronously and prevents duplicate requests");
             });
@@ -76,8 +95,10 @@ public final class ScenarioGenerationUiTest {
                 "the generated JSON passes strict local schema validation before Save is enabled");
             yes(fx(()->((TextArea)node("assistant-scenario-preview")).getText().contains(generated.title)),
                 "validated scenario summary is previewed in Assistant IA → Simulation");
-            yes(fixture.scenarios.get()==1&&fixture.lastScenario.get().get("template").isJsonObject(),
-                "only the prompt and starter template reach the local generation endpoint");
+            yes(fixture.scenarios.get()==1&&fixture.lastScenario.get().get("template").isJsonObject()
+                    &&fixture.lastScenario.get().getAsJsonArray("examples").size()==1
+                    &&fixture.lastScenario.get().getAsJsonArray("examples").get(0).getAsJsonObject().get("title").getAsString().equals(example.title),
+                "the prompt, starter template and only the validated folder examples reach the local generation endpoint");
             yes(java.util.Arrays.equals(before,Codec.state(client.getState())),
                 "scenario generation does not mutate operational ORSEC state");
 
@@ -103,6 +124,13 @@ public final class ScenarioGenerationUiTest {
         }finally{
             run(()->{if(stage!=null)stage.close();});
             Platform.exit();
+            if(previousExamplesDirectory==null)System.clearProperty("orsec.scenario.examples.dir");
+            else System.setProperty("orsec.scenario.examples.dir",previousExamplesDirectory);
+            if(previousHome==null)System.clearProperty("user.home");else System.setProperty("user.home",previousHome);
+            for(Path temporary:java.util.List.of(examplesDirectory,testHome))
+                try(var paths=Files.walk(temporary)){
+                    for(Path path:paths.sorted(java.util.Comparator.reverseOrder()).toList())Files.deleteIfExists(path);
+                }
         }
         System.out.println("ALL "+checks+" SCENARIO GENERATION UI CHECKS PASSED");
     }
