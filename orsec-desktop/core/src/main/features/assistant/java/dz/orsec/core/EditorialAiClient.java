@@ -59,7 +59,7 @@ final class EditorialAiClient {
                 finding.suggestion="Demander la donnée au responsable compétent; ne pas compléter par supposition.";
                 finding.uncertainty="Information signalée comme manquante par le modèle local; vérification humaine requise.";
                 finding.confidence=.5;finding.missingInformation=true;
-                finding.evidence=parseEvidence(array(value,"evidence_refs"),facts);result.findings.add(finding);
+                finding.evidence=new ArrayList<>(parseEvidence(array(value,"evidence_refs"),facts));result.findings.add(finding);
             }
             return result;
         });
@@ -119,7 +119,7 @@ final class EditorialAiClient {
         JsonElement confidence=value.get("confidence");
         if(confidence==null||!confidence.isJsonPrimitive()||!confidence.getAsJsonPrimitive().isNumber())throw invalid();
         finding.confidence=confidence.getAsDouble();if(!Double.isFinite(finding.confidence)||finding.confidence<0||finding.confidence>1)throw invalid();
-        finding.evidence=parseEvidence(array(value,"evidence_refs"),facts);
+        finding.evidence=new ArrayList<>(parseEvidence(array(value,"evidence_refs"),facts));
         finding.id=Domain.digest(finding.locationRef+"|"+finding.category+"|"+finding.issue+"|"+finding.evidence.stream().map(e->e.ref).toList()).substring(0,24);
         return finding;
     }
