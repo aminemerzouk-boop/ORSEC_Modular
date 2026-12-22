@@ -1,0 +1,36 @@
+services:
+  orsec-client:
+    profiles:
+      - desktop
+    image: orsec-desktop-client:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: desktop
+    entrypoint:
+      - ./RUN-LINUX.sh
+    command:
+      - "${ORSEC_MODULE:-information-public}"
+    # Linux-only X11/XWayland client: host networking lets this process reach
+    # the campus ORSEC server and a local-only AI API on the same workstation.
+    network_mode: host
+    user: "${ORSEC_UID:?Set ORSEC_UID to the desktop user's numeric UID}:${ORSEC_GID:?Set ORSEC_GID to the desktop user's numeric GID}"
+    read_only: true
+    # JavaFX and SQLite load native libraries from the JVM temporary directory,
+    # so this isolated tmpfs must allow exec; the root filesystem remains read-only.
+    tmpfs:
+      - /tmp:rw,exec,nosuid,size=128m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      DISPLAY: "${DISPLAY:?Run from an active X11/XWayland session}"
+      XAUTHORITY: /run/orsec/.Xauthority
+      HOME: /orsec-home
+      JAVA_TOOL_OPTIONS: -Duser.home=/orsec-home
+      ORSEC_AI_RAG_URL: "${ORSEC_AI_RAG_URL:-http://127.0.0.1:8001}"
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - "${ORSEC_XAUTHORITY:?Set ORSEC_XAUTHORITY to the host Xauthority file}:/run/orsec/.Xauthority:ro"
+      - "${ORSEC_CLIENT_HOME:?Set ORSEC_CLIENT_HOME to a dedicated writable host directory}:/orsec-home"

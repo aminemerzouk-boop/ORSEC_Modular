@@ -114,6 +114,7 @@
         "AccountAdminPane",
         "AccountService",
         "AccountSession",
+        "OrsecBootstrapMain",
         "AppPaths",
         "Appearance",
         "Catalog",

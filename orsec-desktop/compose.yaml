@@ -1,0 +1,33 @@
+services:
+  orsec-service:
+    image: orsec-desktop-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: service
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      HOME: /var/lib/orsec
+    volumes:
+      - orsec-data:/var/lib/orsec
+    ports:
+      # Secure default: loopback only. Add compose.campus.yaml only after
+      # infrastructure approval; that override adds the campus interface binding.
+      - target: 4178
+        published: "4178"
+        host_ip: 127.0.0.1
+        protocol: tcp
+
+volumes:
+  # Compose scopes this volume by project name. Keep using the same -p value
+  # for upgrades so accounts, state, media, and the TLS identity persist.
+  orsec-data:
