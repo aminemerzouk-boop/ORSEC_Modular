@@ -3,6 +3,7 @@ package dz.orsec.core;
 import dz.orsec.core.Domain.Record;
 import dz.orsec.core.Domain.Role;
 import dz.orsec.core.Domain.State;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import javafx.scene.Node;
 import javafx.scene.control.*;
@@ -473,7 +474,7 @@ final class WorkshopPane extends VBox {
                         State newest=client.getState();Record latest=newest.get(planId);
                         boolean stale=latest==null||latest.version!=plan.version||newest.revision!=revisionAtRequest;
                         String evidence=proposal.evidence().isEmpty()?"Aucune preuve référencée par le modèle.":proposal.evidence().stream()
-                            .map(item->item.label()+" · "+item.excerpt()).collect(java.util.stream.Collectors.joining("\n"));
+                            .map(item->item.label+" · "+item.excerpt).collect(java.util.stream.Collectors.joining("\n"));
                         String missing=proposal.missingInformation().isEmpty()?"":"\nÀ confirmer · "+String.join("; ",proposal.missingInformation());
                         proposalEvidence.setText("Proposition non vérifiée · "+proposal.model()+" · "+(stale?"contexte potentiellement ancien; relancez avant insertion":"contexte local courant")
                             +"\nIncertitude · "+proposal.uncertainty()+"\nDonnées référencées · "+evidence+missing

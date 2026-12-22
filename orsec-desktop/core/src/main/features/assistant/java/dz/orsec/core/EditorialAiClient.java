@@ -4,13 +4,11 @@ import com.google.gson.*;
 import dz.orsec.assistant.rag.RagConfig;
 import java.net.http.*;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 
 /** Local Ollama editorial client. It never calls the documentary /api/ask route. */
 final class EditorialAiClient {
-    private static final Gson JSON=new GsonBuilder().disableHtmlEscaping().create();
     private final RagConfig config;
     private final HttpClient http;
 
