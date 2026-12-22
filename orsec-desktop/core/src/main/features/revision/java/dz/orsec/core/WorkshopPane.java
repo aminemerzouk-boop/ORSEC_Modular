@@ -681,7 +681,7 @@ final class WorkshopPane extends VBox {
         }
 
         private void requestWholePlanAnalysis(Button button,JsonObject snapshot){
-            if(button==null||p==null)return;String planId=p.id;int version=p.version;String digest=EditorialPlanContext.digest(snapshot);
+            if(button==null||p==null)return;String planId=p.id;int version=p.version;
             long revisionAtRequest=state.revision;button.setDisable(true);aiNotice="Analyse du plan entier en cours · les résultats ne modifient aucune donnée du plan.";
             try{editorialClient().analyze(snapshot,version).whenComplete((analysis,error)->javafx.application.Platform.runLater(()->{
                 button.setDisable(false);

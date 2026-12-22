@@ -75,9 +75,9 @@ public final class OrsecBootstrapMain {
             boolean revoked = revokeBootstrapSession(session.token, actual);
             session.token = "";
             if (revoked) {
-                console.println("Initial administrator created; the temporary bootstrap session was revoked.");
+                console.printf("Initial administrator created; the temporary bootstrap session was revoked.%n");
             } else {
-                console.println("Initial administrator created. The temporary session could not be revoked; it expires automatically.");
+                console.printf("Initial administrator created. The temporary session could not be revoked; it expires automatically.%n");
             }
         } finally {
             if (password != null) Arrays.fill(password, '\0');
