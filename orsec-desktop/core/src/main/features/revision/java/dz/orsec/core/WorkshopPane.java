@@ -3,6 +3,7 @@ package dz.orsec.core;
 import dz.orsec.core.Domain.Record;
 import dz.orsec.core.Domain.Role;
 import dz.orsec.core.Domain.State;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import javafx.scene.Node;
 import javafx.scene.control.*;
@@ -214,7 +215,7 @@ final class WorkshopPane extends VBox {
         final Label context=text("","bureau-context"),stageLabel=text("","bureau-badge"),syncState=text("","bureau-sync");
         final List<Button> links=new ArrayList<>();final ScrollPane scroll=new ScrollPane(main);
         final EditorialWorkspaceStore editorialStore=new EditorialWorkspaceStore();
-        EditorialAiClient editorialAi;String activeAnalysisId="",labId="",aiNotice="",labStatus="";
+        EditorialAiClient editorialAi;String labId="",aiNotice="",labStatus="";
         String pendingEditorialModule="",pendingEditorialSection="",pendingEditorialText="";
         int view=-1;String drawn="",module=ModuleCatalog.HEALTH,editorialNoticeKey="",editorialNotice="";Record p;State state;List<Record> h,mods;List<String> gaps;
         BooleanSupplier editorCheckpoint=()->true;
@@ -340,7 +341,7 @@ final class WorkshopPane extends VBox {
 
             Map<String,String> committed=new LinkedHashMap<>();for(EditorialPlanContext.Section section:EditorialPlanContext.SECTIONS)
                 committed.put(section.id(),EditorialPlanContext.content(plan,section.id(),moduleId));
-            Map<String,String> buffer=new LinkedHashMap<>(committed);
+            final Map<String,String> buffer=new LinkedHashMap<>(committed);
             String planId=plan.id,accountKey=ownerKey();EditorialDraftStore draftStore=new EditorialDraftStore(AppPaths.data().resolve("editorial-drafts"));
             EditorialDraftStore.Draft recovered=null;String recoveryError="";
             try{recovered=draftStore.load(accountKey,planId,moduleId).orElse(null);}
@@ -350,7 +351,7 @@ final class WorkshopPane extends VBox {
                 if(recoveredContents.equals(committed)){
                     try{draftStore.clear(accountKey,planId,moduleId);recovered=null;}
                     catch(IOException error){recoveryError="Brouillon identique au plan, mais impossible à nettoyer.";recovered=null;}
-                }else buffer=recoveredContents;
+                }else {buffer.clear();buffer.putAll(recoveredContents);}
             }
             int draftBaseVersion=recovered==null?plan.version:recovered.baseVersion();
             String currentSection=EditorialPlanContext.SECTIONS.get(0).id();
@@ -473,7 +474,7 @@ final class WorkshopPane extends VBox {
                         State newest=client.getState();Record latest=newest.get(planId);
                         boolean stale=latest==null||latest.version!=plan.version||newest.revision!=revisionAtRequest;
                         String evidence=proposal.evidence().isEmpty()?"Aucune preuve référencée par le modèle.":proposal.evidence().stream()
-                            .map(item->item.label()+" · "+item.excerpt()).collect(java.util.stream.Collectors.joining("\n"));
+                            .map(item->item.label+" · "+item.excerpt).collect(java.util.stream.Collectors.joining("\n"));
                         String missing=proposal.missingInformation().isEmpty()?"":"\nÀ confirmer · "+String.join("; ",proposal.missingInformation());
                         proposalEvidence.setText("Proposition non vérifiée · "+proposal.model()+" · "+(stale?"contexte potentiellement ancien; relancez avant insertion":"contexte local courant")
                             +"\nIncertitude · "+proposal.uncertainty()+"\nDonnées référencées · "+evidence+missing
@@ -689,7 +690,7 @@ final class WorkshopPane extends VBox {
                     State latest=client.getState();Record latestPlan=latest.get(planId);
                     boolean stale=latestPlan==null||latestPlan.version!=version||latest.revision!=revisionAtRequest;
                     if(stale)analysis.status="stale_snapshot";
-                    try{editorialStore.saveAnalysis(ownerKey(),planId,analysis);activeAnalysisId=analysis.id;
+                    try{editorialStore.saveAnalysis(ownerKey(),planId,analysis);
                         aiNotice=stale?"Analyse sauvegardée comme historique, mais le plan a changé pendant l’inférence. Relancez l’analyse sur l’empreinte courante.":
                             "Analyse locale enregistrée · "+analysis.findings.size()+" constat(s) · chaque constat reste à examiner.";
                     }catch(IOException saveError){aiNotice="Analyse terminée mais non sauvegardée localement · "+saveError.getMessage();}
