@@ -3,6 +3,9 @@ name: orsec-ai
 services:
   ollama:
     image: orsec-ollama:0.33.3
+    build:
+      context: .
+      dockerfile: Dockerfile.ollama
     pull_policy: never
     platform: linux/amd64
     ports:

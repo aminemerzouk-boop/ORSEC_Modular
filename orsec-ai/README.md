@@ -10,13 +10,16 @@ Use explicit files so the preserved empty docker-compose.yml is never selected a
 
 ```sh
 docker compose -f compose.yaml -f compose.rag.yaml config --quiet
-docker compose -f compose.yaml -f compose.rag.yaml build api
-# Only after the original models/images/volumes are restored and available:
+# Ensure these pinned base images already exist when building/running offline.
+docker image inspect ollama/ollama:0.33.3 qdrant/qdrant:v1.20.3
+# Dockerfile.ollama wraps the Ollama runtime; it does not contain models.
+docker compose -f compose.yaml -f compose.rag.yaml build ollama api
+# Only after the required model/vector volumes and documents are restored:
 docker compose -f compose.yaml -f compose.rag.yaml up -d
 curl http://127.0.0.1:8001/health
 ```
 
-compose.yaml requires locally available orsec-ollama:0.33.3 and qdrant/qdrant:v1.20.3 (pull_policy: never), with named volumes orsec-ai-models and orsec-ai-vectors. API settings: llama3.2:latest; qwen3-embedding:0.6b; orsec_tichy_dev_v3. Exact embedding dimensions are read from the runtime output/existing collection, not declared in this archive. Do not change them without migration. Original document mounts and model/vector data are absent from the archive; /health does not check models/documents or retrieval quality.
+`Dockerfile.ollama` builds `orsec-ollama:0.33.3` from the pinned `ollama/ollama:0.33.3` runtime. Preload that base image first when building offline. Qdrant `qdrant/qdrant:v1.20.3` is also pinned and is not automatically pulled (`pull_policy: never`). Both services are `linux/amd64`. Named volumes are `orsec-ai-models` and `orsec-ai-vectors`; building images does not create or restore the required model/index data. API settings: `llama3.2:latest`; `qwen3-embedding:0.6b`; `orsec_tichy_dev_v3`. Exact embedding dimensions are read from the runtime output/existing collection, not declared in this archive. Do not change them without migration. Original document mounts and model/vector data are absent from the archive; `/health` does not check model/document contents or retrieval quality.
 
 API host publication defaults to 127.0.0.1:8001 (configurable with ORSEC_API_PORT; container port remains 8000) and has no authentication. Docker-internal 0.0.0.0 is not permission to publish on LAN. Host-mode development requires explicit OLLAMA_URL=http://127.0.0.1:11434, QDRANT_URL=http://127.0.0.1:6333 and COLLECTION=orsec_tichy_dev_v3; common.py otherwise defaults to v1 and Docker service DNS. Set CHAT_MODEL/EMBED_MODEL to the existing values, then `uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8001`.
 
@@ -35,6 +38,6 @@ PowerShell: activate .venv/Scripts/Activate.ps1 and set `$env:PYTHONPATH='backen
 
 ## Intégration JavaFX du jalon courant
 
-Ce répertoire est l'unique backend IA de référence. Assistant IA → RAG documentaire appelle /api/ask et /health; Assistant IA → Simulation appelle /api/scenario/generate pour une génération locale sans retrieval. Cette route reçoit uniquement le prompt utilisateur et un modèle de départ validé, ne lit aucun dossier ORSEC, et renvoie un brouillon non vérifié. Le desktop applique ensuite `SimulationScenario.parse`; une réponse invalide ne peut pas être enregistrée. L'ancien backend expérimental supprimé n'est pas requis et ne doit pas être restauré.
+Ce répertoire est l'unique backend IA de référence. Assistant IA → RAG documentaire appelle /api/ask et /health; Assistant IA → Simulation appelle /api/scenario/generate pour une génération locale sans retrieval. Cette route reçoit le prompt utilisateur, un modèle de départ et jusqu’à 24 JSON de scénario d’exercice version 1 validés côté desktop; les exemples sont résumés en contexte, sans fine-tuning ni modification de poids/index. Ollama reçoit aussi un schéma JSON fermé aligné sur le contrat de Simulation, afin d’interdire les propriétés inconnues à la racine et dans les objets imbriqués. Elle ne lit aucun dossier ORSEC et renvoie un brouillon non vérifié. Le desktop applique ensuite `SimulationScenario.parse` pour les contraintes sémantiques et références croisées; une réponse invalide ne peut pas être enregistrée. L'ancien backend expérimental supprimé n'est pas requis et ne doit pas être restauré.
 
 Voir ../docs/RAG_INTEGRATION_GUIDE.md pour le démarrage local, les contrats API et leurs limites, et ../docs/architecture/AI_INTEGRATION_PLAN.md pour les protections PC07/LAN restant à réaliser. La publication réseau reste strictement sur localhost.

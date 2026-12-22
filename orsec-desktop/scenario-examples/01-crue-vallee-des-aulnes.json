@@ -1,0 +1,252 @@
+{
+  "schemaVersion": 1,
+  "id": "crue-vallee-aulnes",
+  "title": "Crue simulée dans la vallée des Aulnes",
+  "language": "fr-DZ",
+  "source": "Exemple pédagogique entièrement fictif",
+  "exerciseOnly": true,
+  "hazardType": "Inondation",
+  "description": "Un épisode pluvieux fictif fait monter rapidement le niveau de la rivière des Aulnes. Des quartiers bas sont isolés dans cet exercice pédagogique.",
+  "area": "Commune fictive de Val-des-Aulnes",
+  "durationMinutes": 180,
+  "safetyNotice": "Scénario fictif pour exercice encadré uniquement. Ne constitue pas une procédure ni une consigne opérationnelle.",
+  "weather": {
+    "summary": "Pluie soutenue simulée",
+    "wind": "Vent faible",
+    "temperature": "12 °C simulés",
+    "conditions": "Données fictives de l’exercice."
+  },
+  "modules": [
+    {
+      "code": "secours-evacuation",
+      "required": true,
+      "responsibility": "Reconnaissance et mise en sécurité fictives"
+    },
+    {
+      "code": "securite-publique",
+      "required": false,
+      "responsibility": "Périmètre de jeu et circulation simulée"
+    },
+    {
+      "code": "hebergement-provisoire",
+      "required": false,
+      "responsibility": "Accueil fictif des personnes déplacées"
+    },
+    {
+      "code": "information-public",
+      "required": false,
+      "responsibility": "Messages d’exercice clairement identifiés"
+    }
+  ],
+  "objectives": [
+    "Coordonner une remontée de situation entre les équipes de jeu.",
+    "Suivre l’orientation fictive des personnes vers un lieu d’accueil."
+  ],
+  "zones": [
+    {
+      "id": "z-crue-vallee-auln",
+      "name": "Rive basse",
+      "posture": "Secteur de jeu",
+      "location": "Secteur imaginaire du Vieux-Pont",
+      "objective": "Partager les informations de simulation sans action sur un site réel.",
+      "notes": "Lieu fictif."
+    }
+  ],
+  "populationGroups": [
+    {
+      "id": "p-crue-vallee-auln",
+      "label": "Habitants fictifs du quartier bas",
+      "kind": "evacuees",
+      "count": 24,
+      "triage": "",
+      "needs": "Besoins décrits uniquement pour le jeu.",
+      "injuryProfile": "",
+      "missionRef": "m-crue-vallee-auln",
+      "notes": "Groupe entièrement fictif."
+    }
+  ],
+  "teams": [
+    {
+      "id": "t-crue-vallee-auln",
+      "name": "Équipe de reconnaissance A",
+      "module": "secours-evacuation",
+      "people": 4,
+      "specialty": "Équipe pédagogique fictive",
+      "notes": "Aucun engagement opérationnel réel."
+    }
+  ],
+  "resources": [
+    {
+      "id": "x-crue-vallee-auln",
+      "title": "Lot de balisage factice",
+      "module": "secours-evacuation",
+      "category": "Matériel pédagogique",
+      "quantity": 6,
+      "unit": "lot",
+      "notes": "Moyen de jeu uniquement."
+    }
+  ],
+  "facilities": [],
+  "shelters": [
+    {
+      "id": "sh-crue-vallee-au",
+      "title": "Centre fictif des Aulnes",
+      "module": "hebergement-provisoire",
+      "capacity": 80,
+      "occupied": 0,
+      "notes": "Lieu fictif de table."
+    }
+  ],
+  "reports": [
+    {
+      "id": "r-crue-vallee-auln",
+      "title": "Signalement fictif",
+      "source": "Facilitateur de jeu",
+      "minutesFromStart": 20,
+      "area": "Commune fictive de Val-des-Aulnes",
+      "detail": "Un message d’exercice signale des personnes à orienter depuis le quartier bas.",
+      "reliability": "Information de scénario à vérifier",
+      "personsAtRisk": 24,
+      "injured": 0,
+      "injuryProfile": "",
+      "eventRef": "e-crue-vallee-auln"
+    }
+  ],
+  "events": [
+    {
+      "id": "e-crue-vallee-auln",
+      "title": "Crue simulée dans la vallée des Aulnes",
+      "type": "Inondation",
+      "phase": "Intervention",
+      "area": "Commune fictive de Val-des-Aulnes",
+      "detail": "Le repère de jeu indique une hausse fictive de l’eau et un accès temporairement simulé comme impraticable.",
+      "severity": 3,
+      "reportRefs": [
+        "r-crue-vallee-auln"
+      ],
+      "activationPlans": [],
+      "activationAuthority": "",
+      "decisionReference": "",
+      "decisionReason": ""
+    }
+  ],
+  "missions": [
+    {
+      "id": "m-crue-vallee-auln",
+      "title": "Reconnaissance et orientation de jeu",
+      "module": "secours-evacuation",
+      "eventRef": "e-crue-vallee-auln",
+      "objective": "Recueillir les informations simulées et transmettre une proposition d’orientation au poste de coordination.",
+      "priority": "Prioritaire",
+      "peopleRequired": 4,
+      "zoneRefs": [
+        "z-crue-vallee-auln"
+      ],
+      "supportModules": [
+        "securite-publique",
+        "hebergement-provisoire",
+        "information-public"
+      ],
+      "teamRefs": [
+        "t-crue-vallee-auln"
+      ],
+      "resourceRefs": [
+        "x-crue-vallee-auln"
+      ],
+      "resourceRequirements": "Lot de balisage factice",
+      "expectedOutcome": "Une synthèse fictive partagée et relue."
+    }
+  ],
+  "timeline": [
+    {
+      "id": "s-crue-vallee--1",
+      "title": "Briefing de départ",
+      "minutesFromStart": 0,
+      "durationMinutes": 30,
+      "briefing": "Présentez la situation fictive, les rôles et les limites de l’exercice.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "secours-evacuation",
+        "securite-publique",
+        "hebergement-provisoire",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Chaque module confirme sa participation."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "participants-ready"
+      }
+    },
+    {
+      "id": "s-crue-vallee--2",
+      "title": "Signalement de crue",
+      "minutesFromStart": 35,
+      "durationMinutes": 30,
+      "briefing": "Distribuez le signalement fictif puis comparez les informations reçues.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "secours-evacuation",
+        "securite-publique",
+        "hebergement-provisoire",
+        "information-public"
+      ],
+      "expectedActions": [
+        "La situation est reformulée comme hypothèse de jeu.",
+        "Une proposition d’orientation est transmise."
+      ],
+      "reportRefs": [
+        "r-crue-vallee-auln"
+      ],
+      "eventRefs": [
+        "e-crue-vallee-auln"
+      ],
+      "missionRefs": [
+        "m-crue-vallee-auln"
+      ],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    },
+    {
+      "id": "s-crue-vallee--3",
+      "title": "Point de coordination",
+      "minutesFromStart": 115,
+      "durationMinutes": 30,
+      "briefing": "Partagez les décisions simulées et les informations manquantes.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "secours-evacuation",
+        "securite-publique",
+        "hebergement-provisoire",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Les rôles rendent compte des actions de l’exercice."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    }
+  ],
+  "successCriteria": [
+    "Les informations fictives sont partagées avec leur source et leur niveau de vérification.",
+    "Les actions de jeu sont distinguées des activités réelles."
+  ],
+  "debriefQuestions": [
+    "Quelles informations restaient incertaines ?",
+    "Quels échanges entre modules pourraient être clarifiés ?"
+  ],
+  "facilitatorNotes": [
+    "Utiliser uniquement des cartes et fiches fictives; ne pas déclencher d’action réelle."
+  ]
+}

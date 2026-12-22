@@ -1,0 +1,9 @@
+services:
+  orsec-service:
+    ports:
+      # Add a campus interface binding while retaining compose.yaml's loopback
+      # binding for the approved local/SSH-tunnel bootstrap path.
+      - target: 4178
+        published: "4178"
+        host_ip: "${ORSEC_BIND_ADDRESS:?Set ORSEC_BIND_ADDRESS to the infrastructure-approved server interface IP}"
+        protocol: tcp

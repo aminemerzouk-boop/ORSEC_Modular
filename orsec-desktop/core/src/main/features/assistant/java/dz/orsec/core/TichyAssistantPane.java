@@ -42,6 +42,8 @@ final class TichyAssistantPane extends VBox {
     private final Button next,finish,createEvent,check,approve,openPlan;
     private final TextArea scenarioPrompt=area("",4),scenarioPreview=output("Le scénario validé apparaîtra ici.",9);
     private final Label scenarioGenerationStatus=text("Décrivez un exercice fictif pour générer un fichier JSON.","hint");
+    private final Label scenarioExamplesStatus=text("Préparez les exemples JSON avant de générer un scénario.","hint");
+    private final Button prepareExamples=button("Préparer l’IA avec des exemples",this::prepareScenarioExamples);
     private final Button generateScenario=button("Générer un scénario JSON",this::generateScenario);
     private final Button cancelScenario=button("Annuler",this::cancelScenarioGeneration);
     private final Button saveScenario=button("Enregistrer en JSON…",this::saveGeneratedScenario);
@@ -49,6 +51,8 @@ final class TichyAssistantPane extends VBox {
     private final Supplier<ScenarioGenerator> scenarioGeneratorFactory;
     private ScenarioGenerator scenarioGenerator;
     private SimulationScenario generatedScenario;
+    private List<String> preparedScenarioExamples=List.of();
+    private boolean scenarioExamplesPrepared;
     private CompletableFuture<String> scenarioRequest;
     private long scenarioGenerationToken;
     private String lastAdvice="";
@@ -87,6 +91,8 @@ final class TichyAssistantPane extends VBox {
         scenarioPrompt.setPromptText("Exemple : Exercice fictif de 3 heures sur une inondation, avec coordination des secours, évacuation et information du public.");
         scenarioPreview.setId("assistant-scenario-preview");
         scenarioGenerationStatus.setId("assistant-scenario-status");
+        scenarioExamplesStatus.setId("assistant-scenario-examples-status");
+        prepareExamples.setId("assistant-scenario-prepare-examples");
         generateScenario.setId("assistant-scenario-generate");
         cancelScenario.setId("assistant-scenario-cancel");cancelScenario.setDisable(true);
         saveScenario.setId("assistant-scenario-save");saveScenario.setDisable(true);
@@ -109,7 +115,7 @@ final class TichyAssistantPane extends VBox {
             TabPane tabs=new TabPane(tab("Questions",questions()),tab("Simulation",simulation()),tab("Missions et moyens",recommendation()),
                 tab("Rechercher dans le plan",knowledge()),documentaryTab);
             assistantTabs=tabs;tabs.setId("orsec-assistant-tabs");
-            getChildren().add(page("Assistant ORSEC · Tichy","Simuler les défaillances, calculer les écarts et rechercher les fiches depuis ce poste.",
+            getChildren().add(page("Assistant IA ORSEC","Aide locale et documentaire, préparation d’exercices et consultation du plan pour le module actif.",
                 tabs,row(button("Ouvrir le RAG documentaire",this::openDocumentary))));
         }
         runs.valueProperty().addListener((o,a,b)->{
@@ -155,11 +161,13 @@ final class TichyAssistantPane extends VBox {
 
     private Node scenarioCreator(){
         VBox content=new VBox(9,
-            text("Décrivez un exercice fictif (1 à 2000 caractères). Cet outil crée un scénario JSON générique, indépendant de l’exercice guidé Tichy ci-dessous. "
-                + "Seuls votre demande et un modèle de départ sont envoyés à l’API locale; aucun dossier ORSEC n’est transmis ni modifié. "
-                + "Relisez le brouillon; il n’est enregistrable qu’après validation par SimulationScenario.","hint"),
+            text("Décrivez un exercice fictif (1 à 2000 caractères). Le générateur reste indépendant de l’exercice guidé Tichy et des dossiers ORSEC. "
+                + "Le bouton de préparation valide les fichiers JSON du dossier scenario-examples (et les fichiers JSON supplémentaires ajoutés dans ce dossier) avec SimulationScenario. "
+                + "Après préparation, leurs exemples sont fournis comme contexte à l’API locale; ce n’est pas un fine-tuning et aucun poids du modèle ni index RAG n’est modifié. "
+                + "Les fichiers invalides sont ignorés et signalés. Relisez le brouillon; il n’est enregistrable qu’après validation locale.","hint"),
             scenarioPrompt,
-            row(generateScenario,cancelScenario,saveScenario),
+            row(prepareExamples,generateScenario,cancelScenario,saveScenario),
+            scenarioExamplesStatus,
             scenarioGenerationStatus,
             scenarioPreviewPane,
             text("Après l’enregistrement, ouvrez Simulation → Importer un scénario JSON pour prévisualiser et charger le fichier dans la session DEMO.","hint"));
@@ -168,22 +176,48 @@ final class TichyAssistantPane extends VBox {
         return creator;
     }
 
+    private void prepareScenarioExamples(){
+        if(scenarioRequest!=null&&!scenarioRequest.isDone()){
+            scenarioExamplesStatus("Attendez la fin de la génération avant de recharger la bibliothèque d’exemples.",true);
+            return;
+        }
+        prepareExamples.setDisable(true);
+        scenarioExamplesPrepared=false;preparedScenarioExamples=List.of();
+        try{
+            ScenarioExampleLibrary.Preparation prepared=ScenarioExampleLibrary.prepareDefault();
+            preparedScenarioExamples=prepared.examples();
+            scenarioExamplesPrepared=prepared.ready();
+            String status=prepared.discoveredFiles()==0
+                ?"Aucun fichier .json trouvé dans "+prepared.directory()+". Ajoutez des scénarios JSON valides puis réessayez."
+                :prepared.statusMessage();
+            scenarioExamplesStatus(status,!prepared.ready()||prepared.rejectedFiles()>0||prepared.omittedFiles()>0);
+            if(prepared.ready())
+                scenarioStatus("Exemples validés et prêts. La prochaine génération les utilisera comme contexte, sans modifier le modèle.",false);
+        }catch(Exception error){
+            scenarioExamplesPrepared=false;preparedScenarioExamples=List.of();
+            scenarioExamplesStatus("Préparation impossible : "+scenarioError(error),true);
+        }finally{prepareExamples.setDisable(false);}
+    }
+
     private void generateScenario(){
         if(scenarioRequest!=null&&!scenarioRequest.isDone())return;
+        if(!scenarioExamplesPrepared||preparedScenarioExamples.isEmpty()){
+            scenarioStatus("Préparez d’abord les exemples JSON valides avec le bouton « Préparer l’IA avec des exemples ».",true);return;
+        }
         generatedScenario=null;saveScenario.setDisable(true);scenarioPreview.clear();scenarioPreviewPane.setExpanded(false);
         String prompt=Objects.toString(scenarioPrompt.getText(),"").strip();
         if(prompt.isBlank()||prompt.codePointCount(0,prompt.length())>2000){
             scenarioStatus("Saisissez une description de scénario de 1 à 2000 caractères.",true);return;
         }
         long token=++scenarioGenerationToken;
-        generateScenario.setDisable(true);cancelScenario.setDisable(false);scenarioPrompt.setDisable(true);
-        scenarioStatus("Génération locale en cours… Le modèle peut prendre plusieurs minutes.",false);
+        generateScenario.setDisable(true);prepareExamples.setDisable(true);cancelScenario.setDisable(false);scenarioPrompt.setDisable(true);
+        scenarioStatus("Génération locale en cours avec "+preparedScenarioExamples.size()+" exemple(s) validé(s)… Le modèle peut prendre plusieurs minutes.",false);
         try{
             SimulationScenario template=SimulationScenario.authoringTemplate();
             template.source="Généré par l’assistant IA local · à vérifier";
             if(scenarioGenerator==null)scenarioGenerator=Objects.requireNonNull(scenarioGeneratorFactory.get(),"Générateur IA absent");
             CompletableFuture<String> request=Objects.requireNonNull(
-                scenarioGenerator.generateScenario(prompt,template.toJson()),"Requête de génération absente");
+                scenarioGenerator.generateScenario(prompt,template.toJson(),preparedScenarioExamples),"Requête de génération absente");
             scenarioRequest=request;
             request.whenComplete((json,error)->{
                 Runnable completion=()->finishScenarioGeneration(token,json,error);
@@ -194,7 +228,7 @@ final class TichyAssistantPane extends VBox {
 
     private void finishScenarioGeneration(long token,String json,Throwable error){
         if(token!=scenarioGenerationToken)return;
-        scenarioRequest=null;generateScenario.setDisable(false);cancelScenario.setDisable(true);scenarioPrompt.setDisable(false);
+        scenarioRequest=null;generateScenario.setDisable(false);prepareExamples.setDisable(false);cancelScenario.setDisable(true);scenarioPrompt.setDisable(false);
         if(error!=null){scenarioStatus("Génération impossible : "+scenarioError(error),true);return;}
         try{
             SimulationScenario parsed=SimulationScenario.parse(json);
@@ -214,7 +248,7 @@ final class TichyAssistantPane extends VBox {
         if(scenarioRequest==null)return;
         scenarioGenerationToken++;
         scenarioRequest.cancel(true);scenarioRequest=null;generatedScenario=null;
-        generateScenario.setDisable(false);cancelScenario.setDisable(true);scenarioPrompt.setDisable(false);
+        generateScenario.setDisable(false);prepareExamples.setDisable(false);cancelScenario.setDisable(true);scenarioPrompt.setDisable(false);
         saveScenario.setDisable(true);scenarioPreview.clear();
         scenarioStatus("Génération annulée. Le calcul du modèle peut encore se terminer côté service local.",false);
     }
@@ -253,7 +287,14 @@ final class TichyAssistantPane extends VBox {
         scenarioGenerationStatus.getStyleClass().add(error?"error":"hint");
     }
 
+    private void scenarioExamplesStatus(String value,boolean warning){
+        scenarioExamplesStatus.setText(value);
+        scenarioExamplesStatus.getStyleClass().removeAll("error","hint","warning");
+        scenarioExamplesStatus.getStyleClass().add(warning?"warning":"hint");
+    }
+
     void openDocumentary(){
+
         if(assistantTabs!=null&&documentaryTab!=null)assistantTabs.getSelectionModel().select(documentaryTab);
     }
 
@@ -272,7 +313,7 @@ final class TichyAssistantPane extends VBox {
     }
 
     private Node questions(){
-        TextArea conversation=output("Assistant local de Tichy. Choisissez le plan et l’exercice, puis posez votre question.",13);
+        TextArea conversation=output("Assistant local ORSEC. Choisissez le plan et l’exercice, puis posez votre question.",13);
         TextField question=field("");
         question.setPromptText("Qui dirige le PCO ? Pourquoi manque-t-il des places ?");
         question.setPrefColumnCount(40);

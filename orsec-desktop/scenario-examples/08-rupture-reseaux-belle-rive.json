@@ -1,0 +1,260 @@
+{
+  "schemaVersion": 1,
+  "id": "rupture-reseaux-belle-rive",
+  "title": "Rupture fictive de réseaux à Belle-Rive",
+  "language": "fr-DZ",
+  "source": "Exemple pédagogique entièrement fictif",
+  "exerciseOnly": true,
+  "hazardType": "Rupture d’infrastructure",
+  "description": "Un exercice sur table simule une panne simultanée d’électricité et de télécommunications dans un quartier entièrement fictif.",
+  "area": "Quartier imaginaire de Belle-Rive",
+  "durationMinutes": 210,
+  "safetyNotice": "Scénario fictif pour exercice encadré uniquement. Ne constitue pas une procédure ni une consigne opérationnelle.",
+  "weather": {
+    "summary": "Nuit claire dans le scénario",
+    "wind": "Vent faible",
+    "temperature": "9 °C fictifs",
+    "conditions": "Données fictives de l’exercice."
+  },
+  "modules": [
+    {
+      "code": "energie",
+      "required": true,
+      "responsibility": "Suivi fictif des installations de jeu"
+    },
+    {
+      "code": "liaison-telecommunications",
+      "required": false,
+      "responsibility": "Essai de messages hors réseau simulés"
+    },
+    {
+      "code": "eau-potable",
+      "required": false,
+      "responsibility": "État pédagogique des installations"
+    },
+    {
+      "code": "sante-salubrite",
+      "required": false,
+      "responsibility": "Besoins fictifs de continuité"
+    },
+    {
+      "code": "solidarite-ravitaillement",
+      "required": false,
+      "responsibility": "Coordination de moyens de simulation"
+    }
+  ],
+  "objectives": [
+    "Tester un circuit de compte rendu alternatif en environnement de table.",
+    "Identifier les dépendances entre services fictifs sans intervenir sur des installations réelles."
+  ],
+  "zones": [
+    {
+      "id": "z-rupture-reseaux-",
+      "name": "Secteur des Jardins",
+      "posture": "Secteur de jeu",
+      "location": "Quartier de décor Belle-Rive",
+      "objective": "Partager les informations de simulation sans action sur un site réel.",
+      "notes": "Lieu fictif."
+    }
+  ],
+  "populationGroups": [
+    {
+      "id": "p-rupture-reseaux-",
+      "label": "Résidents fictifs du scénario",
+      "kind": "evacuees",
+      "count": 27,
+      "triage": "",
+      "needs": "Besoins décrits uniquement pour le jeu.",
+      "injuryProfile": "",
+      "missionRef": "m-rupture-reseaux-",
+      "notes": "Groupe entièrement fictif."
+    }
+  ],
+  "teams": [
+    {
+      "id": "t-rupture-reseaux-",
+      "name": "Cellule de continuité H",
+      "module": "sante-salubrite",
+      "people": 4,
+      "specialty": "Équipe pédagogique fictive",
+      "notes": "Aucun engagement opérationnel réel."
+    }
+  ],
+  "resources": [
+    {
+      "id": "x-rupture-reseaux-",
+      "title": "Fiches de liaison papier",
+      "module": "sante-salubrite",
+      "category": "Matériel de table",
+      "quantity": 10,
+      "unit": "lot",
+      "notes": "Moyen de jeu uniquement."
+    }
+  ],
+  "facilities": [
+    {
+      "id": "f-rupture-reseaux",
+      "title": "Point de santé fictif de Belle-Rive",
+      "module": "sante-salubrite",
+      "capacity": 20,
+      "occupied": 0,
+      "notes": "Capacité pédagogique fictive."
+    }
+  ],
+  "shelters": [],
+  "reports": [
+    {
+      "id": "r-rupture-reseaux-",
+      "title": "Signalement fictif",
+      "source": "Facilitateur de jeu",
+      "minutesFromStart": 20,
+      "area": "Quartier imaginaire de Belle-Rive",
+      "detail": "Le facilitateur signale une perte de liaison fictive et une information retardée.",
+      "reliability": "Information de scénario à vérifier",
+      "personsAtRisk": 27,
+      "injured": 0,
+      "injuryProfile": "",
+      "eventRef": "e-rupture-reseaux-"
+    }
+  ],
+  "events": [
+    {
+      "id": "e-rupture-reseaux-",
+      "title": "Rupture fictive de réseaux à Belle-Rive",
+      "type": "Rupture d'infrastructure",
+      "phase": "Intervention",
+      "area": "Quartier imaginaire de Belle-Rive",
+      "detail": "Le scénario annonce des indisponibilités fictives dans un tableau; aucune installation réelle n’est manipulée.",
+      "severity": 3,
+      "reportRefs": [
+        "r-rupture-reseaux-"
+      ],
+      "activationPlans": [],
+      "activationAuthority": "",
+      "decisionReference": "",
+      "decisionReason": ""
+    }
+  ],
+  "missions": [
+    {
+      "id": "m-rupture-reseaux-",
+      "title": "Recueil des dépendances de continuité",
+      "module": "sante-salubrite",
+      "eventRef": "e-rupture-reseaux-",
+      "objective": "Réunir les besoins fictifs transmis par les modules et rendre explicites les dépendances à vérifier.",
+      "priority": "Prioritaire",
+      "peopleRequired": 4,
+      "zoneRefs": [
+        "z-rupture-reseaux-"
+      ],
+      "supportModules": [
+        "energie",
+        "liaison-telecommunications",
+        "eau-potable"
+      ],
+      "teamRefs": [
+        "t-rupture-reseaux-"
+      ],
+      "resourceRefs": [
+        "x-rupture-reseaux-"
+      ],
+      "resourceRequirements": "Fiches de liaison papier",
+      "expectedOutcome": "Une synthèse fictive partagée et relue."
+    }
+  ],
+  "timeline": [
+    {
+      "id": "s-rupture-rese-1",
+      "title": "Panne simulée",
+      "minutesFromStart": 0,
+      "durationMinutes": 30,
+      "briefing": "Précisez que les coupures n’existent que dans le scénario de table.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "energie",
+        "liaison-telecommunications",
+        "eau-potable",
+        "sante-salubrite",
+        "solidarite-ravitaillement"
+      ],
+      "expectedActions": [
+        "Chaque module identifie son canal de jeu."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "participants-ready"
+      }
+    },
+    {
+      "id": "s-rupture-rese-2",
+      "title": "Messages retardés",
+      "minutesFromStart": 50,
+      "durationMinutes": 30,
+      "briefing": "Faites arriver deux comptes rendus avec des délais différents.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "energie",
+        "liaison-telecommunications",
+        "eau-potable",
+        "sante-salubrite",
+        "solidarite-ravitaillement"
+      ],
+      "expectedActions": [
+        "Les heures et sources sont rapprochées.",
+        "Les dépendances sont listées sans action sur des équipements réels."
+      ],
+      "reportRefs": [
+        "r-rupture-reseaux-"
+      ],
+      "eventRefs": [
+        "e-rupture-reseaux-"
+      ],
+      "missionRefs": [
+        "m-rupture-reseaux-"
+      ],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    },
+    {
+      "id": "s-rupture-rese-3",
+      "title": "Reprise fictive",
+      "minutesFromStart": 160,
+      "durationMinutes": 30,
+      "briefing": "Présentez une information de rétablissement à confirmer dans le jeu.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "energie",
+        "liaison-telecommunications",
+        "eau-potable",
+        "sante-salubrite",
+        "solidarite-ravitaillement"
+      ],
+      "expectedActions": [
+        "La reprise est qualifiée comme simulée et provisoire."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    }
+  ],
+  "successCriteria": [
+    "Les informations fictives sont partagées avec leur source et leur niveau de vérification.",
+    "Les actions de jeu sont distinguées des activités réelles."
+  ],
+  "debriefQuestions": [
+    "Quelles informations restaient incertaines ?",
+    "Quels échanges entre modules pourraient être clarifiés ?"
+  ],
+  "facilitatorNotes": [
+    "Utiliser uniquement des cartes et fiches fictives; ne pas déclencher d’action réelle."
+  ]
+}

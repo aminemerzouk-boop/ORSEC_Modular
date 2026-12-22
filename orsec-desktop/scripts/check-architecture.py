@@ -26,6 +26,15 @@ for name, feature in manifest['features'].items():
         seen.add(file.stem)
 assert roots == expected_roots, 'Maven feature roots differ from architecture.json'
 
+# Exactly two user-facing Windows launchers stay at the project root; supporting batch files live under windows/.
+root_batch_launchers = {path.name for path in root.glob('*.bat')}
+assert root_batch_launchers == {'START-ORSEC.bat', 'START-ORSEC-SIMULATION.bat'}, \
+    f'Unexpected top-level Windows launchers: {sorted(root_batch_launchers)}'
+windows_scripts = root / 'windows'
+assert windows_scripts.is_dir(), 'Missing Windows utility folder'
+assert all(windows_scripts in path.parents for path in root.rglob('*.bat') if path.parent != root), \
+    'Supporting Windows batch files must remain grouped under windows/'
+
 # Each authoritative module has one Maven project, launcher, backend, and Windows entry point.
 modules = manifest['modules']
 module_codes = [module['code'] for module in modules]
@@ -47,7 +56,7 @@ for module in modules:
     assert f'DesktopApp.launchModule("{code}", args)' in launcher_text, f'Launcher selects the wrong module: {launcher_path}'
     backend_classes.add(module['backend_class'])
     assert (root / module['windows_launcher']).is_file(), f'Missing Windows launcher for {code}'
-    for script in ('RUN-LINUX.sh', 'scripts/Launch-Orsec.ps1', 'BUILD-MAVEN-WINDOWS.bat', 'BUILD-OFFLINE-WINDOWS.bat'):
+    for script in ('RUN-LINUX.sh', 'scripts/Launch-Orsec.ps1', 'windows/BUILD-MAVEN-WINDOWS.bat', 'windows/BUILD-OFFLINE-WINDOWS.bat'):
         assert code in (root / script).read_text(), f'{code} missing from {script}'
     assert module['project'] in (root / 'BUILD-MAVEN-LINUX.sh').read_text(), f'{module["project"]} missing from Linux build'
 

@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "id": "glissement-combe-roches",
+  "title": "Glissement de terrain simulé à la Combe des Roches",
+  "language": "fr-DZ",
+  "source": "Exemple pédagogique entièrement fictif",
+  "exerciseOnly": true,
+  "hazardType": "Glissement de terrain",
+  "description": "Après des pluies fictives, une carte d’exercice représente un mouvement de terrain et une route de décor partiellement bloquée.",
+  "area": "Combe fictive des Roches",
+  "durationMinutes": 195,
+  "safetyNotice": "Scénario fictif pour exercice encadré uniquement. Ne constitue pas une procédure ni une consigne opérationnelle.",
+  "weather": {
+    "summary": "Pluie antérieure simulée",
+    "wind": "Vent calme",
+    "temperature": "14 °C fictifs",
+    "conditions": "Données fictives de l’exercice."
+  },
+  "modules": [
+    {
+      "code": "travaux-publics",
+      "required": true,
+      "responsibility": "Évaluation pédagogique des voies"
+    },
+    {
+      "code": "secours-evacuation",
+      "required": false,
+      "responsibility": "Coordination des demandes simulées"
+    },
+    {
+      "code": "transport",
+      "required": false,
+      "responsibility": "Suivi de trajets fictifs"
+    },
+    {
+      "code": "securite-publique",
+      "required": false,
+      "responsibility": "Gestion des accès dans le jeu"
+    }
+  ],
+  "objectives": [
+    "Rendre visibles les hypothèses et les limites des informations cartographiques.",
+    "Mettre en commun les conséquences fictives sur les déplacements."
+  ],
+  "zones": [
+    {
+      "id": "z-glissement-combe",
+      "name": "Versant de la Combe",
+      "posture": "Secteur de jeu",
+      "location": "Lieu de carte imaginaire",
+      "objective": "Partager les informations de simulation sans action sur un site réel.",
+      "notes": "Lieu fictif."
+    }
+  ],
+  "populationGroups": [
+    {
+      "id": "p-glissement-combe",
+      "label": "Voyageurs fictifs concernés par un détour de jeu",
+      "kind": "evacuees",
+      "count": 14,
+      "triage": "",
+      "needs": "Besoins décrits uniquement pour le jeu.",
+      "injuryProfile": "",
+      "missionRef": "m-glissement-combe",
+      "notes": "Groupe entièrement fictif."
+    }
+  ],
+  "teams": [
+    {
+      "id": "t-glissement-combe",
+      "name": "Groupe cartographie G",
+      "module": "travaux-publics",
+      "people": 4,
+      "specialty": "Équipe pédagogique fictive",
+      "notes": "Aucun engagement opérationnel réel."
+    }
+  ],
+  "resources": [
+    {
+      "id": "x-glissement-combe",
+      "title": "Plans de secteur fictifs",
+      "module": "travaux-publics",
+      "category": "Document de simulation",
+      "quantity": 5,
+      "unit": "lot",
+      "notes": "Moyen de jeu uniquement."
+    }
+  ],
+  "facilities": [],
+  "shelters": [],
+  "reports": [
+    {
+      "id": "r-glissement-combe",
+      "title": "Signalement fictif",
+      "source": "Facilitateur de jeu",
+      "minutesFromStart": 20,
+      "area": "Combe fictive des Roches",
+      "detail": "Un message de jeu indique une voie de décor potentiellement indisponible.",
+      "reliability": "Information de scénario à vérifier",
+      "personsAtRisk": 14,
+      "injured": 0,
+      "injuryProfile": "",
+      "eventRef": "e-glissement-combe"
+    }
+  ],
+  "events": [
+    {
+      "id": "e-glissement-combe",
+      "title": "Glissement de terrain simulé à la Combe des Roches",
+      "type": "Glissement de terrain",
+      "phase": "Intervention",
+      "area": "Combe fictive des Roches",
+      "detail": "Un pictogramme sur la carte représente un mouvement fictif; aucun terrain réel n’est observé.",
+      "severity": 3,
+      "reportRefs": [
+        "r-glissement-combe"
+      ],
+      "activationPlans": [],
+      "activationAuthority": "",
+      "decisionReference": "",
+      "decisionReason": ""
+    }
+  ],
+  "missions": [
+    {
+      "id": "m-glissement-combe",
+      "title": "Lecture partagée de la carte de jeu",
+      "module": "travaux-publics",
+      "eventRef": "e-glissement-combe",
+      "objective": "Comparer les informations cartographiques fictives et transmettre les limites de l’évaluation.",
+      "priority": "Prioritaire",
+      "peopleRequired": 4,
+      "zoneRefs": [
+        "z-glissement-combe"
+      ],
+      "supportModules": [
+        "secours-evacuation",
+        "transport",
+        "securite-publique"
+      ],
+      "teamRefs": [
+        "t-glissement-combe"
+      ],
+      "resourceRefs": [
+        "x-glissement-combe"
+      ],
+      "resourceRequirements": "Plans de secteur fictifs",
+      "expectedOutcome": "Une synthèse fictive partagée et relue."
+    }
+  ],
+  "timeline": [
+    {
+      "id": "s-glissement-c-1",
+      "title": "Lecture du contexte",
+      "minutesFromStart": 0,
+      "durationMinutes": 30,
+      "briefing": "Présentez la carte fictive et ses symboles sans l’associer à un site réel.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "travaux-publics",
+        "secours-evacuation",
+        "transport",
+        "securite-publique"
+      ],
+      "expectedActions": [
+        "Les limites de la carte sont rappelées."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "participants-ready"
+      }
+    },
+    {
+      "id": "s-glissement-c-2",
+      "title": "Voie de décor",
+      "minutesFromStart": 45,
+      "durationMinutes": 30,
+      "briefing": "Injectez une information contradictoire sur l’accès représenté.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "travaux-publics",
+        "secours-evacuation",
+        "transport",
+        "securite-publique"
+      ],
+      "expectedActions": [
+        "Une version commune de la situation est établie.",
+        "Les impacts de jeu sont discutés."
+      ],
+      "reportRefs": [
+        "r-glissement-combe"
+      ],
+      "eventRefs": [
+        "e-glissement-combe"
+      ],
+      "missionRefs": [
+        "m-glissement-combe"
+      ],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    },
+    {
+      "id": "s-glissement-c-3",
+      "title": "Coordination",
+      "minutesFromStart": 140,
+      "durationMinutes": 30,
+      "briefing": "Demandez une proposition de suivi formulée comme hypothèse d’exercice.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "travaux-publics",
+        "secours-evacuation",
+        "transport",
+        "securite-publique"
+      ],
+      "expectedActions": [
+        "La proposition et ses incertitudes sont consignées."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    }
+  ],
+  "successCriteria": [
+    "Les informations fictives sont partagées avec leur source et leur niveau de vérification.",
+    "Les actions de jeu sont distinguées des activités réelles."
+  ],
+  "debriefQuestions": [
+    "Quelles informations restaient incertaines ?",
+    "Quels échanges entre modules pourraient être clarifiés ?"
+  ],
+  "facilitatorNotes": [
+    "Utiliser uniquement des cartes et fiches fictives; ne pas déclencher d’action réelle."
+  ]
+}

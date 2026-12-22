@@ -111,6 +111,8 @@ public final class ModuleCatalog {
         for (Module module : rows) for (String page : module.pages()) routes.putIfAbsent(page, module.code());
         routes.put("Rédaction du plan", GENERAL_SECRETARIAT);
         routes.put("Simulation", EXPERTISE);
+        // The shared page is exposed everywhere but keeps a stable canonical route for legacy callers.
+        routes.put("Assistant IA", EXPERTISE);
         ROUTE_MODULE = Collections.unmodifiableMap(routes);
 
         EnumMap<Role, String> oldPostModules = new EnumMap<>(Role.class);
@@ -162,7 +164,10 @@ public final class ModuleCatalog {
     private ModuleCatalog() { }
 
     private static Module module(String code, String label, Role context, List<String> pages, Set<String> kinds) {
-        return new Module(code, label, context, pages, kinds);
+        // Shared assistant navigation is available in every module; page access remains assignment-scoped.
+        List<String> navigationPages = new ArrayList<>(pages);
+        if (!navigationPages.contains("Assistant IA")) navigationPages.add("Assistant IA");
+        return new Module(code, label, context, navigationPages, kinds);
     }
     private static List<String> pages(String... values) { return List.of(values); }
     private static Set<String> kinds(String... values) { return Set.of(values); }

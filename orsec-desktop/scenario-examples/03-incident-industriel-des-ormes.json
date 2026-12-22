@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "id": "incident-ormes-fictif",
+  "title": "Incident industriel simulé aux Ormes",
+  "language": "fr-DZ",
+  "source": "Exemple pédagogique entièrement fictif",
+  "exerciseOnly": true,
+  "hazardType": "Accident industriel",
+  "description": "Une alarme de décor et un panache représenté par un support visuel déclenchent un exercice de circulation de l’information, sans produit réel.",
+  "area": "Zone pédagogique fictive des Ormes",
+  "durationMinutes": 180,
+  "safetyNotice": "Scénario fictif pour exercice encadré uniquement. Ne constitue pas une procédure ni une consigne opérationnelle.",
+  "weather": {
+    "summary": "Données météorologiques fictives",
+    "wind": "Direction variable dans le jeu",
+    "temperature": "22 °C simulés",
+    "conditions": "Données fictives de l’exercice."
+  },
+  "modules": [
+    {
+      "code": "securite-publique",
+      "required": true,
+      "responsibility": "Organisation des espaces de jeu"
+    },
+    {
+      "code": "sante-salubrite",
+      "required": false,
+      "responsibility": "Recueil des besoins de santé simulés"
+    },
+    {
+      "code": "liaison-telecommunications",
+      "required": false,
+      "responsibility": "Essai de messages fictifs"
+    },
+    {
+      "code": "information-public",
+      "required": false,
+      "responsibility": "Rédaction de messages de prudence pour l’exercice"
+    }
+  ],
+  "objectives": [
+    "Structurer une première situation partagée sans présenter une hypothèse comme un fait.",
+    "Vérifier la bonne réception des messages entre modules."
+  ],
+  "zones": [
+    {
+      "id": "z-incident-ormes-f",
+      "name": "Atelier pédagogique",
+      "posture": "Secteur de jeu",
+      "location": "Site imaginaire des Ormes",
+      "objective": "Partager les informations de simulation sans action sur un site réel.",
+      "notes": "Lieu fictif."
+    }
+  ],
+  "populationGroups": [
+    {
+      "id": "p-incident-ormes-f",
+      "label": "Participants fictifs au point de rassemblement",
+      "kind": "evacuees",
+      "count": 18,
+      "triage": "",
+      "needs": "Besoins décrits uniquement pour le jeu.",
+      "injuryProfile": "",
+      "missionRef": "m-incident-ormes-f",
+      "notes": "Groupe entièrement fictif."
+    }
+  ],
+  "teams": [
+    {
+      "id": "t-incident-ormes-f",
+      "name": "Équipe de liaison C",
+      "module": "securite-publique",
+      "people": 4,
+      "specialty": "Équipe pédagogique fictive",
+      "notes": "Aucun engagement opérationnel réel."
+    }
+  ],
+  "resources": [
+    {
+      "id": "x-incident-ormes-f",
+      "title": "Panneaux de scénario",
+      "module": "securite-publique",
+      "category": "Matériel de simulation",
+      "quantity": 5,
+      "unit": "lot",
+      "notes": "Moyen de jeu uniquement."
+    }
+  ],
+  "facilities": [],
+  "shelters": [],
+  "reports": [
+    {
+      "id": "r-incident-ormes-f",
+      "title": "Signalement fictif",
+      "source": "Facilitateur de jeu",
+      "minutesFromStart": 20,
+      "area": "Zone pédagogique fictive des Ormes",
+      "detail": "Le facilitateur remet une fiche d’alarme fictive dont certains champs restent volontairement inconnus.",
+      "reliability": "Information de scénario à vérifier",
+      "personsAtRisk": 18,
+      "injured": 0,
+      "injuryProfile": "",
+      "eventRef": "e-incident-ormes-f"
+    }
+  ],
+  "events": [
+    {
+      "id": "e-incident-ormes-f",
+      "title": "Incident industriel simulé aux Ormes",
+      "type": "Accident industriel",
+      "phase": "Intervention",
+      "area": "Zone pédagogique fictive des Ormes",
+      "detail": "Un scénario visuel décrit un incident fictif; aucun produit, équipement dangereux ou émission n’est utilisé.",
+      "severity": 3,
+      "reportRefs": [
+        "r-incident-ormes-f"
+      ],
+      "activationPlans": [],
+      "activationAuthority": "",
+      "decisionReference": "",
+      "decisionReason": ""
+    }
+  ],
+  "missions": [
+    {
+      "id": "m-incident-ormes-f",
+      "title": "Coordination des espaces de jeu",
+      "module": "securite-publique",
+      "eventRef": "e-incident-ormes-f",
+      "objective": "Établir une représentation fictive des secteurs et signaler les informations restant à confirmer.",
+      "priority": "Prioritaire",
+      "peopleRequired": 4,
+      "zoneRefs": [
+        "z-incident-ormes-f"
+      ],
+      "supportModules": [
+        "sante-salubrite",
+        "liaison-telecommunications",
+        "information-public"
+      ],
+      "teamRefs": [
+        "t-incident-ormes-f"
+      ],
+      "resourceRefs": [
+        "x-incident-ormes-f"
+      ],
+      "resourceRequirements": "Panneaux de scénario",
+      "expectedOutcome": "Une synthèse fictive partagée et relue."
+    }
+  ],
+  "timeline": [
+    {
+      "id": "s-incident-orm-1",
+      "title": "Cadre et sécurité",
+      "minutesFromStart": 0,
+      "durationMinutes": 30,
+      "briefing": "Confirmez que l’incident et les messages sont fictifs et que l’exercice n’utilise aucun produit réel.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "securite-publique",
+        "sante-salubrite",
+        "liaison-telecommunications",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Les participants reconnaissent le signal de début de jeu."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "participants-ready"
+      }
+    },
+    {
+      "id": "s-incident-orm-2",
+      "title": "Alerte de décor",
+      "minutesFromStart": 30,
+      "durationMinutes": 30,
+      "briefing": "Transmettez la fiche fictive puis introduisez une correction tardive.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "securite-publique",
+        "sante-salubrite",
+        "liaison-telecommunications",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Le message corrigé est relié à sa source.",
+        "Les incertitudes sont explicites."
+      ],
+      "reportRefs": [
+        "r-incident-ormes-f"
+      ],
+      "eventRefs": [
+        "e-incident-ormes-f"
+      ],
+      "missionRefs": [
+        "m-incident-ormes-f"
+      ],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    },
+    {
+      "id": "s-incident-orm-3",
+      "title": "Bilan des transmissions",
+      "minutesFromStart": 125,
+      "durationMinutes": 30,
+      "briefing": "Recueillez un compte rendu de chaque module participant.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "securite-publique",
+        "sante-salubrite",
+        "liaison-telecommunications",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Les accusés de réception simulés sont consignés."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    }
+  ],
+  "successCriteria": [
+    "Les informations fictives sont partagées avec leur source et leur niveau de vérification.",
+    "Les actions de jeu sont distinguées des activités réelles."
+  ],
+  "debriefQuestions": [
+    "Quelles informations restaient incertaines ?",
+    "Quels échanges entre modules pourraient être clarifiés ?"
+  ],
+  "facilitatorNotes": [
+    "Utiliser uniquement des cartes et fiches fictives; ne pas déclencher d’action réelle."
+  ]
+}

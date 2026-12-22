@@ -376,7 +376,7 @@ public final class DesktopApp extends Application {
   VBox root=page("Service ORSEC · identité et continuité","Transport HTTPS TLS 1.2+ · certificat épinglé · comptes, audit et archive partagés entre les interfaces modulaires.");
   Label status=label("","insight");
   root.getChildren().addAll(status,wrap("Adresse du service configurée : "+serverIp+":"+SERVER_PORT),
-      wrap("Démarrez le service partagé avec START-ORSEC-SERVICE.bat sur la machine désignée. Cette interface de module ne contient pas le serveur."));
+      wrap("Démarrez le service partagé avec START-ORSEC.bat (ou windows\\START-ORSEC-SERVICE.bat pour démarrer le service seul) sur la machine désignée. Cette interface de module ne contient pas le serveur."));
   if(client.session().profile()==SecurityProfile.ADMINISTRATEUR
       && module.code().equals(ModuleCatalog.GENERAL_SECRETARIAT) && AppPaths.fire()){
    root.getChildren().add(button("Réinitialiser les données de démonstration",()->{

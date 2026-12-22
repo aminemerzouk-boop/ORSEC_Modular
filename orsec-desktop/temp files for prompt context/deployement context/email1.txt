@@ -1,0 +1,37 @@
+Bonsoir à toutes et à tous,
+Je tiens à féliciter les équipes 01 et 02, pour le déploiement de leurs plateformes.
+Ils peuvent dès maintenant y accéder  via l'adresse suivante : 
+
+        http://41.111.207.117:XXXX
+
+XXXX représente le port que vous avez précisé lors du déploiement.
+
+Ce qui doit être fait : (par toutes les équipes après le déploiement)
+
+    Organiser  une simulation avant la fin de cette semaine  :
+        Générer un scénarios de simulation à l'aide de votre IA, selon votre Plan ORSEC 
+        T ester le scénario entre membres de l'équipe ;
+        Analyser le retour de l'IA par rapport à votre comportement lors de la simulation et ce qu'elle avait prévu
+        Analyser les recommandation de l'IA concernant ce scénarios de simulation
+
+    Tester la détection d'erreurs et l'assistance à rédaction du plan ORSEC
+        Introduire différents erreurs dans un plan ORSEC ( incohérence de nom, champ de module non renseigné, etc. )
+        Le soumettre pour analyse à votre IA
+        Analyser les réponses de l'IA
+    Corriger ce qui doit l'être  suite à ces tests.  
+
+    Contacter le chef de daïra / le P APC / la Protection Civile  pour organiser une simulation avec l'ensemble des responsables des modules de votre plan ORSEC
+        Convenir d'une date et d'une heure pour la semaine prochaine
+        Préparer un formulaire de retour (ressenti) que devront signer tous les intervenant dans la plateforme;  
+        Recueillir le ressenti de l'ensemble des intervenants par rapport à leur interface ;
+        Réaliser un graphique radar des ressenties collectés de vos persona par rapport à votre prototype proposé pour identifier les points forts et points faibles.(TD10)
+        Prendre en compte ce ressentie et améliorer les interfaces de la PF
+
+    Sécurité
+        Analyser l'aspect sécurité de votre plateforme en ligne
+        Corriger les faille de sécurité 
+     Dockerisation :  
+        Analyser les problèmes de dockerisation (le cahier des charges précise que la plateforme doit pouvoir être déployée via Docker) ;
+        Corriger les erreurs afin de réinstaller la plateforme via Docker. 
+
+Cordialement

@@ -1,0 +1,269 @@
+{
+  "schemaVersion": 1,
+  "id": "canicule-plateau-sources",
+  "title": "Canicule fictive sur le plateau des Sources",
+  "language": "fr-DZ",
+  "source": "Exemple pédagogique entièrement fictif",
+  "exerciseOnly": true,
+  "hazardType": "Catastrophe climatique",
+  "description": "Une période de chaleur fictive met à l’épreuve la coordination de messages, de ressources pédagogiques et de lieux d’accueil dans un exercice de table.",
+  "area": "Plateau imaginaire des Sources",
+  "durationMinutes": 240,
+  "safetyNotice": "Scénario fictif pour exercice encadré uniquement. Ne constitue pas une procédure ni une consigne opérationnelle.",
+  "weather": {
+    "summary": "Chaleur soutenue simulée",
+    "wind": "Brise sèche simulée",
+    "temperature": "39 °C fictifs dans le scénario",
+    "conditions": "Données fictives de l’exercice."
+  },
+  "modules": [
+    {
+      "code": "sante-salubrite",
+      "required": true,
+      "responsibility": "Suivi des besoins fictifs de santé"
+    },
+    {
+      "code": "eau-potable",
+      "required": false,
+      "responsibility": "Suivi de disponibilités pédagogiques"
+    },
+    {
+      "code": "solidarite-ravitaillement",
+      "required": false,
+      "responsibility": "Coordination fictive des distributions"
+    },
+    {
+      "code": "hebergement-provisoire",
+      "required": false,
+      "responsibility": "Point d’accueil de l’exercice"
+    },
+    {
+      "code": "information-public",
+      "required": false,
+      "responsibility": "Messages simulés adaptés aux publics"
+    }
+  ],
+  "objectives": [
+    "Repérer les informations manquantes dans un tableau de situation.",
+    "Coordonner des messages accessibles sans les présenter comme des consignes officielles."
+  ],
+  "zones": [
+    {
+      "id": "z-canicule-plateau",
+      "name": "Place des Fontaines",
+      "posture": "Secteur de jeu",
+      "location": "Centre fictif du plateau",
+      "objective": "Partager les informations de simulation sans action sur un site réel.",
+      "notes": "Lieu fictif."
+    }
+  ],
+  "populationGroups": [
+    {
+      "id": "p-canicule-plateau",
+      "label": "Personnes fictives nécessitant une attention particulière",
+      "kind": "evacuees",
+      "count": 16,
+      "triage": "",
+      "needs": "Besoins décrits uniquement pour le jeu.",
+      "injuryProfile": "",
+      "missionRef": "m-canicule-plateau",
+      "notes": "Groupe entièrement fictif."
+    }
+  ],
+  "teams": [
+    {
+      "id": "t-canicule-plateau",
+      "name": "Cellule de suivi sanitaire D",
+      "module": "sante-salubrite",
+      "people": 4,
+      "specialty": "Équipe pédagogique fictive",
+      "notes": "Aucun engagement opérationnel réel."
+    }
+  ],
+  "resources": [
+    {
+      "id": "x-canicule-plateau",
+      "title": "Lots pédagogiques de suivi",
+      "module": "sante-salubrite",
+      "category": "Support de simulation",
+      "quantity": 8,
+      "unit": "lot",
+      "notes": "Moyen de jeu uniquement."
+    }
+  ],
+  "facilities": [
+    {
+      "id": "f-canicule-platea",
+      "title": "Centre de santé fictif du plateau",
+      "module": "sante-salubrite",
+      "capacity": 30,
+      "occupied": 0,
+      "notes": "Capacité pédagogique fictive."
+    }
+  ],
+  "shelters": [
+    {
+      "id": "sh-canicule-plate",
+      "title": "Espace fictif des Sources",
+      "module": "hebergement-provisoire",
+      "capacity": 45,
+      "occupied": 0,
+      "notes": "Lieu fictif de table."
+    }
+  ],
+  "reports": [
+    {
+      "id": "r-canicule-plateau",
+      "title": "Signalement fictif",
+      "source": "Facilitateur de jeu",
+      "minutesFromStart": 20,
+      "area": "Plateau imaginaire des Sources",
+      "detail": "Un tableau fictif fait apparaître des besoins divergents entre deux lieux de jeu.",
+      "reliability": "Information de scénario à vérifier",
+      "personsAtRisk": 16,
+      "injured": 0,
+      "injuryProfile": "",
+      "eventRef": "e-canicule-plateau"
+    }
+  ],
+  "events": [
+    {
+      "id": "e-canicule-plateau",
+      "title": "Canicule fictive sur le plateau des Sources",
+      "type": "Catastrophe climatique",
+      "phase": "Intervention",
+      "area": "Plateau imaginaire des Sources",
+      "detail": "Le bulletin pédagogique fictif prolonge la période de chaleur et augmente les besoins simulés de suivi.",
+      "severity": 3,
+      "reportRefs": [
+        "r-canicule-plateau"
+      ],
+      "activationPlans": [],
+      "activationAuthority": "",
+      "decisionReference": "",
+      "decisionReason": ""
+    }
+  ],
+  "missions": [
+    {
+      "id": "m-canicule-plateau",
+      "title": "Consolidation des besoins fictifs",
+      "module": "sante-salubrite",
+      "eventRef": "e-canicule-plateau",
+      "objective": "Rassembler les besoins simulés transmis par les modules et indiquer les données à confirmer.",
+      "priority": "Prioritaire",
+      "peopleRequired": 4,
+      "zoneRefs": [
+        "z-canicule-plateau"
+      ],
+      "supportModules": [
+        "eau-potable",
+        "solidarite-ravitaillement",
+        "hebergement-provisoire"
+      ],
+      "teamRefs": [
+        "t-canicule-plateau"
+      ],
+      "resourceRefs": [
+        "x-canicule-plateau"
+      ],
+      "resourceRequirements": "Lots pédagogiques de suivi",
+      "expectedOutcome": "Une synthèse fictive partagée et relue."
+    }
+  ],
+  "timeline": [
+    {
+      "id": "s-canicule-pla-1",
+      "title": "Présentation du bulletin",
+      "minutesFromStart": 0,
+      "durationMinutes": 30,
+      "briefing": "Présentez les données comme hypothèses de jeu et rappelez que le scénario ne constitue pas une recommandation sanitaire.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "sante-salubrite",
+        "eau-potable",
+        "solidarite-ravitaillement",
+        "hebergement-provisoire",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Les modules identifient leurs responsabilités."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "participants-ready"
+      }
+    },
+    {
+      "id": "s-canicule-pla-2",
+      "title": "Besoins évolutifs",
+      "minutesFromStart": 50,
+      "durationMinutes": 30,
+      "briefing": "Ajoutez une fiche fictive avec des besoins de suivi différents selon les secteurs.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "sante-salubrite",
+        "eau-potable",
+        "solidarite-ravitaillement",
+        "hebergement-provisoire",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Les informations sont rapprochées sans extrapolation.",
+        "Une synthèse des ressources est partagée."
+      ],
+      "reportRefs": [
+        "r-canicule-plateau"
+      ],
+      "eventRefs": [
+        "e-canicule-plateau"
+      ],
+      "missionRefs": [
+        "m-canicule-plateau"
+      ],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    },
+    {
+      "id": "s-canicule-pla-3",
+      "title": "Communication et bilan",
+      "minutesFromStart": 175,
+      "durationMinutes": 30,
+      "briefing": "Préparez un message de simulation puis relisez-le collectivement.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "sante-salubrite",
+        "eau-potable",
+        "solidarite-ravitaillement",
+        "hebergement-provisoire",
+        "information-public"
+      ],
+      "expectedActions": [
+        "Le message est identifié comme exercice."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    }
+  ],
+  "successCriteria": [
+    "Les informations fictives sont partagées avec leur source et leur niveau de vérification.",
+    "Les actions de jeu sont distinguées des activités réelles."
+  ],
+  "debriefQuestions": [
+    "Quelles informations restaient incertaines ?",
+    "Quels échanges entre modules pourraient être clarifiés ?"
+  ],
+  "facilitatorNotes": [
+    "Utiliser uniquement des cartes et fiches fictives; ne pas déclencher d’action réelle."
+  ]
+}

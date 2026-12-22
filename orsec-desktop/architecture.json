@@ -23,6 +23,11 @@
       "classes": [
         "PlanWorkshop",
         "RevisionFlow",
+        "EditorialDraftStore",
+        "EditorialEvaluation",
+        "EditorialPlanContext",
+        "EditorialRuleChecks",
+        "EditorialWorkspaceStore",
         "WorkshopPane",
         "PlanMapAnnex",
         "TrainingPlans",
@@ -77,6 +82,7 @@
         "Exercise",
         "ExercisePane",
         "SimulationScenario",
+        "ScenarioExampleLibrary",
         "FireDemo",
         "TichyExercise",
         "DemoDataset",
@@ -87,6 +93,7 @@
       "source_root": "core/src/main/features/assistant/java",
       "classes": [
         "AssistantPane",
+        "EditorialAiClient",
         "OrsecAiClient",
         "TichyAnswers",
         "TichyAssistantPane",
@@ -107,6 +114,7 @@
         "AccountAdminPane",
         "AccountService",
         "AccountSession",
+        "OrsecBootstrapMain",
         "AppPaths",
         "Appearance",
         "Catalog",
@@ -145,7 +153,7 @@
       "project": "module-secours-evacuation",
       "launcher_package": "dz.orsec.modules.secoursetevacuation",
       "backend_class": "RescueEvacuationBackend",
-      "windows_launcher": "RUN-SECOURS-EVACUATION.bat"
+      "windows_launcher": "windows/RUN-SECOURS-EVACUATION.bat"
     },
     {
       "code": "securite-publique",
@@ -153,7 +161,7 @@
       "project": "module-securite-publique",
       "launcher_package": "dz.orsec.modules.securitepublique",
       "backend_class": "PublicSafetyBackend",
-      "windows_launcher": "RUN-SECURITE-PUBLIQUE.bat"
+      "windows_launcher": "windows/RUN-SECURITE-PUBLIQUE.bat"
     },
     {
       "code": "sante-salubrite",
@@ -161,7 +169,7 @@
       "project": "module-sante-salubrite",
       "launcher_package": "dz.orsec.modules.santesalubrite",
       "backend_class": "HealthSanitationBackend",
-      "windows_launcher": "RUN-SANTE-SALUBRITE.bat"
+      "windows_launcher": "windows/RUN-SANTE-SALUBRITE.bat"
     },
     {
       "code": "information-public",
@@ -169,7 +177,7 @@
       "project": "module-information-public",
       "launcher_package": "dz.orsec.modules.informationpublic",
       "backend_class": "PublicInformationBackend",
-      "windows_launcher": "RUN-INFORMATION-PUBLIC.bat"
+      "windows_launcher": "windows/RUN-INFORMATION-PUBLIC.bat"
     },
     {
       "code": "solidarite-ravitaillement",
@@ -177,7 +185,7 @@
       "project": "module-solidarite-ravitaillement",
       "launcher_package": "dz.orsec.modules.solidariteravitaillement",
       "backend_class": "SolidaritySupplyBackend",
-      "windows_launcher": "RUN-SOLIDARITE-RAVITAILLEMENT.bat"
+      "windows_launcher": "windows/RUN-SOLIDARITE-RAVITAILLEMENT.bat"
     },
     {
       "code": "energie",
@@ -185,7 +193,7 @@
       "project": "module-energie",
       "launcher_package": "dz.orsec.modules.energie",
       "backend_class": "EnergyBackend",
-      "windows_launcher": "RUN-ENERGIE.bat"
+      "windows_launcher": "windows/RUN-ENERGIE.bat"
     },
     {
       "code": "hebergement-provisoire",
@@ -193,7 +201,7 @@
       "project": "module-hebergement-provisoire",
       "launcher_package": "dz.orsec.modules.hebergementprovisoire",
       "backend_class": "TemporaryShelterBackend",
-      "windows_launcher": "RUN-HEBERGEMENT-PROVISOIRE.bat"
+      "windows_launcher": "windows/RUN-HEBERGEMENT-PROVISOIRE.bat"
     },
     {
       "code": "travaux-publics",
@@ -201,7 +209,7 @@
       "project": "module-travaux-publics",
       "launcher_package": "dz.orsec.modules.travauxpublics",
       "backend_class": "PublicWorksBackend",
-      "windows_launcher": "RUN-TRAVAUX-PUBLICS.bat"
+      "windows_launcher": "windows/RUN-TRAVAUX-PUBLICS.bat"
     },
     {
       "code": "eau-potable",
@@ -209,7 +217,7 @@
       "project": "module-eau-potable",
       "launcher_package": "dz.orsec.modules.eaupotable",
       "backend_class": "DrinkingWaterBackend",
-      "windows_launcher": "RUN-EAU-POTABLE.bat"
+      "windows_launcher": "windows/RUN-EAU-POTABLE.bat"
     },
     {
       "code": "equipements-materiels",
@@ -217,7 +225,7 @@
       "project": "module-equipements-materiels",
       "launcher_package": "dz.orsec.modules.equipementsmateriels",
       "backend_class": "EquipmentMaterialsBackend",
-      "windows_launcher": "RUN-EQUIPEMENTS-MATERIELS.bat"
+      "windows_launcher": "windows/RUN-EQUIPEMENTS-MATERIELS.bat"
     },
     {
       "code": "liaison-telecommunications",
@@ -225,7 +233,7 @@
       "project": "module-liaison-telecommunications",
       "launcher_package": "dz.orsec.modules.liaisontelecommunications",
       "backend_class": "TelecommunicationsBackend",
-      "windows_launcher": "RUN-LIAISON-TELECOMMUNICATIONS.bat"
+      "windows_launcher": "windows/RUN-LIAISON-TELECOMMUNICATIONS.bat"
     },
     {
       "code": "transport",
@@ -233,7 +241,7 @@
       "project": "module-transport",
       "launcher_package": "dz.orsec.modules.transport",
       "backend_class": "TransportBackend",
-      "windows_launcher": "RUN-TRANSPORT.bat"
+      "windows_launcher": "windows/RUN-TRANSPORT.bat"
     },
     {
       "code": "expertise-bilan",
@@ -241,7 +249,7 @@
       "project": "module-expertise-bilan",
       "launcher_package": "dz.orsec.modules.expertisebilan",
       "backend_class": "ExpertiseAssessmentBackend",
-      "windows_launcher": "RUN-EXPERTISE-BILAN.bat"
+      "windows_launcher": "windows/RUN-EXPERTISE-BILAN.bat"
     },
     {
       "code": "secretariat-general",
@@ -249,7 +257,7 @@
       "project": "module-secretariat-general",
       "launcher_package": "dz.orsec.modules.secretariatgeneral",
       "backend_class": "GeneralSecretariatBackend",
-      "windows_launcher": "RUN-SECRETARIAT-GENERAL.bat"
+      "windows_launcher": "windows/RUN-SECRETARIAT-GENERAL.bat"
     }
   ],
   "module_api_packages": {

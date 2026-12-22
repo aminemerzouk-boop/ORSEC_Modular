@@ -1,0 +1,4 @@
+# The Ollama wrapper image needs no build-context files beyond its Dockerfile.
+# In particular, do not send documents, backups, model data, or vector stores.
+**
+!Dockerfile.ollama

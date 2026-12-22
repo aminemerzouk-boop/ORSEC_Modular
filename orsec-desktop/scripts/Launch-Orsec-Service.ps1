@@ -1,6 +1,7 @@
-param([switch]$Demo, [switch]$Presentation)
+param([switch]$Demo, [switch]$Presentation, [switch]$SeedSimulationAccounts)
 $ErrorActionPreference = 'Stop'
 if ($Demo -and $Presentation) { Write-Error 'Choose either DEMO exercise mode or presentation-data mode, not both.'; exit 2 }
+if ($SeedSimulationAccounts -and -not $Demo) { Write-Error 'Preset module accounts are available only in isolated DEMO exercise mode.'; exit 2 }
 $projectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $projectRoot
 $candidates = @()
@@ -32,12 +33,13 @@ if (-not (Test-Path -LiteralPath 'build\classes\dz\orsec\core\OrsecServerMain.cl
  $compiler = Join-Path (Split-Path -Parent $runtimeExe) 'javac.exe'
  if (-not (Test-Path -LiteralPath $compiler)) { throw 'JDK requis pour compiler le service ORSEC.' }
  $env:PATH = (Split-Path -Parent $runtimeExe) + ';' + $env:PATH
- & cmd.exe /c BUILD-OFFLINE-WINDOWS.bat
+ & cmd.exe /c windows\BUILD-OFFLINE-WINDOWS.bat
  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 $launchArguments = @()
 if ($Demo) { $launchArguments += '-Dorsec.demo=true' }
 elseif ($Presentation) { $launchArguments += '-Dorsec.dataset=true' }
+if ($SeedSimulationAccounts) { $launchArguments += '-Dorsec.demo.seedModuleAccounts=true' }
 $launchArguments += @('-cp','build\classes;core\src\main\resources;lib\windows\*;lib\shared\*','dz.orsec.core.OrsecServerMain')
 & $runtimeExe @launchArguments
 exit $LASTEXITCODE

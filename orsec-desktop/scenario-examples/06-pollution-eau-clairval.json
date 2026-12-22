@@ -1,0 +1,243 @@
+{
+  "schemaVersion": 1,
+  "id": "pollution-eau-clairval",
+  "title": "Pollution fictive du réseau d’eau de Clairval",
+  "language": "fr-DZ",
+  "source": "Exemple pédagogique entièrement fictif",
+  "exerciseOnly": true,
+  "hazardType": "Pollution",
+  "description": "Une fiche pédagogique évoque une anomalie fictive de qualité de l’eau. Aucun prélèvement ni contact avec de l’eau contaminée n’est prévu.",
+  "area": "Quartier imaginaire de Clairval",
+  "durationMinutes": 180,
+  "safetyNotice": "Scénario fictif pour exercice encadré uniquement. Ne constitue pas une procédure ni une consigne opérationnelle.",
+  "weather": {
+    "summary": "Temps couvert simulé",
+    "wind": "Sans objet pour l’exercice",
+    "temperature": "16 °C simulés",
+    "conditions": "Données fictives de l’exercice."
+  },
+  "modules": [
+    {
+      "code": "eau-potable",
+      "required": true,
+      "responsibility": "Suivi des informations fictives de réseau"
+    },
+    {
+      "code": "sante-salubrite",
+      "required": false,
+      "responsibility": "Recueil des questions de santé simulées"
+    },
+    {
+      "code": "information-public",
+      "required": false,
+      "responsibility": "Rédaction de messages clairement provisoires"
+    },
+    {
+      "code": "solidarite-ravitaillement",
+      "required": false,
+      "responsibility": "Coordination de moyens pédagogiques"
+    }
+  ],
+  "objectives": [
+    "Séparer les faits simulés, les hypothèses et les données absentes.",
+    "Préparer un message d’exercice relu par les modules concernés."
+  ],
+  "zones": [
+    {
+      "id": "z-pollution-eau-cl",
+      "name": "Réservoir de décor",
+      "posture": "Secteur de jeu",
+      "location": "Installation fictive de Clairval",
+      "objective": "Partager les informations de simulation sans action sur un site réel.",
+      "notes": "Lieu fictif."
+    }
+  ],
+  "populationGroups": [
+    {
+      "id": "p-pollution-eau-cl",
+      "label": "Usagers fictifs du secteur",
+      "kind": "evacuees",
+      "count": 32,
+      "triage": "",
+      "needs": "Besoins décrits uniquement pour le jeu.",
+      "injuryProfile": "",
+      "missionRef": "m-pollution-eau-cl",
+      "notes": "Groupe entièrement fictif."
+    }
+  ],
+  "teams": [
+    {
+      "id": "t-pollution-eau-cl",
+      "name": "Cellule de coordination F",
+      "module": "solidarite-ravitaillement",
+      "people": 4,
+      "specialty": "Équipe pédagogique fictive",
+      "notes": "Aucun engagement opérationnel réel."
+    }
+  ],
+  "resources": [
+    {
+      "id": "x-pollution-eau-cl",
+      "title": "Fiches de suivi fictives",
+      "module": "solidarite-ravitaillement",
+      "category": "Support de jeu",
+      "quantity": 12,
+      "unit": "lot",
+      "notes": "Moyen de jeu uniquement."
+    }
+  ],
+  "facilities": [],
+  "shelters": [],
+  "reports": [
+    {
+      "id": "r-pollution-eau-cl",
+      "title": "Signalement fictif",
+      "source": "Facilitateur de jeu",
+      "minutesFromStart": 20,
+      "area": "Quartier imaginaire de Clairval",
+      "detail": "Un signalement fictif mentionne une variation de couleur sans mesure ni confirmation.",
+      "reliability": "Information de scénario à vérifier",
+      "personsAtRisk": 32,
+      "injured": 0,
+      "injuryProfile": "",
+      "eventRef": "e-pollution-eau-cl"
+    }
+  ],
+  "events": [
+    {
+      "id": "e-pollution-eau-cl",
+      "title": "Pollution fictive du réseau d’eau de Clairval",
+      "type": "Pollution",
+      "phase": "Intervention",
+      "area": "Quartier imaginaire de Clairval",
+      "detail": "Une carte d’exercice annonce une anomalie imaginaire; elle ne décrit aucun réseau réel ni résultat d’analyse.",
+      "severity": 3,
+      "reportRefs": [
+        "r-pollution-eau-cl"
+      ],
+      "activationPlans": [],
+      "activationAuthority": "",
+      "decisionReference": "",
+      "decisionReason": ""
+    }
+  ],
+  "missions": [
+    {
+      "id": "m-pollution-eau-cl",
+      "title": "Inventaire des moyens pédagogiques",
+      "module": "solidarite-ravitaillement",
+      "eventRef": "e-pollution-eau-cl",
+      "objective": "Rassembler les disponibilités fictives et préciser les informations restant à vérifier.",
+      "priority": "Prioritaire",
+      "peopleRequired": 4,
+      "zoneRefs": [
+        "z-pollution-eau-cl"
+      ],
+      "supportModules": [
+        "eau-potable",
+        "sante-salubrite",
+        "information-public"
+      ],
+      "teamRefs": [
+        "t-pollution-eau-cl"
+      ],
+      "resourceRefs": [
+        "x-pollution-eau-cl"
+      ],
+      "resourceRequirements": "Fiches de suivi fictives",
+      "expectedOutcome": "Une synthèse fictive partagée et relue."
+    }
+  ],
+  "timeline": [
+    {
+      "id": "s-pollution-ea-1",
+      "title": "Signalement initial",
+      "minutesFromStart": 0,
+      "durationMinutes": 30,
+      "briefing": "Présentez la fiche comme un élément de scénario non confirmé.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "eau-potable",
+        "sante-salubrite",
+        "information-public",
+        "solidarite-ravitaillement"
+      ],
+      "expectedActions": [
+        "Les participants distinguent signalement et confirmation."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "participants-ready"
+      }
+    },
+    {
+      "id": "s-pollution-ea-2",
+      "title": "Information incomplète",
+      "minutesFromStart": 35,
+      "durationMinutes": 30,
+      "briefing": "Ajoutez une seconde fiche qui ne précise ni l’heure ni la zone exacte.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "eau-potable",
+        "sante-salubrite",
+        "information-public",
+        "solidarite-ravitaillement"
+      ],
+      "expectedActions": [
+        "Les questions de clarification sont consignées.",
+        "Le message reste provisoire et identifié comme exercice."
+      ],
+      "reportRefs": [
+        "r-pollution-eau-cl"
+      ],
+      "eventRefs": [
+        "e-pollution-eau-cl"
+      ],
+      "missionRefs": [
+        "m-pollution-eau-cl"
+      ],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    },
+    {
+      "id": "s-pollution-ea-3",
+      "title": "Clôture de table",
+      "minutesFromStart": 130,
+      "durationMinutes": 30,
+      "briefing": "Demandez aux modules de résumer les points à vérifier dans le jeu.",
+      "instruction": "Traitez uniquement les éléments fournis par le facilitateur. Toute action décrite reste une action de jeu, sans consigne opérationnelle réelle.",
+      "participantModules": [
+        "eau-potable",
+        "sante-salubrite",
+        "information-public",
+        "solidarite-ravitaillement"
+      ],
+      "expectedActions": [
+        "Une liste commune des informations manquantes est produite."
+      ],
+      "reportRefs": [],
+      "eventRefs": [],
+      "missionRefs": [],
+      "simulatedOfflineModules": [],
+      "completion": {
+        "type": "manual"
+      }
+    }
+  ],
+  "successCriteria": [
+    "Les informations fictives sont partagées avec leur source et leur niveau de vérification.",
+    "Les actions de jeu sont distinguées des activités réelles."
+  ],
+  "debriefQuestions": [
+    "Quelles informations restaient incertaines ?",
+    "Quels échanges entre modules pourraient être clarifiés ?"
+  ],
+  "facilitatorNotes": [
+    "Utiliser uniquement des cartes et fiches fictives; ne pas déclencher d’action réelle."
+  ]
+}

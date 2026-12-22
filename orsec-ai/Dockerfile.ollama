@@ -1,0 +1,6 @@
+# Keep the Ollama runtime aligned with the version verified by Test-Stack.ps1.
+# This wrapper adds no model data; model files remain in the persistent volume.
+FROM ollama/ollama:0.33.3
+
+LABEL org.opencontainers.image.title="ORSEC local Ollama runtime" \
+      org.opencontainers.image.description="Pinned Ollama runtime for the ORSEC local AI stack"

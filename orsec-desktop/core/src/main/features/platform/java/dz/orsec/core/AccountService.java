@@ -28,6 +28,8 @@ public final class AccountService {
     private static final long LOCK_DURATION_MS = Duration.ofMinutes(5).toMillis();
     private static final long SESSION_DURATION_MS = Duration.ofHours(12).toMillis();
     private static final int MAX_AUDIT_ROWS = 20_000;
+    /** Intentionally weak credentials for the isolated, explicitly seeded classroom simulation only. */
+    private static final String SIMULATION_PASSWORD = "123456789123";
     private static final String GENESIS = "GENESIS";
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
@@ -112,6 +114,10 @@ public final class AccountService {
     private String lastAuditHash = GENESIS;
 
     public AccountService(Path directory) {
+        this(directory, false);
+    }
+
+    AccountService(Path directory, boolean seedSimulationAccounts) {
         Objects.requireNonNull(directory, "directory");
         accountFile = directory.resolve("accounts.json");
         auditFile = directory.resolve("security-audit.jsonl");
@@ -120,9 +126,54 @@ public final class AccountService {
             restrictDirectory(directory);
             loadAccounts();
             loadAudit();
+            if (seedSimulationAccounts) {
+                if (!AppPaths.fire()) throw new IllegalStateException("Les comptes prédéfinis sont réservés au profil de simulation isolé.");
+                seedSimulationModuleAccounts();
+            }
         } catch (IOException | RuntimeException e) {
             throw new IllegalStateException("Le stockage des comptes ou de l’audit est indisponible.", e);
         }
+    }
+
+    /** Seed missing, module-scoped training accounts only when the isolated simulation launcher opts in. */
+    private synchronized void seedSimulationModuleAccounts() {
+        Set<String> existingUsernames = new HashSet<>();
+        accounts.values().forEach(account -> existingUsernames.add(account.username));
+        List<Account> created = new ArrayList<>();
+        Set<String> moduleUsernames = new HashSet<>();
+        for (ModuleCatalog.Module module : ModuleCatalog.modules()) {
+            String code = module.code();
+            String username = simulationUsernameForModule(code);
+            if (!moduleUsernames.add(username)) {
+                throw new IllegalStateException("Les premiers mots des modules de simulation doivent être uniques.");
+            }
+            if (!existingUsernames.add(username)) continue;
+            SecurityProfile profile = code.equals(ModuleCatalog.GENERAL_SECRETARIAT)
+                ? SecurityProfile.ADMINISTRATEUR : SecurityProfile.RESPONSABLE_CRISE;
+            char[] password = SIMULATION_PASSWORD.toCharArray();
+            Account account;
+            try {
+                account = newAccount(username, module.label(), password, profile, List.of(code), "", "");
+            } finally {
+                Arrays.fill(password, '\0');
+            }
+            accounts.put(account.id, account);
+            created.add(account);
+        }
+        if (created.isEmpty()) return;
+        try {
+            saveAccounts();
+        } catch (IOException | RuntimeException error) {
+            created.forEach(account -> accounts.remove(account.id));
+            throw new IllegalStateException("Impossible de créer les comptes de module de la simulation isolée.", error);
+        }
+        appendAuditQuietly("SYSTEM", "Simulation isolée", "SIMULATION_MODULE_ACCOUNTS_SEEDED", "",
+            Integer.toString(created.size()), InetAddress.getLoopbackAddress());
+    }
+
+    private static String simulationUsernameForModule(String moduleCode) {
+        int separator = moduleCode.indexOf('-');
+        return separator < 0 ? moduleCode : moduleCode.substring(0, separator);
     }
 
     /** First-admin bootstrap is allowed only for a completely empty account directory. */

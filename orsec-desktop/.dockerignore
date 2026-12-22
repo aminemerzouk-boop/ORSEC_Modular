@@ -1,0 +1,36 @@
+# Build outputs are produced inside the Maven builder stage.
+**/target/
+build/
+work/
+lib/
+
+# Never bake local credentials, runtime configuration, or user-generated data into images.
+.env
+.env.*
+database.properties
+ai.properties
+**/database.properties
+**/ai.properties
+**/*.log
+.orsec-*/
+generated scenarios/
+
+# Documentation, source course material, and temporary prompt context are not build inputs.
+docs/
+presentations/
+modeles/
+temp files for prompt context/
+tests/
+scripts/
+windows/
+third-party/
+README*
+*.pdf
+*.pptx
+*.docx
+
+# Local/editor artifacts.
+.git
+.idea/
+.vscode/
+.DS_Store

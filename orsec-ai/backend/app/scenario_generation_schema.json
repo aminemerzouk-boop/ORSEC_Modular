@@ -1,0 +1,226 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "title", "exerciseOnly", "hazardType", "description", "area", "durationMinutes", "weather", "modules", "objectives", "zones", "populationGroups", "teams", "resources", "facilities", "shelters", "reports", "events", "missions", "timeline", "successCriteria"],
+  "properties": {
+    "schemaVersion": {"type": "integer", "enum": [1]},
+    "id": {"type": "string", "minLength": 3, "maxLength": 30},
+    "title": {"type": "string", "minLength": 1, "maxLength": 160},
+    "language": {"type": "string", "maxLength": 20},
+    "source": {"type": "string", "maxLength": 240},
+    "exerciseOnly": {"type": "boolean", "enum": [true]},
+    "hazardType": {"type": "string", "minLength": 1, "maxLength": 120},
+    "description": {"type": "string", "minLength": 1, "maxLength": 4000},
+    "area": {"type": "string", "minLength": 1, "maxLength": 240},
+    "durationMinutes": {"type": "integer", "minimum": 1, "maximum": 10080},
+    "safetyNotice": {"type": "string", "maxLength": 1200},
+    "weather": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "summary": {"type": "string", "maxLength": 800},
+        "wind": {"type": "string", "maxLength": 500},
+        "temperature": {"type": "string", "maxLength": 300},
+        "conditions": {"type": "string", "maxLength": 800}
+      }
+    },
+    "modules": {
+      "type": "array", "minItems": 1, "maxItems": 14,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["code", "required", "responsibility"],
+        "properties": {
+          "code": {"type": "string", "enum": ["secours-evacuation", "securite-publique", "sante-salubrite", "information-public", "solidarite-ravitaillement", "energie", "hebergement-provisoire", "travaux-publics", "eau-potable", "equipements-materiels", "liaison-telecommunications", "transport", "expertise-bilan", "secretariat-general"]},
+          "required": {"type": "boolean"},
+          "responsibility": {"type": "string", "minLength": 1, "maxLength": 600}
+        }
+      }
+    },
+    "objectives": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"type": "string", "minLength": 1, "maxLength": 500}},
+    "zones": {
+      "type": "array", "maxItems": 50,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "name", "posture", "location", "objective"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 160},
+          "posture": {"type": "string", "minLength": 1, "maxLength": 80},
+          "location": {"type": "string", "minLength": 1, "maxLength": 240},
+          "objective": {"type": "string", "minLength": 1, "maxLength": 700},
+          "notes": {"type": "string", "maxLength": 1000}
+        }
+      }
+    },
+    "populationGroups": {
+      "type": "array", "maxItems": 40,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "label", "count"],
+        "properties": {
+          "id": {"type": "string"},
+          "label": {"type": "string", "minLength": 1, "maxLength": 180},
+          "kind": {"type": "string", "enum": ["casualty", "fatality", "evacuees", "exposed", "other"]},
+          "count": {"type": "integer", "minimum": 0, "maximum": 1000000},
+          "triage": {"type": "string", "enum": ["Rouge", "Jaune", "Vert", "Noir", "Non évalué"]},
+          "needs": {"type": "string", "maxLength": 240},
+          "injuryProfile": {"type": "string", "maxLength": 800},
+          "missionRef": {"type": "string"},
+          "notes": {"type": "string", "maxLength": 1000}
+        }
+      }
+    },
+    "teams": {
+      "type": "array", "maxItems": 100,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "name", "module"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string", "minLength": 1, "maxLength": 180},
+          "module": {"type": "string", "enum": ["secours-evacuation", "securite-publique", "sante-salubrite", "information-public", "solidarite-ravitaillement", "energie", "hebergement-provisoire", "travaux-publics", "eau-potable", "equipements-materiels", "liaison-telecommunications", "transport", "expertise-bilan", "secretariat-general"]},
+          "people": {"type": "integer", "minimum": 0, "maximum": 500},
+          "specialty": {"type": "string", "maxLength": 200},
+          "notes": {"type": "string", "maxLength": 1000}
+        }
+      }
+    },
+    "resources": {
+      "type": "array", "maxItems": 100,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "title", "module", "category"],
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 180},
+          "module": {"type": "string", "enum": ["secours-evacuation", "securite-publique", "sante-salubrite", "information-public", "solidarite-ravitaillement", "energie", "hebergement-provisoire", "travaux-publics", "eau-potable", "equipements-materiels", "liaison-telecommunications", "transport", "expertise-bilan", "secretariat-general"]},
+          "category": {"type": "string", "minLength": 1, "maxLength": 120},
+          "quantity": {"type": "integer", "minimum": 0, "maximum": 1000000},
+          "unit": {"type": "string", "maxLength": 80},
+          "notes": {"type": "string", "maxLength": 1000}
+        }
+      }
+    },
+    "facilities": {
+      "type": "array", "maxItems": 40,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "title"],
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 180},
+          "module": {"type": "string", "enum": ["sante-salubrite", "eau-potable", "energie"]},
+          "capacity": {"type": "integer", "minimum": 0, "maximum": 1000000},
+          "occupied": {"type": "integer", "minimum": 0, "maximum": 1000000},
+          "notes": {"type": "string", "maxLength": 1000}
+        }
+      }
+    },
+    "shelters": {
+      "type": "array", "maxItems": 40,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "title"],
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 180},
+          "module": {"type": "string", "enum": ["hebergement-provisoire", "solidarite-ravitaillement"]},
+          "capacity": {"type": "integer", "minimum": 0, "maximum": 1000000},
+          "occupied": {"type": "integer", "minimum": 0, "maximum": 1000000},
+          "notes": {"type": "string", "maxLength": 1000}
+        }
+      }
+    },
+    "reports": {
+      "type": "array", "maxItems": 50,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "title", "detail"],
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 200},
+          "source": {"type": "string", "maxLength": 100},
+          "minutesFromStart": {"type": "integer", "minimum": 0, "maximum": 10080},
+          "area": {"type": "string", "maxLength": 240},
+          "detail": {"type": "string", "minLength": 1, "maxLength": 2400},
+          "reliability": {"type": "string", "maxLength": 500},
+          "personsAtRisk": {"type": "integer", "minimum": 0, "maximum": 1000000},
+          "injured": {"type": "integer", "minimum": 0, "maximum": 1000000},
+          "injuryProfile": {"type": "string", "maxLength": 800},
+          "eventRef": {"type": "string"}
+        }
+      }
+    },
+    "events": {
+      "type": "array", "maxItems": 20,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "title", "type", "detail", "severity"],
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 200},
+          "type": {"type": "string", "enum": ["Inondation", "Incendie", "Séisme", "Glissement de terrain", "Accident industriel", "Accident routier majeur", "Explosion", "Pollution", "Épidémie", "Rupture d'infrastructure", "Catastrophe climatique", "Incident maritime", "Incident ferroviaire", "Incident aérien", "Autre événement majeur"]},
+          "phase": {"type": "string", "enum": ["Prévention", "Préparation", "Alerte", "Intervention", "Planification", "Stabilisation", "Retour à la normale", "Retour d'expérience"]},
+          "area": {"type": "string", "maxLength": 240},
+          "detail": {"type": "string", "minLength": 1, "maxLength": 3000},
+          "severity": {"type": "integer", "minimum": 0, "maximum": 5},
+          "reportRefs": {"type": "array", "maxItems": 50, "items": {"type": "string"}},
+          "activationPlans": {"type": "array", "maxItems": 12, "items": {"type": "string", "minLength": 1, "maxLength": 180}},
+          "activationAuthority": {"type": "string", "maxLength": 180},
+          "decisionReference": {"type": "string", "maxLength": 120},
+          "decisionReason": {"type": "string", "maxLength": 1200}
+        }
+      }
+    },
+    "missions": {
+      "type": "array", "maxItems": 50,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "title", "module", "eventRef", "objective"],
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 200},
+          "module": {"type": "string", "enum": ["secours-evacuation", "securite-publique", "sante-salubrite", "solidarite-ravitaillement", "hebergement-provisoire", "travaux-publics", "equipements-materiels", "transport"]},
+          "eventRef": {"type": "string"},
+          "objective": {"type": "string", "minLength": 1, "maxLength": 3000},
+          "priority": {"type": "string", "enum": ["Normale", "Prioritaire", "Urgente", "Critique"]},
+          "peopleRequired": {"type": "integer", "minimum": 0, "maximum": 1000000},
+          "zoneRefs": {"type": "array", "maxItems": 50, "items": {"type": "string"}},
+          "supportModules": {"type": "array", "maxItems": 14, "items": {"type": "string", "enum": ["secours-evacuation", "securite-publique", "sante-salubrite", "information-public", "solidarite-ravitaillement", "energie", "hebergement-provisoire", "travaux-publics", "eau-potable", "equipements-materiels", "liaison-telecommunications", "transport", "expertise-bilan", "secretariat-general"]}},
+          "teamRefs": {"type": "array", "maxItems": 100, "items": {"type": "string"}},
+          "resourceRefs": {"type": "array", "maxItems": 100, "items": {"type": "string"}},
+          "resourceRequirements": {"type": "string", "maxLength": 1200},
+          "expectedOutcome": {"type": "string", "maxLength": 1200}
+        }
+      }
+    },
+    "timeline": {
+      "type": "array", "minItems": 2, "maxItems": 60,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "title", "minutesFromStart", "briefing", "instruction", "participantModules", "expectedActions", "completion"],
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 180},
+          "minutesFromStart": {"type": "integer", "minimum": 0, "maximum": 10080},
+          "durationMinutes": {"type": "integer", "minimum": 0, "maximum": 10080},
+          "briefing": {"type": "string", "minLength": 1, "maxLength": 1600},
+          "instruction": {"type": "string", "minLength": 1, "maxLength": 2000},
+          "participantModules": {"type": "array", "maxItems": 14, "items": {"type": "string", "enum": ["secours-evacuation", "securite-publique", "sante-salubrite", "information-public", "solidarite-ravitaillement", "energie", "hebergement-provisoire", "travaux-publics", "eau-potable", "equipements-materiels", "liaison-telecommunications", "transport", "expertise-bilan", "secretariat-general"]}},
+          "expectedActions": {"type": "array", "minItems": 1, "maxItems": 20, "items": {"type": "string", "minLength": 1, "maxLength": 500}},
+          "reportRefs": {"type": "array", "maxItems": 50, "items": {"type": "string"}},
+          "eventRefs": {"type": "array", "maxItems": 20, "items": {"type": "string"}},
+          "missionRefs": {"type": "array", "maxItems": 50, "items": {"type": "string"}},
+          "simulatedOfflineModules": {"type": "array", "maxItems": 14, "items": {"type": "string", "enum": ["secours-evacuation", "securite-publique", "sante-salubrite", "information-public", "solidarite-ravitaillement", "energie", "hebergement-provisoire", "travaux-publics", "eau-potable", "equipements-materiels", "liaison-telecommunications", "transport", "expertise-bilan", "secretariat-general"]}},
+          "completion": {
+            "type": "object", "additionalProperties": false,
+            "required": ["type"],
+            "properties": {"type": {"type": "string", "enum": ["manual", "participants-ready"]}}
+          }
+        }
+      }
+    },
+    "successCriteria": {"type": "array", "minItems": 1, "maxItems": 40, "items": {"type": "string", "minLength": 1, "maxLength": 500}},
+    "debriefQuestions": {"type": "array", "maxItems": 40, "items": {"type": "string", "minLength": 1, "maxLength": 500}},
+    "facilitatorNotes": {"type": "array", "maxItems": 40, "items": {"type": "string", "minLength": 1, "maxLength": 1000}}
+  }
+}
