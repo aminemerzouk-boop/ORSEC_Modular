@@ -107,8 +107,16 @@ final class EditorialWorkspaceStore {
         save(labPath(owner),doc);
     }
 
-    private PlanDocument loadPlan(String owner,String planId)throws IOException{return read(path(owner,planId),PlanDocument.class,new PlanDocument());}
-    private LabDocument loadLabs(String owner)throws IOException{return read(labPath(owner),LabDocument.class,new LabDocument());}
+    private PlanDocument loadPlan(String owner,String planId)throws IOException{
+        PlanDocument doc=read(path(owner,planId),PlanDocument.class,new PlanDocument());
+        if(doc.schemaVersion!=SCHEMA)throw new IOException("Version de l’historique éditorial incompatible.");
+        return doc;
+    }
+    private LabDocument loadLabs(String owner)throws IOException{
+        LabDocument doc=read(labPath(owner),LabDocument.class,new LabDocument());
+        if(doc.schemaVersion!=SCHEMA)throw new IOException("Version du laboratoire éditorial incompatible.");
+        return doc;
+    }
     private Path path(String owner,String planId){return directory(owner).resolve("plan-"+Domain.digest(Objects.toString(planId,""))+".json");}
     private Path labPath(String owner){return directory(owner).resolve("evaluation-lab.json");}
     private Path directory(String owner){return root.resolve(Domain.digest(Objects.toString(owner,"local")).substring(0,32));}
